@@ -1,0 +1,701 @@
+GASPAR DISCOVERY 2026-12-04T09:32:18.509696
+
+Procesos coincidentes (chatgpt): 13
+  PID 13216 ChatGPT.exe (ppid 11652) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+  PID 14020 ChatGPT.exe (ppid 13216) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+  PID 2024 ChatGPT.exe (ppid 14020) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+  PID 21748 ChatGPT.exe (ppid 13216) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+  PID 2668 ChatGPT.exe (ppid 13216) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+  PID 21584 ChatGPT.exe (ppid 13216) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+  PID 22176 ChatGPT.exe (ppid 13216) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+  PID 4480 ChatGPT.exe (ppid 13216) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+  PID 21436 ChatGPT.exe (ppid 13216) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+  PID 17280 ChatGPT.exe (ppid 13216) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+  PID 22064 ChatGPT.exe (ppid 13216) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+  PID 20800 ChatGPT.exe (ppid 13216) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+  PID 20068 ChatGPT.exe (ppid 13216) C:\Program Files\WindowsApps\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+Ventanas: 15
+  hwnd=265454 pid=13216 vis=True min=False max=False size=[956, 1080] class=Chrome_WidgetWin_1 title='ChatGPT'
+  hwnd=593066 pid=13216 vis=True min=False max=True size=[1920, 1032] class=Chrome_WidgetWin_1 title='ChatGPT'
+  hwnd=984060 pid=13216 vis=False min=False max=False size=[0, 0] class=Chrome_WidgetWin_0 title=''
+  hwnd=199894 pid=21748 vis=False min=False max=False size=[0, 0] class=Chrome_WidgetWin_0 title=''
+  hwnd=200014 pid=21748 vis=False min=False max=False size=[0, 0] class=Chrome_WidgetWin_0 title=''
+  hwnd=331018 pid=13216 vis=False min=False max=False size=[0, 0] class=OwlElectron_NotifyIconHostWindow title=''
+  hwnd=592338 pid=13216 vis=False min=False max=False size=[0, 0] class=Base_PowerMessageWindow title=''
+  hwnd=593068 pid=13216 vis=False min=False max=False size=[1440, 753] class=Chrome_WidgetWin_0 title=''
+  hwnd=854458 pid=2024 vis=False min=False max=False size=[136, 39] class=crashpad_SessionEndWatcher title=''
+  hwnd=1576280 pid=14020 vis=False min=False max=False size=[136, 39] class=crashpad_SessionEndWatcher title=''
+  hwnd=526784 pid=13216 vis=False min=False max=False size=[0, 0] class=MSCTFIME UI title='MSCTFIME UI'
+  hwnd=265470 pid=13216 vis=False min=False max=False size=[0, 0] class=IME title='Default IME'
+  hwnd=200012 pid=21748 vis=False min=False max=False size=[0, 0] class=IME title='Default IME'
+  hwnd=526792 pid=2024 vis=False min=False max=False size=[0, 0] class=IME title='Default IME'
+  hwnd=655970 pid=14020 vis=False min=False max=False size=[0, 0] class=IME title='Default IME'
+Ventana principal: 593066
+Activacion: {'set_foreground_returned': True, 'is_foreground_now': True}
+UIA nodos: 647 truncado_por_max_nodes=False nodos_cortados_por_profundidad=0 error=None
+
+Candidatos (indices en uia_nodes del JSON):
+  composer: [8, 315]
+  send_button: [624]
+  stop_button: []
+  busy_indicator: []
+  text_readable: [310, 311, 316, 318, 320, 322, 331, 335, 336, 361, 383, 387, 393, 395, 403, 405, 409, 411, 448, 450, 457, 459, 468, 470, 495]
+  conversation_area: []
+
+INVENTARIO (depth | tipo | name | automation_id | class | patrones activos)
+Window | ChatGPT |  | Chrome_WidgetWin_1 | Toggle,LegacyIAccessible
+  Pane |  |  | Intermediate D3D Window | LegacyIAccessible
+  Pane | ChatGPT |  | RootView | LegacyIAccessible
+    Pane |  |  | NonClientView | LegacyIAccessible
+      Pane |  |  | ChromeNodeFrameView | LegacyIAccessible
+        Pane |  |  | ChromeNodeClientView | LegacyIAccessible
+          Pane |  |  | View | LegacyIAccessible
+            Pane |  |  | Chrome_WidgetWin_1 | LegacyIAccessible
+              Document | ChatGPT | RootWebArea |  | Value,Text,LegacyIAccessible
+                Group |  |  |  | LegacyIAccessible
+                  Group |  | root |  | LegacyIAccessible
+                    Group |  |  | contents | LegacyIAccessible
+                    Group |  |  |  | LegacyIAccessible
+                      Hyperlink | Skip to content |  | no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-button-action border-default bg-primary-solid not-disabled:not-aria-disabled:hover:bg-primary-solid-hover data-[state=open]:bg-primary-solid-hover text-primary-solid px-4 py-1.5 text-base leading-[18px] button-link | Value,LegacyIAccessible
+                    Button | Hide sidebar |  | Button-bP61lc before:transition-transform [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-tertiary)] browser:data-selected:[--button-text-color:var(--color-text)] browser:data-selected:[--button-text-color-hover:var(--color-text)] [--display-icon-compact:contents] [--display-icon-leading:none] group/sidebar-trigger | LegacyIAccessible
+                    Button | Back |  | Button-bP61lc before:transition-transform [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-tertiary)] browser:data-selected:[--button-text-color:var(--color-text)] browser:data-selected:[--button-text-color-hover:var(--color-text)] [--display-icon-compact:contents] [--display-icon-leading:none] | LegacyIAccessible
+                    Button | Forward |  | Button-bP61lc before:transition-transform [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-tertiary)] browser:data-selected:[--button-text-color:var(--color-text)] browser:data-selected:[--button-text-color-hover:var(--color-text)] [--display-icon-compact:contents] [--display-icon-leading:none] | LegacyIAccessible
+                    MenuBar | Application menu |  | flex items-center gap-0.5 ps-1 pe-2 | LegacyIAccessible
+                      MenuItem | File | application-menu-trigger-file-menu | no-drag rounded-md border border-transparent px-2.5 py-1 text-base font-normal leading-none outline-none text-tertiary hover:bg-text/5 hover:text-codex-description focus-visible:bg-text/5 focus-visible:text-codex-description | LegacyIAccessible
+                      MenuItem | Edit | application-menu-trigger-edit-menu | no-drag rounded-md border border-transparent px-2.5 py-1 text-base font-normal leading-none outline-none text-tertiary hover:bg-text/5 hover:text-codex-description focus-visible:bg-text/5 focus-visible:text-codex-description | LegacyIAccessible
+                      MenuItem | View | application-menu-trigger-view-menu | no-drag rounded-md border border-transparent px-2.5 py-1 text-base font-normal leading-none outline-none text-tertiary hover:bg-text/5 hover:text-codex-description focus-visible:bg-text/5 focus-visible:text-codex-description | LegacyIAccessible
+                      MenuItem | Help | application-menu-trigger-help-menu | no-drag rounded-md border border-transparent px-2.5 py-1 text-base font-normal leading-none outline-none text-tertiary hover:bg-text/5 hover:text-codex-description focus-visible:bg-text/5 focus-visible:text-codex-description | LegacyIAccessible
+                    Group |  |  | app-shell-left-panel pointer-events-auto relative flex overflow-visible z-40 | LegacyIAccessible
+                      Group | App navigation |  | group/sidebar-rail relative flex min-h-0 shrink-0 flex-col items-center gap-2 px-2 pb-2 select-none browser:w-13 browser:gap-0 browser:px-0 browser:pt-0 browser:[--height-token-nav-row:36px] browser:[--height-token-row:36px] browser:[--padding-row-cell-x:8px] browser:[--padding-row-x:8px] browser:max-md:border-e browser:max-md:border-subtle browser:max-md:dark:border-default bg-surface-secondary electron:bg-transparent browser:[--control-radius-md:var(--radius-token-row)] browser:[--radius-token-row:10px] pt-[calc((var(--sidebar-navigation-header-height,calc(var(--spacing)*10))-var(--spacing)*9)/2)] [[data-app-shell-page-surface=true]_&]:pb-1 | LegacyIAccessible
+                        Button | Home |  | Button-bP61lc browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-emphasis)] browser:data-selected:[--button-text-color:var(--color-text-emphasis)] browser:data-selected:[--button-text-color-hover:var(--color-text-emphasis)] | LegacyIAccessible
+                        Button | Images |  | Button-bP61lc browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-emphasis)] browser:data-selected:[--button-text-color:var(--color-text-emphasis)] browser:data-selected:[--button-text-color-hover:var(--color-text-emphasis)] | LegacyIAccessible
+                        Button | Scheduled |  | Button-bP61lc browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-emphasis)] browser:data-selected:[--button-text-color:var(--color-text-emphasis)] browser:data-selected:[--button-text-color-hover:var(--color-text-emphasis)] | LegacyIAccessible
+                        Button | Library |  | Button-bP61lc browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-emphasis)] browser:data-selected:[--button-text-color:var(--color-text-emphasis)] browser:data-selected:[--button-text-color-hover:var(--color-text-emphasis)] | LegacyIAccessible
+                        Button | Plugins |  | Button-bP61lc browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-emphasis)] browser:data-selected:[--button-text-color:var(--color-text-emphasis)] browser:data-selected:[--button-text-color-hover:var(--color-text-emphasis)] | LegacyIAccessible
+                        Button | Explore |  | Button-bP61lc browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-emphasis)] browser:data-selected:[--button-text-color:var(--color-text-emphasis)] browser:data-selected:[--button-text-color-hover:var(--color-text-emphasis)] | LegacyIAccessible
+                        Button | Open profile menu | radix-_r_13_ | Button-bP61lc outline-hidden cursor-interaction has-[[data-ambient-usage-label]]:h-auto has-[[data-ambient-usage-label]]:min-h-8 | LegacyIAccessible
+                      Group | Home |  | Navigation-bibgtK | LegacyIAccessible
+                        Button | Switch mode, current mode: ChatGPT | radix-_r_15_ | Button-bP61lc outline-hidden cursor-interaction min-w-max text-default [--button-ring-offset:-2px] | LegacyIAccessible
+                        Button | View activity |  | Button-bP61lc before:transition-transform [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-tertiary)] browser:data-selected:[--button-text-color:var(--color-text)] browser:data-selected:[--button-text-color-hover:var(--color-text)] [--display-icon-compact:contents] [--display-icon-leading:none] | Invoke,LegacyIAccessible
+                        Button | Search |  | Button-bP61lc before:transition-transform [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-tertiary)] browser:data-selected:[--button-text-color:var(--color-text)] browser:data-selected:[--button-text-color-hover:var(--color-text)] [--display-icon-compact:contents] [--display-icon-leading:none] | LegacyIAccessible
+                        Button | New chat |  | focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px] text-default group-data-[appearance=grouped]/nav-list:rounded-none group-data-[appearance=grouped]/nav-list:after:pointer-events-none group-data-[appearance=grouped]/nav-list:after:absolute group-data-[appearance=grouped]/nav-list:after:inset-x-0 group-data-[appearance=grouped]/nav-list:after:bottom-0 group-data-[appearance=grouped]/nav-list:after:ms-[calc(var(--padding-row-cell-x,var(--padding-row-x))+var(--icon-leading-size)+var(--spacing-nav-row-content))] group-data-[appearance=grouped]/nav-list:after:border-b-hairline group-data-[appearance=grouped]/nav-list:after:border-default group-data-[appearance=grouped]/nav-list:last:after:hidden sidebar-item relative shrink-0 items-center overflow-hidden text-start text-sm disabled:cursor-default disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50 cursor-interaction h-[var(--nav-item-height,var(--height-token-row))] flex w-full gap-2 px-[var(--padding-row-cell-x,var(--padding-row-x))] py-row-y hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover group | LegacyIAccessible
+                        Button | Pinned |  | group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring browser:h-9 cursor-interaction | LegacyIAccessible
+                        Button | Pinned options | --native-popover-_r_7q_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                        Group |  |  |  | LegacyIAccessible
+                          Group |  |  | contents | LegacyIAccessible
+                            List |  |  | flex flex-col | LegacyIAccessible
+                              ListItem | Organize ChatGPT Library scripts |  | touch-pan-y | LegacyIAccessible
+                                Button | Organize ChatGPT Library scripts |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring has-[[aria-haspopup=menu][aria-expanded=true]]:bg-secondary-ghost-hover aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y pe-2 | LegacyIAccessible
+                                  Button | Unpin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | radix-_r_84_ | Button-bP61lc outline-hidden cursor-interaction | LegacyIAccessible
+                              ListItem | Crear extractor masivo de Excel |  | touch-pan-y | LegacyIAccessible
+                                Button | Crear extractor masivo de Excel |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring has-[[aria-haspopup=menu][aria-expanded=true]]:bg-secondary-ghost-hover aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y pe-2 | LegacyIAccessible
+                                  Button | Unpin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | radix-_r_8c_ | Button-bP61lc outline-hidden cursor-interaction | LegacyIAccessible
+                              ListItem | CodexBuild GASPAR Autonomous BuilderBuild GASPAR Coding Architect Plugin |  | touch-pan-y | LegacyIAccessible
+                                Button | Codex |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring has-[[aria-haspopup=menu][aria-expanded=true]]:bg-secondary-ghost-hover aria-[current=page]:bg-secondary-ghost-hover sidebar-row-focus group/folder-row flex items-center justify-between overflow-hidden [--color-codex-icon:currentColor] [contain-intrinsic-block-size:auto_var(--height-token-row)] [content-visibility:auto] | LegacyIAccessible
+                                  Button | Project actions for Codex | --native-popover-_r_8i_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                                  Group |  |  | col-start-1 row-start-1 inline-flex justify-self-end [@media(hover:none)]:shrink-0 opacity-[var(--sidebar-row-action-opacity,0)] group-focus-visible/folder-row:opacity-100 group-hover/folder-row:opacity-100 [@media(hover:none)]:opacity-100 | LegacyIAccessible
+                                    Button | New chat in Codex |  | Button-bP61lc | LegacyIAccessible
+                                      Image |  |  | icon-xs | LegacyIAccessible
+                                Group |  |  | contents | LegacyIAccessible
+                                  List | Chats in Codex |  | flex flex-col | LegacyIAccessible
+                                    ListItem | Build GASPAR Autonomous Builder |  |  | LegacyIAccessible
+                                      Group |  |  | cursor-grab active:cursor-grabbing | LegacyIAccessible
+                                        Button | Build GASPAR Autonomous Builder |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                          Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                          Button | Chat actions | --native-popover-_r_8p_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                                    ListItem | Build GASPAR Coding Architect Plugin |  |  | LegacyIAccessible
+                                      Group |  |  | cursor-grab active:cursor-grabbing | LegacyIAccessible
+                                        Button | Build GASPAR Coding Architect Plugin |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                          Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                          Button | Chat actions | --native-popover-_r_90_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                                  StatusBar |  |  | sr-only | LegacyIAccessible
+                        Button | GREAT CODE |  | group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring browser:h-9 cursor-interaction | LegacyIAccessible
+                        Button | Options for GREAT CODE | radix-_r_22_ | Button-bP61lc outline-hidden cursor-interaction | LegacyIAccessible
+                        Button | New chat in GREAT CODE |  | Button-bP61lc | LegacyIAccessible
+                        Group |  |  |  | LegacyIAccessible
+                          Group |  |  | contents | LegacyIAccessible
+                            List |  |  | flex flex-col | LegacyIAccessible
+                              ListItem | Add attachment inventory reporting |  | touch-pan-y | LegacyIAccessible
+                                Button | Add attachment inventory reporting |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_97_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Diseñar agente Microsoft Graph |  | touch-pan-y | LegacyIAccessible
+                                Button | Diseñar agente Microsoft Graph |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_9i5_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Exportar celdas visibles |  | touch-pan-y | LegacyIAccessible
+                                Button | Exportar celdas visibles |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_8js_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Genera notas de investigación |  | touch-pan-y | LegacyIAccessible
+                                Button | Genera notas de investigación |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_9e_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Arreglar descarga de email lookup |  | touch-pan-y | LegacyIAccessible
+                                Button | Arreglar descarga de email lookup |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_9th_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Arquitecto de software |  | touch-pan-y | LegacyIAccessible
+                                Button | Arquitecto de software |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_5e7_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Desarrollar proyecto de software |  | touch-pan-y | LegacyIAccessible
+                                Button | Desarrollar proyecto de software |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_76r_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Build EMAIL-LOOKUP DUAL |  | touch-pan-y | LegacyIAccessible
+                                Button | Build EMAIL-LOOKUP DUAL |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_9l_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                        Button | -data- |  | group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring browser:h-9 cursor-interaction | LegacyIAccessible
+                        Button | Options for -data- | radix-_r_2r_ | Button-bP61lc outline-hidden cursor-interaction | LegacyIAccessible
+                        Button | New chat in -data- |  | Button-bP61lc | LegacyIAccessible
+                        Group |  |  |  | LegacyIAccessible
+                          Group |  |  | contents | LegacyIAccessible
+                            List |  |  | flex flex-col | LegacyIAccessible
+                              ListItem | Dividir datos en filas |  | touch-pan-y | LegacyIAccessible
+                                Button | Dividir datos en filas |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_g7_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Branch · Branch · Branch · Branch · Branch · Branch · Branch · Branch · Branch · |  | touch-pan-y | LegacyIAccessible
+                                Button | Branch · Branch · Branch · Branch · Branch · Branch · Branch · Branch · Branch · |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_gf_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Create Security Plugin |  | touch-pan-y | LegacyIAccessible
+                                Button | Create Security Plugin |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_bi0_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                        Button | TASK |  | group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring browser:h-9 cursor-interaction | LegacyIAccessible
+                        Button | Options for TASK | radix-_r_2v_ | Button-bP61lc outline-hidden cursor-interaction | LegacyIAccessible
+                        Button | New chat in TASK |  | Button-bP61lc | LegacyIAccessible
+                        Group |  |  |  | LegacyIAccessible
+                          Group |  |  | contents | LegacyIAccessible
+                            List |  |  | flex flex-col | LegacyIAccessible
+                              ListItem | Investigar cooperativas en Puerto Rico |  | touch-pan-y | LegacyIAccessible
+                                Button | Investigar cooperativas en Puerto Rico |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_gv_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Investigar cooperativas en Puerto Rico |  | touch-pan-y | LegacyIAccessible
+                                Button | Investigar cooperativas en Puerto Rico |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Image | Cloud scheduled task |  | flex shrink-0 items-center text-codex-description | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_h7_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Inventario Cooperativo PR |  | touch-pan-y | LegacyIAccessible
+                                Button | Inventario Cooperativo PR |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Image | Cloud scheduled task |  | flex shrink-0 items-center text-codex-description | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_hf_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                        Button | RECENTS ARCHIVE |  | group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring browser:h-9 cursor-interaction | LegacyIAccessible
+                        Button | Options for RECENTS ARCHIVE | radix-_r_33_ | Button-bP61lc outline-hidden cursor-interaction | LegacyIAccessible
+                        Button | New chat in RECENTS ARCHIVE |  | Button-bP61lc | LegacyIAccessible
+                        Button | PROJECT ARCHIVE |  | group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring browser:h-9 cursor-interaction | LegacyIAccessible
+                        Button | Options for PROJECT ARCHIVE | radix-_r_36_ | Button-bP61lc outline-hidden cursor-interaction | LegacyIAccessible
+                        Button | New chat in PROJECT ARCHIVE |  | Button-bP61lc | LegacyIAccessible
+                        Button | READ |  | group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring browser:h-9 cursor-interaction | LegacyIAccessible
+                        Button | Options for READ | radix-_r_39_ | Button-bP61lc outline-hidden cursor-interaction | LegacyIAccessible
+                        Button | New chat in READ |  | Button-bP61lc | LegacyIAccessible
+                        Button | Shared Chats |  | group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring browser:h-9 cursor-interaction | LegacyIAccessible
+                        Button | Options for Shared Chats | radix-_r_3c_ | Button-bP61lc outline-hidden cursor-interaction | LegacyIAccessible
+                        Button | New chat in Shared Chats |  | Button-bP61lc | LegacyIAccessible
+                        Button | MENTAL OPEN |  | group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring browser:h-9 cursor-interaction | LegacyIAccessible
+                        Button | Options for MENTAL OPEN | radix-_r_3f_ | Button-bP61lc outline-hidden cursor-interaction | LegacyIAccessible
+                        Button | New chat in MENTAL OPEN |  | Button-bP61lc | LegacyIAccessible
+                        Button | Projects |  | group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring browser:h-9 cursor-interaction | LegacyIAccessible
+                        Button | Project sidebar options | --native-popover-_r_3i_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                        Button | Add new project |  | Button-bP61lc | LegacyIAccessible
+                          Image |  |  |  | LegacyIAccessible
+                        Group |  |  |  | LegacyIAccessible
+                          Group |  |  | contents | LegacyIAccessible
+                            List |  |  | flex flex-col | LegacyIAccessible
+                              ListItem | CODE |  | touch-pan-y | LegacyIAccessible
+                                Button | CODE |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring has-[[aria-haspopup=menu][aria-expanded=true]]:bg-secondary-ghost-hover aria-[current=page]:bg-secondary-ghost-hover sidebar-row-focus group/folder-row flex items-center justify-between overflow-hidden [--color-codex-icon:currentColor] [contain-intrinsic-block-size:auto_var(--height-token-row)] [content-visibility:auto] | LegacyIAccessible
+                                  Button | Project actions for CODE | --native-popover-_r_9s_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                                  Group |  |  | col-start-1 row-start-1 inline-flex justify-self-end [@media(hover:none)]:shrink-0 opacity-[var(--sidebar-row-action-opacity,0)] group-focus-visible/folder-row:opacity-100 group-hover/folder-row:opacity-100 [@media(hover:none)]:opacity-100 | LegacyIAccessible
+                                    Button | New chat in CODE |  | Button-bP61lc | LegacyIAccessible
+                                      Image |  |  | icon-xs | LegacyIAccessible
+                              ListItem | UTIL |  | touch-pan-y | LegacyIAccessible
+                                Button | UTIL |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring has-[[aria-haspopup=menu][aria-expanded=true]]:bg-secondary-ghost-hover aria-[current=page]:bg-secondary-ghost-hover sidebar-row-focus group/folder-row flex items-center justify-between overflow-hidden [--color-codex-icon:currentColor] [contain-intrinsic-block-size:auto_var(--height-token-row)] [content-visibility:auto] | LegacyIAccessible
+                                  Button | Project actions for UTIL | --native-popover-_r_a2_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                                  Group |  |  | col-start-1 row-start-1 inline-flex justify-self-end [@media(hover:none)]:shrink-0 opacity-[var(--sidebar-row-action-opacity,0)] group-focus-visible/folder-row:opacity-100 group-hover/folder-row:opacity-100 [@media(hover:none)]:opacity-100 | LegacyIAccessible
+                                    Button | New chat in UTIL |  | Button-bP61lc | LegacyIAccessible
+                                      Image |  |  | icon-xs | LegacyIAccessible
+                              ListItem | DEDICATED PROGRAMMER |  | touch-pan-y | LegacyIAccessible
+                                Button | DEDICATED PROGRAMMER |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring has-[[aria-haspopup=menu][aria-expanded=true]]:bg-secondary-ghost-hover aria-[current=page]:bg-secondary-ghost-hover sidebar-row-focus group/folder-row flex items-center justify-between overflow-hidden [--color-codex-icon:currentColor] [contain-intrinsic-block-size:auto_var(--height-token-row)] [content-visibility:auto] | LegacyIAccessible
+                                  Button | Project actions for DEDICATED PROGRAMMER | --native-popover-_r_a8_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                                  Group |  |  | col-start-1 row-start-1 inline-flex justify-self-end [@media(hover:none)]:shrink-0 opacity-[var(--sidebar-row-action-opacity,0)] group-focus-visible/folder-row:opacity-100 group-hover/folder-row:opacity-100 [@media(hover:none)]:opacity-100 | LegacyIAccessible
+                                    Button | New chat in DEDICATED PROGRAMMER |  | Button-bP61lc | LegacyIAccessible
+                                      Image |  |  | icon-xs | LegacyIAccessible
+                              ListItem | EMAIL SYSTEM |  | touch-pan-y | LegacyIAccessible
+                                Button | EMAIL SYSTEM |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring has-[[aria-haspopup=menu][aria-expanded=true]]:bg-secondary-ghost-hover aria-[current=page]:bg-secondary-ghost-hover sidebar-row-focus group/folder-row flex items-center justify-between overflow-hidden [--color-codex-icon:currentColor] [contain-intrinsic-block-size:auto_var(--height-token-row)] [content-visibility:auto] | LegacyIAccessible
+                                  Button | Project actions for EMAIL SYSTEM | --native-popover-_r_ae_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                                  Group |  |  | col-start-1 row-start-1 inline-flex justify-self-end [@media(hover:none)]:shrink-0 opacity-[var(--sidebar-row-action-opacity,0)] group-focus-visible/folder-row:opacity-100 group-hover/folder-row:opacity-100 [@media(hover:none)]:opacity-100 | LegacyIAccessible
+                                    Button | New chat in EMAIL SYSTEM |  | Button-bP61lc | LegacyIAccessible
+                                      Image |  |  | icon-xs | LegacyIAccessible
+                              ListItem | user_system |  | touch-pan-y | LegacyIAccessible
+                                Button | user_system |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring has-[[aria-haspopup=menu][aria-expanded=true]]:bg-secondary-ghost-hover aria-[current=page]:bg-secondary-ghost-hover sidebar-row-focus group/folder-row flex items-center justify-between overflow-hidden [--color-codex-icon:currentColor] [contain-intrinsic-block-size:auto_var(--height-token-row)] [content-visibility:auto] | LegacyIAccessible
+                                  Button | Project actions for user_system | --native-popover-_r_ak_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                                  Group |  |  | col-start-1 row-start-1 inline-flex justify-self-end [@media(hover:none)]:shrink-0 opacity-[var(--sidebar-row-action-opacity,0)] group-focus-visible/folder-row:opacity-100 group-hover/folder-row:opacity-100 [@media(hover:none)]:opacity-100 | LegacyIAccessible
+                                    Button | New chat in user_system |  | Button-bP61lc | LegacyIAccessible
+                                      Image |  |  | icon-xs | LegacyIAccessible
+                              ListItem | Show more |  | flex gap-1 py-1 after:block after:h-px after:content-[''] last:after:hidden | LegacyIAccessible
+                                Button | Show more |  | Button-bP61lc [--button-font-weight:var(--font-weight-normal)] [--color-text-secondary-ghost:var(--color-text-tertiary)] | LegacyIAccessible
+                        Button | Trash Can |  | group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring browser:h-9 cursor-interaction | LegacyIAccessible
+                        Button | Options for Trash Can | radix-_r_44_ | Button-bP61lc outline-hidden cursor-interaction | LegacyIAccessible
+                        Button | New chat in Trash Can |  | Button-bP61lc | LegacyIAccessible
+                        Button | Recents |  | group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 pe-1 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring browser:h-9 cursor-interaction | LegacyIAccessible
+                        Button | Chat sidebar options | --native-popover-_r_47_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                        Button | New chat |  | Button-bP61lc | LegacyIAccessible
+                        Group |  |  |  | LegacyIAccessible
+                          Group |  |  | contents | LegacyIAccessible
+                            List |  |  | flex flex-col | LegacyIAccessible
+                              ListItem | Ubicación de Python |  | touch-pan-y | LegacyIAccessible
+                                Button | Ubicación de Python |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_bho_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Conexión con ChatGPT Desktop |  | touch-pan-y | LegacyIAccessible
+                                Button | Conexión con ChatGPT Desktop |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_9rq_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Branch · Branch · Branch · Branch · Crear Junction en PowerShell |  | touch-pan-y | LegacyIAccessible
+                                Button | Branch · Branch · Branch · Branch · Crear Junction en PowerShell |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_9ht_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Renombrar Vault Obsidian |  | touch-pan-y | LegacyIAccessible
+                                Button | Renombrar Vault Obsidian |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_8jk_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Branch · Branch · Branch · Crear Junction en PowerShell |  | touch-pan-y | LegacyIAccessible
+                                Button | Branch · Branch · Branch · Crear Junction en PowerShell |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_8dm_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Branch · Branch · Crear Junction en PowerShell |  | touch-pan-y | LegacyIAccessible
+                                Button | Branch · Branch · Crear Junction en PowerShell |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_5dn_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Branch · Branch · Crear Junction en PowerShell |  | touch-pan-y | LegacyIAccessible
+                                Button | Branch · Branch · Crear Junction en PowerShell |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_76j_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Branch · Crear Junction en PowerShell |  | touch-pan-y | LegacyIAccessible
+                                Button | Branch · Crear Junction en PowerShell |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_3h9_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Branch · Crear Junction en PowerShell |  | touch-pan-y | LegacyIAccessible
+                                Button | Branch · Crear Junction en PowerShell |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_2ik_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Crear Junction en PowerShell |  | touch-pan-y | LegacyIAccessible
+                                Button | Crear Junction en PowerShell |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_vs_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Crear symlinks en Obsidian |  |  touch-pan-y | LegacyIAccessible
+                                Button | Crear symlinks en Obsidian |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_qj_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Buscar documentos OCR |  |  touch-pan-y | LegacyIAccessible
+                                Button | Buscar documentos OCR |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_kd_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Branch · Branch · Diseño ensamblador Python |  |  touch-pan-y | LegacyIAccessible
+                                Button | Branch · Branch · Diseño ensamblador Python |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_bq_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Branch · Diseño ensamblador Python |  |  touch-pan-y | LegacyIAccessible
+                                Button | Branch · Diseño ensamblador Python |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_c2_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Branch · Diseño ensamblador Python |  |  touch-pan-y | LegacyIAccessible
+                                Button | Branch · Diseño ensamblador Python |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_ca_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Diseño ensamblador Python |  |  touch-pan-y | LegacyIAccessible
+                                Button | Diseño ensamblador Python |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_cq_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Clasificación de formatos digitales |  |  touch-pan-y | LegacyIAccessible
+                                Button | Clasificación de formatos digitales |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_ci_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Integración pendiente de ensamblador |  |  touch-pan-y | LegacyIAccessible
+                                Button | Integración pendiente de ensamblador |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_d2_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | Branch · Branch · Branch · Branch · Branch · Branch · Branch · Branch · Branch · |  |  touch-pan-y | LegacyIAccessible
+                                Button | Branch · Branch · Branch · Branch · Branch · Branch · Branch · Branch · Branch · |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_26r_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem | BIOS UPDATE |  |  touch-pan-y | LegacyIAccessible
+                                Button | BIOS UPDATE |  | group relative cursor-interaction text-sm hover:bg-secondary-ghost-hover h-[var(--height-token-row)] sidebar-item text-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:bg-secondary-ghost-hover row-jglhIe data-[app-action-sidebar-thread-selected=true]:bg-secondary-ghost-hover data-[file-drop-active=true]:bg-secondary-ghost-hover [@media(hover:none)]:flex [@media(hover:none)]:items-center py-row-y ps-[var(--padding-row-cell-x,var(--padding-row-x))] pe-2 | LegacyIAccessible
+                                  Button | Pin chat |  | Button-bP61lc | LegacyIAccessible
+                                  Button | Chat actions | --native-popover-_r_273_-menu-trigger | Button-bP61lc | LegacyIAccessible
+                              ListItem |  |  | flex gap-1 py-1 after:block after:h-px after:content-[''] last:after:hidden | LegacyIAccessible
+                      Separator |  |  | group/panel-resizer absolute flex touch-none select-none focus:outline-none pointer-events-none z-20 right-0 bottom-0 w-4 translate-x-2 top-0 | LegacyIAccessible
+                    Group |  |  | [anchor-scope:--titlebar-end-controls] pointer-events-none z-30 flex h-[var(--app-shell-titlebar-height,var(--height-toolbar))] min-w-0 items-center overflow-x-clip draggable fixed top-[calc(var(--app-shell-root-banner-height,0px)+var(--app-shell-page-banner-height,0px)+var(--app-shell-application-menu-height,0px)+var(--app-shell-titlebar-top-inset,0px))] end-[var(--app-shell-trailing-sidebar-width,0px)] me-1 [--app-shell-titlebar-height:var(--app-shell-header-height)] [--app-shell-page-inline-end-inset:0px] | LegacyIAccessible
+                      Group |  |  | pointer-events-none top-[var(--app-shell-page-header-offset,0px)] flex h-[var(--app-shell-header-height,var(--height-toolbar))] min-w-0 flex-1 isolate self-start items-center gap-toolbar-action overflow-x-clip [contain:layout_style] [-webkit-app-region:initial] absolute pe-1.5 [--app-shell-toolbar-end-inset:0px] me-[anchor-size(--titlebar-end-controls_inline)] | LegacyIAccessible
+                        Group |  |  | pointer-events-none min-w-0 [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto [&_textarea]:pointer-events-auto flex | LegacyIAccessible
+                          Group |  |  | contents | LegacyIAccessible
+                            ToolBar | Chat toolbar |  | min-w-0 shrink-0 select-none | LegacyIAccessible
+                        Group |  |  | contents | LegacyIAccessible
+                          Group |  |  | contents | LegacyIAccessible
+                            Button | Temporary chat |  | Button-bP61lc before:transition-transform [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-tertiary)] browser:data-selected:[--button-text-color:var(--color-text)] browser:data-selected:[--button-text-color-hover:var(--color-text)] [--display-icon-compact:contents] [--display-icon-leading:none] | LegacyIAccessible
+                      Group |  |  | flex min-w-0 items-center | LegacyIAccessible
+                        Group | Composer mode |  | relative isolate inline-grid h-9 max-w-full min-w-0 grid-cols-2 gap-0 rounded-full select-none browser:w-48 browser:sm:w-56 root-HUUPVC | LegacyIAccessible
+                          Button | Chat |  | cursor-interaction relative z-10 inline-flex h-full min-w-0 items-center justify-center whitespace-nowrap rounded-full px-10 text-sm font-medium @max-xs/home-mode-toggle:px-2.5 disabled:cursor-not-allowed disabled:opacity-40 browser:disabled:opacity-100 col-start-1 row-start-1 ps-11 pe-9 browser:ps-3.5 browser:pe-1.5 text-mode-toggle-primary | Invoke,LegacyIAccessible
+                          Button | Work |  | cursor-interaction relative z-10 inline-flex h-full min-w-0 items-center justify-center whitespace-nowrap rounded-full px-10 text-sm font-medium @max-xs/home-mode-toggle:px-2.5 disabled:cursor-not-allowed disabled:opacity-40 browser:disabled:opacity-100 col-start-2 row-start-1 ps-9 pe-11 browser:ps-1.5 browser:pe-3.5 text-mode-toggle-inactive hover:text-mode-toggle-primary focus-visible:text-mode-toggle-primary | Invoke,LegacyIAccessible
+                      Group |  |  | absolute top-0 flex h-full min-w-0 overflow-x-clip [-webkit-app-region:initial] [--app-shell-header-height:var(--app-shell-titlebar-height)] [--app-shell-panel-background:transparent] pointer-events-auto | LegacyIAccessible
+                      Button | Show tabs |  | no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full text-default not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover aria-pressed:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active button-toolbar py-0 text-sm leading-[18px] aspect-square shrink-0 items-center justify-center !px-0 groupButton-ZuHmQ5 | Invoke,LegacyIAccessible
+                    Group |  | _r_c36_ | [--thread-floating-content-top-inset:calc(var(--spacing)*2)] [--thread-floating-content-bottom-inset:calc(var(--spacing)*2)] relative isolate flex min-h-0 min-w-0 flex-1 flex-col outline-none border-l-hairline border-l-(--app-shell-sidebar-divider) [--app-shell-main-content-border-width:var(--border-width-hairline)] electron:overflow-hidden electron:bg-clip-padding electron:forced-colors:outline electron:forced-colors:outline-solid electron:forced-colors:outline-[CanvasText] windows:overflow-visible windows:forced-colors:-outline-offset-1 bg-surface mt-(--app-shell-titlebar-height) rounded-s-xl-base [clip-path:border-box] in-[[data-app-shell-trailing-sidebar-visible=true]]:rounded-ee-xl-base | LegacyIAccessible
+                      Group |  |  | [container-type:size] relative flex min-h-0 w-full flex-1 flex-col has-[[data-work-onboarding-carousel]]:overflow-x-hidden [container-name:home-main-content] overflow-y-auto has-[[data-composer-expanded]]:overflow-y-hidden [&:has([data-feature='game-surface'])_[data-feature='game-source']]:invisible [scrollbar-gutter:stable_both-edges] max-sm:[scrollbar-gutter:stable] | LegacyIAccessible
+                        Group |  |  | contents | LegacyIAccessible
+                          Text | Ready when you are. |  | inline | LegacyIAccessible
+                        Group |  |  | contents | LegacyIAccessible
+                          Group |  |  | flex flex-col justify-end motion-reduce:opacity-100! motion-reduce:aria-hidden:opacity-0! motion-reduce:h-auto! motion-reduce:aria-hidden:h-0! | LegacyIAccessible
+                            StatusBar |  |  | relative isolate flex w-full overflow-hidden bg-surface border text-pretty text-sm shadow-[0_0_2px_0_rgb(0_0_0/5%),0_4px_6px_0_rgb(0_0_0/2%)] lg:mx-auto rounded-3xl electron:border-hairline electron:border-strong py-4 ps-5 pe-3 text-default border-primary-outline items-start gap-x-3 @min-[560px]:items-center @max-[560px]:flex-wrap @max-[560px]:px-4 | LegacyIAccessible
+                              Text | You've reached the limit for file attachments |  | text-sm font-bold | LegacyIAccessible
+                              Text | Upgrade to add more now, or try again Dec 4, 3:19 PM |  |  | Text,LegacyIAccessible
+                              Button | Upgrade |  | no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full border-default bg-primary-solid not-disabled:not-aria-disabled:hover:bg-primary-solid-hover data-[state=open]:bg-primary-solid-hover text-primary-solid h-token-button-composer-sm px-1.5 py-0 text-sm leading-[18px] | LegacyIAccessible
+                              Button | Dismiss file attachment limit |  | no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active h-token-button-composer-sm px-1.5 py-0 text-sm leading-[18px] aspect-square shrink-0 items-center justify-center !px-0 | LegacyIAccessible
+                            Group |  |  | Frame-HWLnAH text-size-chat Multiline-VJE7tY overflow-y-auto Contained-mjvyEN Expandable-IM0RqO max-h-[var(--frame-height-limit)] min-h-[var(--composer-editor-min-height,2.5rem)] RichTextInput-j_tVa5 composer-NYb0tQ composerTables-IiwpTZ composerHorizontalRules-ykRxKL vertical-scroll-fade-mask text-base transition-[min-height] duration-relaxed ease-enter-snappy motion-reduce:transition-none min-h-0 | LegacyIAccessible
+                              Edit | Ask ChatGPT |  | ProseMirror ProseMirror-focused | Value,Text,LegacyIAccessible
+                                Text | PROMPT 02 — GASPAR CHATGPT DESKTOP CONTROLLER |  |  | LegacyIAccessible
+                                Text | ETAPA 2: CORE ENGINE & DATA MANAGEMENT |  |  | LegacyIAccessible
+                                Text | Actúa como GASPAR Coding Architect y GASPAR Autonomous Builder. |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | Tu responsabilidad es implementar el motor funcional de GASPAR CHATGPT DESKTOP C |  |  | Text,LegacyIAccessible
+                                Text | 1. OBJETIVO |  |  | LegacyIAccessible
+                                Text | Construir un Core independiente de la interfaz gráfica que permita controlar Cha |  |  | Text,LegacyIAccessible
+                                Text | 2. REQUISITO PREVIO |  |  | LegacyIAccessible
+                                Text | Antes de desarrollar: |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | Revisar el informe de Discovery. |  |  | LegacyIAccessible
+                                    Text | Revisar el informe de Discovery. |  |  | Text,LegacyIAccessible
+                                  ListItem | Revisar el diagnóstico ejecutado. |  |  | LegacyIAccessible
+                                    Text | Revisar el diagnóstico ejecutado. |  |  | Text,LegacyIAccessible
+                                  ListItem | Identificar los mecanismos que fueron realmente verificados. |  |  | LegacyIAccessible
+                                    Text | Identificar los mecanismos que fueron realmente verificados. |  |  | Text,LegacyIAccessible
+                                  ListItem | Respetar las limitaciones encontradas. |  |  | LegacyIAccessible
+                                    Text | Respetar las limitaciones encontradas. |  |  | Text,LegacyIAccessible
+                                  ListItem | No sustituir mecanismos verificados por soluciones hipotéticas. |  |  | LegacyIAccessible
+                                    Text | No sustituir mecanismos verificados por soluciones hipotéticas. |  |  | Text,LegacyIAccessible
+                                Text | Si falta el resultado de Discovery, detenerse y solicitarlo. |  |  | Text,LegacyIAccessible
+                                Text | 3. FUNCIONALIDADES |  |  | LegacyIAccessible
+                                Text | Implementar los siguientes módulos: |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | A. Desktop Controller |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | Detectar ChatGPT Desktop. |  |  | LegacyIAccessible
+                                    Text | Detectar ChatGPT Desktop. |  |  | Text,LegacyIAccessible
+                                  ListItem | Obtener información del proceso. |  |  | LegacyIAccessible
+                                    Text | Obtener información del proceso. |  |  | Text,LegacyIAccessible
+                                  ListItem | Localizar la ventana principal. |  |  | LegacyIAccessible
+                                    Text | Localizar la ventana principal. |  |  | Text,LegacyIAccessible
+                                  ListItem | Activar y restaurar la ventana. |  |  | LegacyIAccessible
+                                    Text | Activar y restaurar la ventana. |  |  | Text,LegacyIAccessible
+                                Text | B. UI Inspector |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | Inspeccionar controles accesibles. |  |  | LegacyIAccessible
+                                    Text | Inspeccionar controles accesibles. |  |  | Text,LegacyIAccessible
+                                  ListItem | Localizar el campo de mensajes. |  |  | LegacyIAccessible
+                                    Text | Localizar el campo de mensajes. |  |  | Text,LegacyIAccessible
+                                  ListItem | Localizar el botón de envío. |  |  | LegacyIAccessible
+                                    Text | Localizar el botón de envío. |  |  | Text,LegacyIAccessible
+                                  ListItem | Identificar el área de conversación. |  |  | LegacyIAccessible
+                                    Text | Identificar el área de conversación. |  |  | Text,LegacyIAccessible
+                                  ListItem | Obtener información de los indicadores de generación. |  |  | LegacyIAccessible
+                                    Text | Obtener información de los indicadores de generación. |  |  | Text,LegacyIAccessible
+                                Text | C. Message Controller |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | Escribir mensajes. |  |  | LegacyIAccessible
+                                    Text | Escribir mensajes. |  |  | Text,LegacyIAccessible
+                                  ListItem | Enviar mensajes. |  |  | LegacyIAccessible
+                                    Text | Enviar mensajes. |  |  | Text,LegacyIAccessible
+                                  ListItem | Detectar errores de interacción. |  |  | LegacyIAccessible
+                                    Text | Detectar errores de interacción. |  |  | Text,LegacyIAccessible
+                                  ListItem | Evitar envíos accidentales duplicados. |  |  | LegacyIAccessible
+                                    Text | Evitar envíos accidentales duplicados. |  |  | Text,LegacyIAccessible
+                                Text | D. Response Monitor |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | Detectar cuándo comienza la generación. |  |  | LegacyIAccessible
+                                    Text | Detectar cuándo comienza la generación. |  |  | Text,LegacyIAccessible
+                                  ListItem | Detectar cuándo termina. |  |  | LegacyIAccessible
+                                    Text | Detectar cuándo termina. |  |  | Text,LegacyIAccessible
+                                  ListItem | Detectar estados de error. |  |  | LegacyIAccessible
+                                    Text | Detectar estados de error. |  |  | Text,LegacyIAccessible
+                                  ListItem | Implementar timeout configurable. |  |  | LegacyIAccessible
+                                    Text | Implementar timeout configurable. |  |  | Text,LegacyIAccessible
+                                  ListItem | Evitar interpretar una respuesta parcial como finalizada. |  |  | LegacyIAccessible
+                                    Text | Evitar interpretar una respuesta parcial como finalizada. |  |  | Text,LegacyIAccessible
+                                Text | E. Response Extractor |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | Extraer el texto visible de las respuestas. |  |  | LegacyIAccessible
+                                    Text | Extraer el texto visible de las respuestas. |  |  | Text,LegacyIAccessible
+                                  ListItem | Preservar saltos de línea. |  |  | LegacyIAccessible
+                                    Text | Preservar saltos de línea. |  |  | Text,LegacyIAccessible
+                                  ListItem | Preservar caracteres Unicode. |  |  | LegacyIAccessible
+                                    Text | Preservar caracteres Unicode. |  |  | Text,LegacyIAccessible
+                                  ListItem | Evitar incluir controles de interfaz como contenido. |  |  | LegacyIAccessible
+                                    Text | Evitar incluir controles de interfaz como contenido. |  |  | Text,LegacyIAccessible
+                                  ListItem | Detectar extracciones vacías o incompletas. |  |  | LegacyIAccessible
+                                    Text | Detectar extracciones vacías o incompletas. |  |  | Text,LegacyIAccessible
+                                  ListItem | Registrar el método de extracción. |  |  | LegacyIAccessible
+                                    Text | Registrar el método de extracción. |  |  | Text,LegacyIAccessible
+                                Text | F. Chat Detection |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | Obtener el título visible del chat. |  |  | LegacyIAccessible
+                                    Text | Obtener el título visible del chat. |  |  | Text,LegacyIAccessible
+                                  ListItem | Asociar respuestas a la conversación activa. |  |  | LegacyIAccessible
+                                    Text | Asociar respuestas a la conversación activa. |  |  | Text,LegacyIAccessible
+                                  ListItem | Utilizar un identificador estable si está disponible. |  |  | LegacyIAccessible
+                                    Text | Utilizar un identificador estable si está disponible. |  |  | Text,LegacyIAccessible
+                                  ListItem | Evitar mezclar conversaciones. |  |  | LegacyIAccessible
+                                    Text | Evitar mezclar conversaciones. |  |  | Text,LegacyIAccessible
+                                  ListItem | Utilizar UNKNOWN CHAT cuando no sea posible identificarla. |  |  | LegacyIAccessible
+                                    Text | Utilizar UNKNOWN CHAT cuando no sea posible identificarla. |  |  | Text,LegacyIAccessible
+                                  ListItem | Registrar el nivel de confianza de la identificación. |  |  | LegacyIAccessible
+                                    Text | Registrar el nivel de confianza de la identificación. |  |  | Text,LegacyIAccessible
+                                Text | G. SQLite Storage |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | Crear: |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | GASPAR_CHATGPT.sqlite3 |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | Tablas mínimas: |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | CHATS |  |  | LegacyIAccessible
+                                    Text | CHATS |  |  | Text,LegacyIAccessible
+                                  ListItem | RESPONSES |  |  | LegacyIAccessible
+                                    Text | RESPONSES |  |  | Text,LegacyIAccessible
+                                  ListItem | OPERATIONS |  |  | LegacyIAccessible
+                                    Text | OPERATIONS |  |  | Text,LegacyIAccessible
+                                  ListItem | EXTRACTIONS |  |  | LegacyIAccessible
+                                    Text | EXTRACTIONS |  |  | Text,LegacyIAccessible
+                                Text | Requisitos: |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | SQLite. |  |  | LegacyIAccessible
+                                    Text | SQLite. |  |  | Text,LegacyIAccessible
+                                  ListItem | WAL. |  |  | LegacyIAccessible
+                                    Text | WAL. |  |  | Text,LegacyIAccessible
+                                  ListItem | busy_timeout. |  |  | LegacyIAccessible
+                                    Text | busy_timeout. |  |  | Text,LegacyIAccessible
+                                  ListItem | Transacciones. |  |  | LegacyIAccessible
+                                    Text | Transacciones. |  |  | Text,LegacyIAccessible
+                                  ListItem | Claves primarias. |  |  | LegacyIAccessible
+                                    Text | Claves primarias. |  |  | Text,LegacyIAccessible
+                                  ListItem | Claves foráneas. |  |  | LegacyIAccessible
+                                    Text | Claves foráneas. |  |  | Text,LegacyIAccessible
+                                  ListItem | Índices necesarios. |  |  | LegacyIAccessible
+                                    Text | Índices necesarios. |  |  | Text,LegacyIAccessible
+                                  ListItem | Prevención de duplicados. |  |  | LegacyIAccessible
+                                    Text | Prevención de duplicados. |  |  | Text,LegacyIAccessible
+                                  ListItem | Integridad de datos. |  |  | LegacyIAccessible
+                                    Text | Integridad de datos. |  |  | Text,LegacyIAccessible
+                                Text | El contenido original extraído debe conservarse íntegro. |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | No introducir infraestructura de bases de datos externa. |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | H. Markdown Exporter |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | Implementar dos modalidades: |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | Exportación individual: un archivo Markdown por respuesta. |  |  | LegacyIAccessible
+                                    Text | Exportación individual: un archivo Markdown por respuesta. |  |  | Text,LegacyIAccessible
+                                  ListItem | Exportación acumulativa: reconstruir un historial Markdown desde SQLite. |  |  | LegacyIAccessible
+                                    Text | Exportación acumulativa: reconstruir un historial Markdown desde SQLite. |  |  | Text,LegacyIAccessible
+                                Text | Permitir exportación: |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | Por respuesta. |  |  | LegacyIAccessible
+                                    Text | Por respuesta. |  |  | Text,LegacyIAccessible
+                                  ListItem | Por conversación. |  |  | LegacyIAccessible
+                                    Text | Por conversación. |  |  | Text,LegacyIAccessible
+                                  ListItem | De todas las conversaciones. |  |  | LegacyIAccessible
+                                    Text | De todas las conversaciones. |  |  | Text,LegacyIAccessible
+                                Text | Preservar títulos, listas, tablas, bloques de código y saltos de línea cuando se |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | SQLite será la fuente principal de verdad. Los archivos Markdown serán exportaci |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | I. Operation Logger |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | Registrar: |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | Timestamp. |  |  | LegacyIAccessible
+                                    Text | Timestamp. |  |  | Text,LegacyIAccessible
+                                  ListItem | Operation ID. |  |  | LegacyIAccessible
+                                    Text | Operation ID. |  |  | Text,LegacyIAccessible
+                                  ListItem | Nombre de operación. |  |  | LegacyIAccessible
+                                    Text | Nombre de operación. |  |  | Text,LegacyIAccessible
+                                  ListItem | Chat ID, cuando esté disponible. |  |  | LegacyIAccessible
+                                    Text | Chat ID, cuando esté disponible. |  |  | Text,LegacyIAccessible
+                                  ListItem | Response ID, cuando esté disponible. |  |  | LegacyIAccessible
+                                    Text | Response ID, cuando esté disponible. |  |  | Text,LegacyIAccessible
+                                  ListItem | Estado SUCCESS / FAILED / WARNING. |  |  | LegacyIAccessible
+                                    Text | Estado SUCCESS / FAILED / WARNING. |  |  | Text,LegacyIAccessible
+                                  ListItem | Duración. |  |  | LegacyIAccessible
+                                    Text | Duración. |  |  | Text,LegacyIAccessible
+                                  ListItem | Descripción del resultado. |  |  | LegacyIAccessible
+                                    Text | Descripción del resultado. |  |  | Text,LegacyIAccessible
+                                  ListItem | Detalle del error. |  |  | LegacyIAccessible
+                                    Text | Detalle del error. |  |  | Text,LegacyIAccessible
+                                  ListItem | Ruta del archivo exportado, cuando corresponda. |  |  | LegacyIAccessible
+                                    Text | Ruta del archivo exportado, cuando corresponda. |  |  | Text,LegacyIAccessible
+                                Text | Evitar guardar innecesariamente contenido privado de mensajes en los registros o |  |  | Text,LegacyIAccessible
+                                Text | 4. ESTRUCTURA DEL PROYECTO |  |  | LegacyIAccessible
+                                Text | Proponer una estructura modular sencilla, por ejemplo: |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | GASPAR CHATGPT DESKTOP CONTROLLER/ |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | core/ |  |  | LegacyIAccessible
+                                    Text | core/ |  |  | Text,LegacyIAccessible
+                                  ListItem | database/ |  |  | LegacyIAccessible
+                                    Text | database/ |  |  | Text,LegacyIAccessible
+                                  ListItem | automation/ |  |  | LegacyIAccessible
+                                    Text | automation/ |  |  | Text,LegacyIAccessible
+                                  ListItem | extraction/ |  |  | LegacyIAccessible
+                                    Text | extraction/ |  |  | Text,LegacyIAccessible
+                                  ListItem | export/ |  |  | LegacyIAccessible
+                                    Text | export/ |  |  | Text,LegacyIAccessible
+                                  ListItem | logging/ |  |  | LegacyIAccessible
+                                    Text | logging/ |  |  | Text,LegacyIAccessible
+                                  ListItem | config/ |  |  | LegacyIAccessible
+                                    Text | config/ |  |  | Text,LegacyIAccessible
+                                  ListItem | tests/ |  |  | LegacyIAccessible
+                                    Text | tests/ |  |  | Text,LegacyIAccessible
+                                  ListItem | OUTPUT/ |  |  | LegacyIAccessible
+                                    Text | OUTPUT/ |  |  | Text,LegacyIAccessible
+                                Text | No crear abstracciones innecesarias ni un sistema de plugins. |  |  | Text,LegacyIAccessible
+                                Text | 5. RESTRICCIONES |  |  | LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | No utilizar OpenAI API. |  |  | LegacyIAccessible
+                                    Text | No utilizar OpenAI API. |  |  | Text,LegacyIAccessible
+                                  ListItem | No implementar MCP. |  |  | LegacyIAccessible
+                                    Text | No implementar MCP. |  |  | Text,LegacyIAccessible
+                                  ListItem | No desarrollar GUI. |  |  | LegacyIAccessible
+                                    Text | No desarrollar GUI. |  |  | Text,LegacyIAccessible
+                                  ListItem | No utilizar endpoints privados. |  |  | LegacyIAccessible
+                                    Text | No utilizar endpoints privados. |  |  | Text,LegacyIAccessible
+                                  ListItem | No depender de coordenadas fijas cuando exista UI Automation. |  |  | LegacyIAccessible
+                                    Text | No depender de coordenadas fijas cuando exista UI Automation. |  |  | Text,LegacyIAccessible
+                                  ListItem | No inventar identificadores de conversación. |  |  | LegacyIAccessible
+                                    Text | No inventar identificadores de conversación. |  |  | Text,LegacyIAccessible
+                                  ListItem | No guardar respuestas duplicadas. |  |  | LegacyIAccessible
+                                    Text | No guardar respuestas duplicadas. |  |  | Text,LegacyIAccessible
+                                  ListItem | No eliminar información original durante la normalización. |  |  | LegacyIAccessible
+                                    Text | No eliminar información original durante la normalización. |  |  | Text,LegacyIAccessible
+                                  ListItem | No agregar dependencias sin justificación. |  |  | LegacyIAccessible
+                                    Text | No agregar dependencias sin justificación. |  |  | Text,LegacyIAccessible
+                                Text | 6. PRUEBAS |  |  | LegacyIAccessible
+                                Text | Crear pruebas para: |  |  | Text,LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | Inicialización de SQLite. |  |  | LegacyIAccessible
+                                    Text | Inicialización de SQLite. |  |  | Text,LegacyIAccessible
+                                  ListItem | Inserción y recuperación de chats. |  |  | LegacyIAccessible
+                                    Text | Inserción y recuperación de chats. |  |  | Text,LegacyIAccessible
+                                  ListItem | Inserción y recuperación de respuestas. |  |  | LegacyIAccessible
+                                    Text | Inserción y recuperación de respuestas. |  |  | Text,LegacyIAccessible
+                                  ListItem | Prevención de duplicados. |  |  | LegacyIAccessible
+                                    Text | Prevención de duplicados. |  |  | Text,LegacyIAccessible
+                                  ListItem | Integridad de relaciones. |  |  | LegacyIAccessible
+                                    Text | Integridad de relaciones. |  |  | Text,LegacyIAccessible
+                                  ListItem | Reconstrucción de historiales. |  |  | LegacyIAccessible
+                                    Text | Reconstrucción de historiales. |  |  | Text,LegacyIAccessible
+                                  ListItem | Exportación Markdown. |  |  | LegacyIAccessible
+                                    Text | Exportación Markdown. |  |  | Text,LegacyIAccessible
+                                  ListItem | Registro de operaciones. |  |  | LegacyIAccessible
+                                    Text | Registro de operaciones. |  |  | Text,LegacyIAccessible
+                                  ListItem | Manejo de errores. |  |  | LegacyIAccessible
+                                    Text | Manejo de errores. |  |  | Text,LegacyIAccessible
+                                  ListItem | Timeouts. |  |  | LegacyIAccessible
+                                    Text | Timeouts. |  |  | Text,LegacyIAccessible
+                                  ListItem | Extracción vacía o incompleta. |  |  | LegacyIAccessible
+                                    Text | Extracción vacía o incompleta. |  |  | Text,LegacyIAccessible
+                                Text | Separar pruebas unitarias de las pruebas que requieren ChatGPT Desktop real. |  |  | Text,LegacyIAccessible
+                                Text | 7. ENTREGABLES |  |  | LegacyIAccessible
+                                Text | A. Código completo del Core. |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | B. Esquema SQLite. |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | C. Configuración inicial. |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | D. Dependencias justificadas. |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | E. Pruebas automatizadas. |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | F. Informe de validación. |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | G. Documentación de interfaces públicas del Core. |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | H. Especificación de integración para la Etapa 3. |  |  | Text,LegacyIAccessible
+                                Text | 8. CRITERIOS DE ACEPTACIÓN |  |  | LegacyIAccessible
+                                List |  |  |  | LegacyIAccessible
+                                  ListItem | Se puede detectar y activar ChatGPT Desktop. |  |  | LegacyIAccessible
+                                    Text | Se puede detectar y activar ChatGPT Desktop. |  |  | Text,LegacyIAccessible
+                                  ListItem | Se puede enviar un mensaje mediante mecanismos verificados. |  |  | LegacyIAccessible
+                                    Text | Se puede enviar un mensaje mediante mecanismos verificados. |  |  | Text,LegacyIAccessible
+                                  ListItem | Se detecta el final de la respuesta con un criterio verificable. |  |  | LegacyIAccessible
+                                    Text | Se detecta el final de la respuesta con un criterio verificable. |  |  | Text,LegacyIAccessible
+                                  ListItem | Se extrae el contenido visible. |  |  | LegacyIAccessible
+                                    Text | Se extrae el contenido visible. |  |  | Text,LegacyIAccessible
+                                  ListItem | Se almacena correctamente en SQLite. |  |  | LegacyIAccessible
+                                    Text | Se almacena correctamente en SQLite. |  |  | Text,LegacyIAccessible
+                                  ListItem | Se puede recuperar por conversación. |  |  | LegacyIAccessible
+                                    Text | Se puede recuperar por conversación. |  |  | Text,LegacyIAccessible
+                                  ListItem | Se generan archivos Markdown individuales. |  |  | LegacyIAccessible
+                                    Text | Se generan archivos Markdown individuales. |  |  | Text,LegacyIAccessible
+                                  ListItem | Se reconstruyen historiales acumulativos. |  |  | LegacyIAccessible
+                                    Text | Se reconstruyen historiales acumulativos. |  |  | Text,LegacyIAccessible
+                                  ListItem | Se registran operaciones exitosas y fallidas. |  |  | LegacyIAccessible
+                                    Text | Se registran operaciones exitosas y fallidas. |  |  | Text,LegacyIAccessible
+                                  ListItem | El Core puede ejecutarse sin interfaz gráfica. |  |  | LegacyIAccessible
+                                    Text | El Core puede ejecutarse sin interfaz gráfica. |  |  | Text,LegacyIAccessible
+                                Text | 9. REGLA DE CIERRE |  |  | LegacyIAccessible
+                                Text | No desarrollar la GUI. |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | No comenzar la Etapa 3 hasta que el Core y sus interfaces hayan sido validados y |  |  | Text,LegacyIAccessible
+                                Text |   |  | ProseMirror-trailingBreak | Text,LegacyIAccessible
+                                Text | Informar los resultados reales de las pruebas. Nunca afirmar que una prueba fue  |  |  | Text,LegacyIAccessible
+                                Text | METADATOS |  |  | LegacyIAccessible
+                                Text | AUTHOR: Hamilton R. Betancourt |  |  | Text,LegacyIAccessible
+                                Text |   |  |  | Text,LegacyIAccessible
+                                Text | AGENT: ChatGPT OpenAI |  |  | Text,LegacyIAccessible
+                                Text |   |  |  | Text,LegacyIAccessible
+                                Text | PROJECT: GASPAR CHATGPT DESKTOP CONTROLLER |  |  | Text,LegacyIAccessible
+                                Text |   |  |  | Text,LegacyIAccessible
+                                Text | PHASE: 02 — CORE ENGINE |  |  | Text,LegacyIAccessible
+                            Button | Add files and more |  | no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active h-token-button-composer px-(--padding-button-composer-inline,calc(var(--spacing)*2)) py-0 text-(length:--text-button-composer,var(--text-sm)) leading-(--line-height-button-composer,18px) aspect-square shrink-0 items-center justify-center !px-0 | LegacyIAccessible
+                            Button | Expand |  | no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full text-secondary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent flex size-8 items-center justify-center p-0 | LegacyIAccessible
+                            Group |  |  | max-w-full | LegacyIAccessible
+                              Button | Select ChatGPT model | radix-_r_c3t_ | no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex gap-1.5 border-0 rounded-full text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active h-(--spacing-token-button-composer) py-0 ps-3 pe-3.5 text-base leading-relaxed min-w-0 [&&]:ps-4 [&&]:pe-3 | LegacyIAccessible
+                            Button | Dictate |  | no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active h-token-button-composer px-(--padding-button-composer-inline,calc(var(--spacing)*2)) py-0 text-(length:--text-button-composer,var(--text-sm)) leading-(--line-height-button-composer,18px) aspect-square shrink-0 items-center justify-center !px-0 relative after:absolute after:inset-0 after:-end-1 after:-m-px | LegacyIAccessible
+                            Button | Send |  | cursor-interaction size-token-button-composer flex shrink-0 items-center justify-center rounded-full focus-visible:outline-2 bg-composer-primary p-0.5 focus-visible:outline-background-composer-primary | LegacyIAccessible
+                              Image |  |  | icon-primary-action text-composer-primary | LegacyIAccessible
+                            StatusBar |  |  | sr-only | LegacyIAccessible
+                        Group |  |  | flex min-w-0 flex-col gap-2 empty:hidden ComposerBannerPortal-Z8AOnR | LegacyIAccessible
+                    StatusBar |  | DndLiveRegion-15 |  | LegacyIAccessible
+                    Group |  |  | pointer-events-none fixed inset-0 z-60 zoom-adjusted-viewport h-[calc(100dvh/var(--codex-window-zoom))] contain-layout [&>*]:pointer-events-auto | LegacyIAccessible
+                  StatusBar |  | DndLiveRegion-0 |  | LegacyIAccessible
+                  StatusBar |  | DndLiveRegion-1 |  | LegacyIAccessible
+                  StatusBar |  |  | sr-only select-none | LegacyIAccessible
+                  StatusBar |  |  | sr-only select-none | LegacyIAccessible
+                  StatusBar |  |  | sr-only select-none | LegacyIAccessible
+                  StatusBar |  |  | sr-only select-none | LegacyIAccessible
+                  StatusBar |  |  | sr-only select-none | LegacyIAccessible
+                  StatusBar |  |  | sr-only select-none | LegacyIAccessible
+                    Text | Response complete |  |  | Text,LegacyIAccessible
+                  StatusBar |  |  | sr-only select-none | LegacyIAccessible
+                    Text | Response complete |  |  | Text,LegacyIAccessible
+                  Group |  |  | contents | LegacyIAccessible
+    Pane |  |  | RootView | LegacyIAccessible
+      Pane |  |  | ChromeNodeCaptionButtonContainer | LegacyIAccessible
+        Button | Minimize | view_1 | ChromeNodeCaptionButton | LegacyIAccessible
+        Button | Restore | view_3 | ChromeNodeCaptionButton | LegacyIAccessible
+        Button | Close | view_4 | ChromeNodeCaptionButton | LegacyIAccessible
+
+MATRIZ DE CAPACIDADES
+  Detectar aplicacion: VERIFIED | Toolhelp32 + EnumWindows (ctypes) | Depende del nombre de proceso (--name-hint).
+  Activar ventana: PARTIALLY VERIFIED | ShowWindow(SW_RESTORE)+SetForegroundWindow | Windows puede bloquear robo de foco.
+  Escribir mensaje: NOT VERIFIED (diagnostico es de solo lectura) | Candidato: ValuePattern / clipboard+Ctrl+V | Candidatos composer: 2. Probar en Etapa 2.
+  Enviar mensaje: NOT VERIFIED (solo lectura) | Candidato: InvokePattern en boton / Enter | Candidatos boton enviar: 1.
+  Detectar generacion: PARTIALLY VERIFIED | Aparicion de boton Stop / indicador | Solo visible mientras genera; correr con una generacion activa.
+  Leer respuesta: PARTIALLY VERIFIED | Name / TextPattern en arbol UIA | Chromium puede exponer el arbol solo parcialmente.
+  Identificar conversacion: PARTIALLY VERIFIED | Titulo de ventana / item activo en lista lateral | El titulo puede ser generico; ID unica no garantizada.

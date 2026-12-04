@@ -1,0 +1,150 @@
+# EMRPS — Guía de instalación
+
+**Publisher:** Rush Programming Language  
+**Aplicación:** EMRPS Email Sender  
+**Plataforma:** Windows  
+**Integración principal:** Microsoft Outlook Classic y Microsoft Excel
+
+## 1. Descripción
+
+EMRPS permite preparar y enviar correos electrónicos personalizados mediante combinación de correspondencia (*mail merge*), utilizando una plantilla y un libro de Excel con los datos de los destinatarios.
+
+La aplicación está diseñada para trabajar con Outlook Classic y archivos de Excel `.xlsx`.
+
+## 2. Requisitos
+
+- Windows compatible con la versión distribuida de EMRPS.
+- Microsoft Outlook Classic instalado y configurado con la cuenta desde la que se enviarán los mensajes.
+- Microsoft Excel o una aplicación compatible para editar los libros de combinación.
+- Permisos para ejecutar la aplicación y acceder a los archivos utilizados.
+- Para ejecutar desde el código fuente: Python y las dependencias indicadas en `requirements.txt`.
+
+> La disponibilidad de Outlook Classic es importante: la integración de envío utiliza la automatización COM de Outlook para Windows.
+
+## 3. Instalación desde el instalador
+
+Cuando se distribuya el instalador oficial:
+
+1. Descarga el instalador de EMRPS desde una ubicación de confianza.
+2. Ejecuta el instalador.
+3. Revisa la información del editor y las opciones de instalación.
+4. Selecciona la ubicación de instalación si el instalador permite cambiarla.
+5. Completa el proceso.
+6. Abre EMRPS desde el acceso directo instalado.
+7. Si Windows solicita permisos o muestra una advertencia de seguridad, verifica el origen del instalador antes de continuar.
+
+La instalación final deberá configurar el icono de la aplicación, los accesos directos y la asociación de archivos `.emrps`.
+
+## 4. Instalación desde el código fuente
+
+Este procedimiento está dirigido a desarrolladores o usuarios que ejecuten EMRPS directamente desde el proyecto.
+
+### 4.1 Preparar el proyecto
+
+Abre PowerShell y navega a la carpeta raíz del proyecto:
+
+```powershell
+Set-Location "RUTA\AL\PROYECTO\EMRPS"
+```
+
+Sustituye `RUTA\AL\PROYECTO\EMRPS` por la ubicación real del proyecto.
+
+### 4.2 Crear un entorno virtual
+
+Si Python está instalado y disponible mediante el lanzador `py`:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+```
+
+### 4.3 Instalar las dependencias
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### 4.4 Ejecutar EMRPS
+
+```powershell
+.\.venv\Scripts\python.exe -m emrps
+```
+
+Si el módulo no se encuentra, instala el proyecto en el entorno virtual:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e .
+```
+
+Después, vuelve a ejecutar:
+
+```powershell
+.\.venv\Scripts\python.exe -m emrps
+```
+
+## 5. Primera ejecución
+
+1. Abre Outlook Classic e inicia sesión en la cuenta correspondiente.
+2. Inicia EMRPS.
+3. Selecciona la cuenta de Outlook que utilizarás.
+4. Revisa el destino configurado para guardar las copias de los mensajes enviados.
+5. Selecciona o crea una plantilla de correo.
+6. Crea un libro de combinación o selecciona un archivo Excel existente.
+7. Completa los datos de los destinatarios y revisa la vista previa antes de enviar.
+
+La carpeta `EMRPS - outbound` está prevista como destino predeterminado de las copias enviadas en Outlook. La creación automática y la selección inicial de esa carpeta dependen de la implementación final instalada.
+
+## 6. Archivos y datos de la aplicación
+
+En la versión ejecutada desde el código fuente, los datos de la aplicación se guardan dentro de la carpeta `data` del proyecto.
+
+En la versión instalada, la ubicación de los datos debe ser independiente de la carpeta del ejecutable para facilitar las actualizaciones y conservar la configuración del usuario.
+
+Entre los datos de interés se encuentran:
+
+- `templates`: plantillas de correo `.emrps`.
+- `workbooks`: libros de combinación de correspondencia.
+- `logs`: registros de los intentos de envío.
+- `user_settings.json`: preferencias de la aplicación.
+
+No elimines estas carpetas sin verificar primero si contienen plantillas, configuraciones o registros que necesites conservar.
+
+## 7. Solución de problemas
+
+### EMRPS no puede acceder a Outlook
+
+- Comprueba que Outlook Classic esté instalado y configurado.
+- Abre Outlook manualmente y confirma que la cuenta esté disponible.
+- Cierra y vuelve a abrir EMRPS.
+- Si el problema continúa, consulta el registro de errores de inicio, si se generó.
+
+### No se pueden leer archivos Excel
+
+- Comprueba que el archivo exista y que tengas permiso para abrirlo.
+- Verifica que el libro contenga una hoja válida.
+- Asegúrate de que la primera fila tenga encabezados únicos y no vacíos.
+- Cierra el archivo si otra aplicación lo mantiene bloqueado.
+
+### No aparecen los campos de combinación
+
+Los campos de combinación se escriben entre llaves, por ejemplo:
+
+```text
+Estimado/a {Nombre}:
+```
+
+El nombre del campo debe coincidir con un encabezado de la hoja de Excel, ignorando las diferencias entre mayúsculas y minúsculas.
+
+### No se puede enviar un mensaje
+
+- Comprueba que `TO:` contenga al menos una dirección.
+- Revisa los destinatarios de `CC:` y `BCC:`.
+- Verifica que los archivos adjuntos existan y sean accesibles.
+- Confirma que la cuenta de Outlook seleccionada esté disponible.
+- Revisa el resultado registrado por EMRPS.
+
+Un intento de envío aceptado por el método de Outlook no constituye, por sí solo, una confirmación de entrega al destinatario.
+
+## 8. Estado de esta guía
+
+Esta guía describe el uso previsto y los procedimientos disponibles para el proyecto. Las opciones exactas del instalador, la ubicación definitiva de los datos y la configuración automática de Outlook deberán verificarse con la versión final distribuida.

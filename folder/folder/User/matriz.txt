@@ -1,0 +1,94 @@
+﻿
+> Candidatos (indices en uia_nodes del JSON):
+>   composer: [8]
+>   send_button: []
+>   stop_button: []
+>   busy_indicator: [286]
+>   text_readable: [90, 95, 96, 97, 98, 99, 100, 102, 122, 127, 161, 162, 182, 186, 205, 210, 222, 233, 238, 250, 268, 
+277, 279, 286, 295]
+>   conversation_area: []
+  
+  INVENTARIO (depth | tipo | name | automation_id | class | patrones activos)
+  Window | ChatGPT |  | Chrome_WidgetWin_1 | Toggle,LegacyIAccessible
+    Pane |  |  | Intermediate D3D Window | LegacyIAccessible
+    Pane | ChatGPT |  | RootView | LegacyIAccessible
+      Pane |  |  | NonClientView | LegacyIAccessible
+        Pane |  |  | ChromeNodeFrameView | LegacyIAccessible
+          Pane |  |  | ChromeNodeClientView | LegacyIAccessible
+>                         Button | Dismiss upgrade reminder |  | no-drag cursor-interaction items-center select-none 
+disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 
+focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 
+rounded-full text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover 
+data-[state=open]:bg-secondary-ghost-hover border-transparent 
+[[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active h-token-button-composer-sm 
+px-1.5 py-0 text-sm leading-[18px] aspect-square shrink-0 items-center justify-center !px-0 | LegacyIAccessible
+                        Group |  |  | absolute top-0 flex h-full min-w-0 overflow-x-clip [-webkit-app-region:initial] 
+[--app-shell-header-height:var(--app-shell-titlebar-height)] [--app-shell-panel-background:transparent] 
+pointer-events-auto | LegacyIAccessible
+                        Button | Chat actions | radix-_r_bgp_ | no-drag cursor-interaction items-center select-none 
+disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 
+focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 
+rounded-lg text-default not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover 
+data-[state=open]:bg-secondary-ghost-hover aria-pressed:bg-secondary-ghost-hover border-transparent 
+[[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active button-toolbar py-0 text-sm 
+leading-[18px] aspect-square shrink-0 items-center justify-center !px-0 outline-hidden cursor-interaction 
+conversation-header-control | LegacyIAccessible
+                        Button | Share |  | no-drag cursor-interaction items-center select-none 
+disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 
+focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 
+rounded-lg text-default not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover 
+data-[state=open]:bg-secondary-ghost-hover aria-pressed:bg-secondary-ghost-hover border-transparent 
+[[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active button-toolbar py-0 text-sm 
+leading-[18px] aspect-square shrink-0 items-center justify-center !px-0 conversation-header-control 
+browser:[&_[data-loading-indicator]>svg]:size-6 | LegacyIAccessible
+                        Button | Show tabs |  | no-drag cursor-interaction items-center select-none 
+disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 
+focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 
+rounded-full text-default not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover 
+data-[state=open]:bg-secondary-ghost-hover aria-pressed:bg-secondary-ghost-hover border-transparent 
+[[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active button-toolbar py-0 text-sm 
+leading-[18px] aspect-square shrink-0 items-center justify-center !px-0 groupButton-ZuHmQ5 | Invoke,LegacyIAccessible
+                      Group |  | _r_b6t_ | [--thread-floating-content-top-inset:calc(var(--spacing)*2)] 
+[--thread-floating-content-bottom-inset:calc(var(--spacing)*2)] relative isolate flex min-h-0 min-w-0 flex-1 flex-col 
+outline-none border-l-hairline border-l-(--app-shell-sidebar-divider) 
+[--app-shell-main-content-border-width:var(--border-width-hairline)] electron:overflow-hidden electron:bg-clip-padding 
+electron:forced-colors:outline electron:forced-colors:outline-solid electron:forced-colors:outline-[CanvasText] 
+windows:overflow-visible windows:forced-colors:-outline-offset-1 bg-surface mt-(--app-shell-titlebar-height) 
+rounded-s-xl-base [clip-path:border-box] in-[[data-app-shell-trailing-sidebar-visible=true]]:rounded-ee-xl-base | 
+LegacyIAccessible
+>                       Group | Conversation |  | scrollContainer-fG6qEo thread-scroll-container peer/transcript 
+overflow-x-hidden overflow-y-auto contain-pane-overscroll overscroll-y-contain browser:overscroll-y-auto 
+[scroll-padding-bottom:var(--thread-scroll-padding-bottom,0px)] outline-none 
+group-has-[[data-composer-expanded]]/thread-scroll-layout:overflow-y-hidden h-full 
+electron:[scrollbar-gutter:stable_both-edges] 
+[&:has([data-thread-scroll-footer='true']:focus-within)]:[scroll-padding-bottom:0px] flex flex-col 
+pt-(--thread-content-top-inset) [--thread-sticky-header-top:calc(var(--spacing)*8)] 
+browser:[--thread-sticky-header-top:var(--thread-content-top-inset,0px)] | LegacyIAccessible
+                          Text | You said: |  | sr-only m-0 select-none print:not-sr-only print:mt-4 print:mb-2 
+print:text-xs print:leading-normal print:font-bold print:group-data-[print-formatting]/conversation-print:mt-6 
+print:group-data-[print-formatting]/conversation-print:font-normal 
+print:group-data-[print-formatting]/conversation-print:text-secondary | LegacyIAccessible
+                          Text | Abre PowerShell en la carpeta donde guardaste  |  |  | Text,LegacyIAccessible
+                          Text | gaspar_chatgpt_discovery.py |  |  | Text,LegacyIAccessible
+                          Text |  y corre estos comandos en orden. |  |  | Text,LegacyIAccessible
+                          Text |   |  |  | Text,LegacyIAccessible
+                          Text | 1. InformaciÃ³n del entorno |  |  | Text,LegacyIAccessible
+                          Text | python --version pip show pywinauto comtypes  |  |  | Text,LegacyIAccessible
+                          Text | 2. Comprobar sintaxis (si falla aquÃ, es error de sintaxis o de copia) |  |  | 
+Text,LegacyIAccessible
+> MATRIZ DE CAPACIDADES
+    Detectar aplicacion: VERIFIED | Toolhelp32 + EnumWindows (ctypes) | Depende del nombre de proceso (--name-hint).
+    Activar ventana: PARTIALLY VERIFIED | ShowWindow(SW_RESTORE)+SetForegroundWindow | Windows puede bloquear robo de 
+foco.
+>   Escribir mensaje: NOT VERIFIED (diagnostico es de solo lectura) | Candidato: ValuePattern / clipboard+Ctrl+V | 
+Candidatos composer: 1. Probar en Etapa 2.
+>   Enviar mensaje: NOT VERIFIED (solo lectura) | Candidato: InvokePattern en boton / Enter | Candidatos boton enviar: 
+0.
+    Detectar generacion: PARTIALLY VERIFIED | Aparicion de boton Stop / indicador | Solo visible mientras genera; 
+correr con una generacion activa.
+    Leer respuesta: PARTIALLY VERIFIED | Name / TextPattern en arbol UIA | Chromium puede exponer el arbol solo 
+parcialmente.
+    Identificar conversacion: PARTIALLY VERIFIED | Titulo de ventana / item activo en lista lateral | El titulo puede 
+ser generico; ID unica no garantizada.
+
+
