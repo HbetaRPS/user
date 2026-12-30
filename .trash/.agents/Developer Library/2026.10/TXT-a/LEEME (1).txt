@@ -1,0 +1,47 @@
+SELECTOR DE MOCION PARA WORD VBA
+================================
+
+Archivos:
+- PT_frmSeleccionMocion.frm : formulario con tres botones y Cancelar.
+- PT_03_ribbon_mocion.bas   : macro de entrada para asignar al Ribbon.
+
+IMPORTANTE: Este paquete no reemplaza ni modifica automaticamente el macro funcional.
+Instala los archivos y realiza los cambios indicados a continuacion.
+
+1. En PT_02_controller_modelo, deja las frases SIN los prefijos de los nombres:
+
+   Option Explicit
+   Public Const FRASE_51_HG As String = "satisfechos esos requisitos y en ausencia de alguna circunstancia jurídica que impida la ejecución"
+   Public Const FRASE_51_OP As String = "conducente a la representación y cobro de las acreencias"
+   Public Const FRASE_SSP26 As String = "otorgado por la junta de gerentes de Midland Funding, LLC, mediante la cual autorizan"
+   Public FRASE_SELECCIONADA As String
+
+   La etiqueta de cada moción ya está en el botón; no debe formar parte de la frase.
+
+2. Importar el formulario:
+   Alt+F11 > File > Import File... > PT_frmSeleccionMocion.frm
+
+3. Importar el módulo de entrada:
+   Alt+F11 > File > Import File... > PT_03_ribbon_mocion.bas
+
+4. En el módulo que contiene Sub CortarPorFraseYPagina:
+   - Elimina la declaración local:
+       Const FRASE_A_CORTAR As String = "..."
+   - Cambia:
+       frase = FRASE_A_CORTAR
+     por:
+       frase = FRASE_SELECCIONADA
+
+   No cambies el resto del procedimiento.
+
+5. En VBA, Debug > Compile VBAProject. Guarda Normal.dotm o la plantilla donde estén todos estos componentes.
+   Deben estar en el MISMO proyecto VBA para que las constantes y la variable pública sean visibles.
+
+6. Prueba primero en una COPIA de un documento:
+   Ejecuta SeleccionarMocionYProcesar con F5. Si funciona, asigna ese macro al Ribbon desde
+   File > Options > Customize Ribbon > Choose commands from: Macros.
+
+Nota:
+El módulo controller llama al procedimiento existente CortarPorFraseYPagina. Si el procedimiento está
+en otro proyecto VBA o tiene otro nombre, habrá que ajustar esa llamada. El macro actual provisto
+por el usuario se llama CortarPorFraseYPagina.

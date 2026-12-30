@@ -1,0 +1,11 @@
+
+{
+  "id": "custom-new-tab-buttons",
+  "name": "Custom New Tab Buttons",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "Add configurable file creation buttons to Obsidian's native New Tab page.",
+  "author": "Hamilton R. Betancourt",
+  "authorUrl": "",
+  "isDesktopOnly": true
+}

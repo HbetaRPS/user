@@ -1,0 +1,1369 @@
+"""
+C-ROOT MASTER — central launcher for ACTIVE / EXPERIMENTAL / LEGACY programs.
+
+MODE controls the code browser. WORKING PATH controls where launched programs
+run. The two are independent.
+
+Adapted from the original standalone master.py for the Gaspar 0.2 environment.
+
+Structural changes:
+
+  * Code folders were hard-coded as '_active_code', '_experimental_code' and
+    '_legacy_code' relative to the script's grandparent directory. They now come
+    from config-master.json's modes.mode_folders, which declares
+    'py scripts/Active Code' and friends, resolved from the Gaspar anchor.
+
+  * MASTER no longer declares Ponchador's commands. The original hard-coded
+    MASTER IN / MASTER OUT inside handle_ponchador_command, which put a child
+    program's business vocabulary in the launcher. MASTER now asks Ponchador what
+    its commands are and dispatches anything it claims.
+
+  * The MASTER command vocabulary itself (R/RUN, D/DRY, U/UNDO, Q/QUIT, ...) is
+    read from config-master.json's 'commands' block instead of being duplicated
+    as literals in the dispatcher.
+
+Bugs fixed:
+
+  * 'U' / 'UNDO' called launch_undo(), which was never defined anywhere in the
+    file: the command raised NameError instead of launching anything.
+
+  * Switching mode inside the browser assigned to current_mode without
+    declaring it global, so 'active', 'exp' and 'legacy' raised
+    UnboundLocalError from within browse_mode.
+
+  * Switching mode called browse_mode recursively and returned, so every switch
+    added a stack frame and 'back' behaviour depended on how many times the user
+    had changed mode. It is a loop now.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+# --------------------------------------------------------------------------
+# GASPAR BOOTSTRAP
+# --------------------------------------------------------------------------
+
+MASTER_FILE = Path(__file__).resolve()
+
+
+def _find_gaspar(start: Path) -> Path:
+    for candidate in [start, *start.parents]:
+        if candidate.name.lower() == "gaspar":
+            return candidate
+    raise SystemExit(
+        f"ERROR: Could not locate the Gaspar anchor folder from {start}. "
+        f"{Path(__file__).name} must live inside Gaspar."
+    )
+
+
+GASPAR = _find_gaspar(MASTER_FILE)
+
+# --------------------------------------------------------------------------
+# BYTECODE CACHE LOCATION
+#
+# By default Python writes __pycache__ next to every imported module, which
+# scatters generated .pyc folders through 'py scripts' — a folder meant to hold
+# programs, whose contents MASTER lists and the index inventories. Generated
+# artefacts belong under 'system logs'.
+#
+# This must run before the first import of a Gaspar module, otherwise that
+# module's cache has already been written to the default location.
+# --------------------------------------------------------------------------
+
+PYCACHE_DIR = GASPAR / "system logs" / "temp files" / "python cache"
+try:
+    PYCACHE_DIR.mkdir(parents=True, exist_ok=True)
+    sys.pycache_prefix = str(PYCACHE_DIR)
+    # Inherited by every program MASTER launches, so their caches land here too.
+    os.environ["PYTHONPYCACHEPREFIX"] = str(PYCACHE_DIR)
+except OSError:
+    PYCACHE_DIR = None
+
+_UTIL = GASPAR / "py scripts" / "utility code" / "master utility code"
+if str(_UTIL) not in sys.path:
+    sys.path.insert(0, str(_UTIL))
+if str(MASTER_FILE.parent) not in sys.path:
+    sys.path.insert(0, str(MASTER_FILE.parent))
+
+try:
+    import gaspar_common as gc
+except ImportError as exc:  # pragma: no cover
+    raise SystemExit(
+        f"ERROR: Could not import gaspar_common from {_UTIL}: {exc}"
+    ) from exc
+
+CONFIG_PATH = GASPAR / "config-jsons" / "other system-jsons" / "config-master.json"
+
+
+# --------------------------------------------------------------------------
+# CONFIGURATION
+# --------------------------------------------------------------------------
+
+def load_config() -> dict:
+    try:
+        document = gc.read_json(CONFIG_PATH)
+    except Exception as exc:  # noqa: BLE001
+        raise SystemExit(f"ERROR: Could not read {CONFIG_PATH}: {exc}") from exc
+
+    if not gc.envelope_is_valid(document):
+        raise SystemExit(
+            f"ERROR: {CONFIG_PATH.name} is missing a valid gaspar envelope."
+        )
+    return document
+
+
+CONFIG = load_config()
+MASTER_SECTION = CONFIG.get("master", {})
+DISCOVERY = CONFIG.get("discovery", {}).get("scripts", {})
+EXECUTION = CONFIG.get("execution", {})
+UNDO_SECTION = CONFIG.get("undo", {})
+
+
+def _resolve_relative(relative: str) -> Path:
+    return gc.resolve_within_root(GASPAR, relative)
+
+
+def _relative_to_gaspar(path: Path) -> str:
+    try:
+        return path.relative_to(GASPAR).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _mode_folders() -> dict[str, Path]:
+    declared = CONFIG.get("modes", {}).get("mode_folders", {})
+    folders: dict[str, Path] = {}
+    for mode, relative in declared.items():
+        try:
+            folders[str(mode).upper()] = _resolve_relative(str(relative))
+        except Exception:  # noqa: BLE001 - a bad entry must not stop MASTER
+            continue
+    return folders
+
+
+MODES = _mode_folders()
+AVAILABLE_MODES = [
+    m for m in CONFIG.get("modes", {}).get("available", []) if str(m).upper() in MODES
+] or list(MODES)
+
+# The whole program tree, not just the three mode folders.
+#
+# ACTIVE / EXP / LEGACY are shortcuts to particular folders. They are not the
+# only reachable places: every script under 'py scripts' must be browsable,
+# including ones in other subfolders such as 'utility code'. So the browser is
+# rooted at the declared scripts root and the modes jump into it.
+SCRIPTS_ROOT = _resolve_relative(str(DISCOVERY.get("root") or "py scripts"))
+ROOT_LABEL = "PY SCRIPTS"
+RECURSIVE_DISCOVERY = bool(DISCOVERY.get("recursive", True))
+SCRIPT_EXTENSION = str(DISCOVERY.get("extension", ".py")).lower()
+
+EXCLUDED_DIRS = {str(x).lower() for x in DISCOVERY.get("exclude", [])}
+EXCLUDED_FILES = {str(x).lower() for x in DISCOVERY.get("exclude_files", [])}
+# The launcher hides ITSELF by its actual filename, not by the literal
+# "master.py". Hard-coding the name meant renaming the launcher (to gaspar.py,
+# say) made it appear in its own program list, selectable and re-launchable.
+# config-master.json keeps declaring the name, but the running file is the
+# authority on what it is called.
+EXCLUDED_FILES.add(MASTER_FILE.name.lower())
+
+
+def _command_set(key: str, fallback: set[str]) -> set[str]:
+    declared = CONFIG.get("commands", {}).get(key, [])
+    values = {str(x).strip().lower() for x in declared if str(x).strip()}
+    return values or fallback
+
+
+CMD_RUN = _command_set("run", {"r", "run", "execute"})
+CMD_UNDO = _command_set("undo", {"u", "undo"})
+CMD_DRY = _command_set("dry_run", {"d", "dry"})
+CMD_BACK = _command_set("browse", {"b", "back"}) | {"0"}
+CMD_QUIT = _command_set("quit", {"q", "quit", "exit"})
+CMD_LIST = _command_set("list", {"ls", "list"})
+CMD_SHORTCUTS = _command_set("select", {"s"})
+
+# Jump back to the full 'py scripts' tree, and list every script recursively.
+CMD_ROOT = {"root", "scripts", "py", "tree"}
+CMD_ALL = {"all", "todos", "find"}
+
+
+# --------------------------------------------------------------------------
+# STATE
+# --------------------------------------------------------------------------
+
+INITIAL_WORKING_PATH = Path.cwd().resolve()
+working_path = INITIAL_WORKING_PATH
+
+# MASTER opens on the whole 'py scripts' tree rather than inside one mode
+# folder, so nothing under it is unreachable.
+current_mode = ROOT_LABEL
+shortcuts_visible = False
+preloaded_program: Path | None = None
+
+
+# --------------------------------------------------------------------------
+# PROGRESS DETECTION
+# --------------------------------------------------------------------------
+
+_RE_MASTER_PROGRESS = re.compile(
+    r"MASTER_PROGRESS\s*[:=]\s*(\d+(?:\.\d+)?)\s*%?", re.IGNORECASE
+)
+_RE_BAR_PERCENT = re.compile(r"\]\s*(\d+(?:\.\d+)?)\s*%")
+_RE_PERCENT = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*%")
+_RE_COUNT = re.compile(
+    r"(?<![\d.])(\d+(?:\.\d+)?)\s*(?:/|of)\s*(\d+(?:\.\d+)?)(?![\d.])",
+    re.IGNORECASE,
+)
+
+_COMPLETION_PATTERNS = re.compile(
+    r"\b("
+    r"finished|completed|complete|done"
+    r"|terminado|terminada|completado|completada"
+    r"|finalizado|finalizada|listo|lista"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def parse_progress(line: str):
+    """
+    Flexible progress detector.
+
+    Recognizes MASTER_PROGRESS: 42, '42%', 'Progress: 42%', '42 / 100',
+    '42 of 100' and '[####----] 50%'. Returns 0.0-100.0 or None.
+
+    Regexes are compiled at module level; the original rebuilt them on every
+    output line of every child process.
+    """
+    text = line.strip()
+    if not text:
+        return None
+
+    for pattern in (_RE_MASTER_PROGRESS, _RE_BAR_PERCENT, _RE_PERCENT):
+        match = pattern.search(text)
+        if match:
+            return max(0.0, min(100.0, float(match.group(1))))
+
+    match = _RE_COUNT.search(text)
+    if match:
+        current = float(match.group(1))
+        total = float(match.group(2))
+        if total > 0 and current >= 0:
+            return max(0.0, min(100.0, (current / total) * 100.0))
+
+    return None
+
+
+def is_completion_message(line: str) -> bool:
+    """
+    Detect explicit completion language, in English or Spanish.
+
+    Deliberately not based on bare numbers, so ordinary output such as a case ID
+    or a file count cannot mark the activity bar complete.
+    """
+    text = line.strip()
+    return bool(text) and bool(_COMPLETION_PATTERNS.search(text))
+
+
+# --------------------------------------------------------------------------
+# DISPLAY
+# --------------------------------------------------------------------------
+
+LINE = "────────────────────────────────────────────────────────────"
+
+
+def clear_screen() -> None:
+    os.system("cls" if os.name == "nt" else "clear")
+
+
+def print_header() -> None:
+    print("╔════════════════════════════════════════════════════════════╗")
+    print("║                       C-ROOT MASTER                        ║")
+    print("╚════════════════════════════════════════════════════════════╝")
+    print()
+    print(f"MODE: {current_mode}")
+    print(f"GASPAR: {GASPAR}")
+    print()
+    print("WORKING PATH:")
+    print(f"  {working_path}")
+    print()
+
+    status = ponchador_status_line()
+    if status:
+        print(status)
+        print()
+
+    if preloaded_program is not None:
+        print("PRELOADED PROGRAM:")
+        print(f"  {preloaded_program.name}")
+        print("STATUS: READY — Press [R] to RUN")
+        print()
+
+
+def print_fixed_shortcuts() -> None:
+    print("SHORTCUTS")
+    print(LINE)
+    print("  [S]            Show / Hide shortcuts")
+    print("  [ALL]          List every script, all subfolders")
+    print("  [ROOT]         Back to the full 'py scripts' tree")
+    print("  [L]            Set working path")
+    print("  [LS] / [LIST]  Show working path contents")
+    print("  [R]            Run preloaded program")
+    print("  [U]            Launch UNDO")
+    print("  [D]            Dry Run")
+    print("  [B]            Back")
+    print("  [Q] / [EXIT]   Quit MASTER")
+    print()
+
+
+def print_full_shortcuts() -> None:
+    print("FULL SHORTCUTS")
+    print(LINE)
+    print("  WORKING PATH")
+    print("    L <path>          Set working path")
+    print("    PWD               Show current working path")
+    print("    LS / LIST         Show working path contents")
+    print("    HOME              Return to initial working path")
+    print()
+    print("  SCRIPT TREE")
+    print(f"    ROOT / SCRIPTS    Browse all of '{_relative_to_gaspar(SCRIPTS_ROOT)}'")
+    print("    ALL / TODOS       List every script recursively, any subfolder")
+    print("    [number]          Enter a folder / preload a script")
+    print()
+    print("  MODE SHORTCUTS (jump to a particular folder)")
+    for mode in AVAILABLE_MODES:
+        print(f"    {mode:<17} {_relative_to_gaspar(MODES[mode])}")
+    print("    Every other folder stays reachable from ROOT.")
+    print()
+    print("  EXECUTION")
+    print("    R / RUN / EXECUTE Run preloaded program")
+    print("    D / DRY           Dry Run preloaded program")
+    print("    Progress bar      Shows activity while programs run")
+    print()
+    print("  NAVIGATION")
+    print("    0 / B / BACK      Back")
+    print()
+    print("  PROGRAMS")
+    print("    U / UNDO          Launch UNDO")
+    print()
+    if PONCHADOR is not None:
+        print("  PONCHADOR")
+        for command in sorted(ponchador_commands()):
+            print(f"    {command:<17} Register punch")
+        print("    PONCHADOR         Show today's punch record")
+        print()
+    print("  DISPLAY")
+    print("    S                 Show / Hide shortcuts")
+    print("    HELP              Show full help")
+    print()
+    print("  SYSTEM")
+    print("    Q / QUIT / EXIT   Quit MASTER")
+    print("    CTRL+C            Stop running process")
+    print()
+
+
+def print_help() -> None:
+    clear_screen()
+    print_header()
+    print_fixed_shortcuts()
+    print_full_shortcuts()
+    _read_line("Press ENTER to return...")
+
+
+# --------------------------------------------------------------------------
+# WORKING PATH
+# --------------------------------------------------------------------------
+
+def _read_line(prompt: str = "") -> str:
+    """
+    Read one line, treating a closed stdin as a quit request.
+
+    A bare input() raises EOFError when stdin is closed or piped input runs out.
+    Callers that only caught it locally then returned into an enclosing loop,
+    which redrew the screen and read again — an infinite redraw loop at full CPU.
+    EOF means there is no more input, ever, so the only correct response is to
+    quit.
+    """
+    try:
+        return input(prompt)
+    except EOFError:
+        print()
+        raise SystemExit
+
+
+def _pause() -> None:
+    print()
+    _read_line("Press ENTER to continue...")
+
+
+def set_working_path(raw_path: str) -> None:
+    path_text = raw_path.strip()
+
+    if not path_text:
+        print()
+        print("ERROR: Enter a path after L.")
+        _pause()
+        return
+
+    # L intentionally accepts paths without quotation marks, so everything after
+    # the command is treated as the path and spaces are allowed.
+    candidate = Path(path_text).expanduser()
+
+    try:
+        candidate = candidate.resolve()
+    except OSError:
+        candidate = Path(os.path.abspath(str(candidate)))
+
+    if not candidate.exists():
+        print()
+        print("ERROR: Path does not exist.")
+        print(f"  {candidate}")
+        _pause()
+        return
+
+    if not candidate.is_dir():
+        print()
+        print("ERROR: The working path is not a folder.")
+        print(f"  {candidate}")
+        _pause()
+        return
+
+    global working_path
+    working_path = candidate
+
+    print()
+    print("WORKING PATH UPDATED:")
+    print(f"  {working_path}")
+    _pause()
+
+
+def show_working_path() -> None:
+    clear_screen()
+    print_header()
+    print("Current WORKING PATH:")
+    print(f"  {working_path}")
+    print()
+    _read_line("Press ENTER to return...")
+
+
+def list_working_path() -> None:
+    clear_screen()
+    print_header()
+    print("WORKING PATH CONTENTS")
+    print(LINE)
+    print()
+
+    try:
+        entries = sorted(
+            working_path.iterdir(),
+            key=lambda p: (not p.is_dir(), p.name.lower()),
+        )
+    except OSError as exc:
+        print("ERROR: Cannot read working path.")
+        print(f"  {exc}")
+        print()
+        _read_line("Press ENTER to return...")
+        return
+
+    if not entries:
+        print("(empty)")
+    else:
+        for entry in entries:
+            kind = "[DIR] " if entry.is_dir() else "[FILE]"
+            print(f"  {kind} {entry.name}")
+
+    print()
+    _read_line("Press ENTER to return...")
+
+
+def home_working_path() -> None:
+    global working_path
+    working_path = INITIAL_WORKING_PATH
+
+
+# --------------------------------------------------------------------------
+# PRELOADED PROGRAM
+# --------------------------------------------------------------------------
+
+def preload_program(script_path: Path) -> None:
+    global preloaded_program
+    preloaded_program = script_path
+
+    print()
+    print("PROGRAM PRELOADED")
+    print(LINE)
+    print(f"  {script_path.name}")
+    print()
+    print("STATUS: READY")
+    print("Press [R], [RUN], or [EXECUTE] to run.")
+    _pause()
+
+
+def run_preloaded_program(dry_run: bool = False) -> None:
+    if preloaded_program is None:
+        print()
+        print("No program is preloaded.")
+        print("Select a Python program first.")
+        _pause()
+        return
+
+    launch_program(preloaded_program, dry_run=dry_run)
+
+
+# --------------------------------------------------------------------------
+# UNDO
+# --------------------------------------------------------------------------
+
+def undo_program_path() -> Path | None:
+    """
+    Locate undo.py.
+
+    The original referenced ACTIVE_CODE_FOLDER / 'undo.py' and then called an
+    undefined launch_undo(), so the U command could only ever raise NameError.
+    """
+    candidates = []
+    declared = UNDO_SECTION.get("program_relative_path")
+    if declared:
+        try:
+            candidates.append(_resolve_relative(str(declared)))
+        except Exception:  # noqa: BLE001
+            pass
+
+    active = MODES.get("ACTIVE")
+    if active is not None:
+        candidates.append(active / "undo.py")
+    candidates.append(GASPAR / "py scripts" / "undo.py")
+
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def launch_undo() -> None:
+    if not UNDO_SECTION.get("enabled", True):
+        print()
+        print("UNDO is disabled in config-master.json.")
+        _pause()
+        return
+
+    program = undo_program_path()
+
+    if program is None:
+        clear_screen()
+        print_header()
+        print("UNDO NOT AVAILABLE")
+        print(LINE)
+        print()
+        print("undo.py was not found. config-master.json declares UNDO as")
+        print("enabled, but no undo program has been supplied.")
+        print()
+        print("Searched:")
+        active = MODES.get("ACTIVE")
+        if active is not None:
+            print(f"  {active / 'undo.py'}")
+        print(f"  {GASPAR / 'py scripts' / 'undo.py'}")
+        print()
+        print("Undo logs are declared at:")
+        print(f"  {UNDO_SECTION.get('log_folder_relative_to_gaspar', '(not declared)')}")
+        print()
+        _read_line("Press ENTER to return...")
+        return
+
+    launch_program(program)
+
+
+# --------------------------------------------------------------------------
+# PROCESS CONTROL
+# --------------------------------------------------------------------------
+
+def stop_process_tree(pid: int) -> None:
+    if os.name == "nt":
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            return
+        except Exception:  # noqa: BLE001
+            pass
+
+    try:
+        os.killpg(os.getpgid(pid), 9)
+        return
+    except Exception:  # noqa: BLE001
+        pass
+
+    try:
+        os.kill(pid, 9)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _progress_bar(percent: int, width: int = 40) -> str:
+    percent = max(0, min(100, int(percent)))
+    filled = int(width * percent / 100)
+    return "[" + "#" * filled + "-" * (width - filled) + "]"
+
+
+def _activity_display(stop_event: threading.Event, progress_state: dict) -> None:
+    # This is an ACTIVITY bar, not a claimed completion percentage. It sweeps
+    # while the child runs. If the child reports MASTER_PROGRESS, the real value
+    # is shown instead.
+    sweep = 0
+    direction = 1
+
+    while not stop_event.is_set():
+        reported = progress_state.get("reported")
+
+        if progress_state.get("completed", False):
+            percent = 100
+            label = "COMPLETE"
+        elif reported is None:
+            percent = sweep
+            label = "ACTIVITY"
+            sweep += direction * 2
+            if sweep >= 100:
+                sweep, direction = 100, -1
+            elif sweep <= 0:
+                sweep, direction = 0, 1
+        else:
+            percent = reported
+            label = "PROGRESS"
+
+        elapsed = int(time.time() - progress_state["started"])
+        minutes, seconds = divmod(elapsed, 60)
+
+        print(
+            f"\r{label:<8} {_progress_bar(percent)} "
+            f"{percent:3d}%   ELAPSED {minutes:02d}:{seconds:02d}",
+            end="",
+            flush=True,
+        )
+        stop_event.wait(0.08)
+
+
+def python_launcher() -> list[str]:
+    """
+    Choose the interpreter for child programs.
+
+    config-master.json sets python_launcher to 'auto' with
+    prefer_current_interpreter true. The original hard-coded 'py', which exists
+    only on Windows, in a config that simultaneously declared itself portable.
+    """
+    if EXECUTION.get("prefer_current_interpreter", True) and sys.executable:
+        return [sys.executable, "-u"]
+
+    declared = str(EXECUTION.get("python_launcher", "auto")).lower()
+    candidates = (
+        [str(c) for c in EXECUTION.get("python_launcher_candidates", [])]
+        if declared == "auto" else [declared]
+    )
+
+    from shutil import which
+    for candidate in candidates:
+        if which(candidate):
+            return [candidate, "-u"]
+
+    return [sys.executable or "python3", "-u"]
+
+
+def _build_child_command(script_path: Path, dry_run: bool = False) -> list[str]:
+    command = [*python_launcher(), str(script_path)]
+    if dry_run:
+        command.append("--dry-run")
+    return command
+
+
+def _write_activity_line(text: str) -> None:
+    """Keep the activity display readable while child output streams below it."""
+    print("\r" + (" " * 120) + "\r", end="", flush=True)
+    print(text, flush=True)
+
+
+def launch_program(script_path: Path, dry_run: bool = False) -> None:
+    """
+    Launch a selected program as a native child application.
+
+    Once the child starts, MASTER does NOT consume keyboard input: the child
+    inherits the console's stdin. So the child can ask its own questions,
+    MASTER commands are unavailable until it exits, and CTRL+C stops the child
+    process tree only.
+    """
+    if not script_path.exists():
+        print()
+        print("ERROR: Program not found.")
+        print(f"  {script_path}")
+        _pause()
+        return
+
+    if script_path.suffix.lower() != ".py":
+        print()
+        print("ERROR: Selected file is not a Python program.")
+        _pause()
+        return
+
+    if not working_path.is_dir():
+        print()
+        print("ERROR: The working path no longer exists.")
+        print(f"  {working_path}")
+        print("Set a valid working path with L before running a program.")
+        _pause()
+        return
+
+    command = _build_child_command(script_path, dry_run=dry_run)
+
+    clear_screen()
+    print("╔════════════════════════════════════════════════════════════╗")
+    print("║                       C-ROOT MASTER                        ║")
+    print("╚════════════════════════════════════════════════════════════╝")
+    print()
+    print(f"PROGRAM: {script_path.name}")
+    print(f"MODE: {current_mode}")
+    print(f"WORKING PATH: {working_path}")
+    print()
+
+    if dry_run:
+        print("DRY RUN: --dry-run")
+        print()
+
+    print(LINE)
+    print("PROGRAM RUNNING")
+    print()
+    print("Keyboard input belongs to the running program.")
+    print("MASTER commands are suspended until the program exits.")
+    print("Press CTRL+C to stop the running program.")
+    print()
+    print(LINE)
+    print()
+
+    child = None
+    stop_event = threading.Event()
+    progress_thread = None
+    child_finished_normally = False
+
+    progress_state = {"reported": None, "completed": False, "started": time.time()}
+
+    # Put the child in its own process group where supported, so CTRL+C can stop
+    # the child tree without also killing MASTER.
+    popen_extra = {}
+    if os.name == "nt":
+        popen_extra["creationflags"] = getattr(
+            subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+        )
+    else:
+        popen_extra["start_new_session"] = True
+
+    try:
+        # stdin is intentionally NOT a pipe: the child inherits MASTER's console.
+        # stdout is a pipe so MASTER can monitor progress; stderr is merged in so
+        # errors remain visible.
+        child = subprocess.Popen(
+            command,
+            cwd=str(working_path),
+            stdin=None,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            **popen_extra,
+        )
+
+        progress_thread = threading.Thread(
+            target=_activity_display,
+            args=(stop_event, progress_state),
+            daemon=True,
+        )
+        progress_thread.start()
+
+        if child.stdout is not None:
+            for line in child.stdout:
+                stripped = line.rstrip("\r\n")
+
+                detected = parse_progress(stripped)
+                if detected is not None:
+                    progress_state["reported"] = int(round(detected))
+
+                if is_completion_message(stripped):
+                    progress_state["completed"] = True
+                    progress_state["reported"] = 100
+
+                _write_activity_line(stripped)
+
+        child.wait()
+
+        if child.returncode == 0:
+            child_finished_normally = True
+            progress_state["completed"] = True
+            progress_state["reported"] = 100
+
+    except KeyboardInterrupt:
+        print()
+        print()
+        print("Stopping selected program...")
+
+        if child is not None and child.poll() is None:
+            stop_process_tree(child.pid)
+            try:
+                child.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                stop_process_tree(child.pid)
+
+        print("Program stopped.")
+        print()
+
+    except FileNotFoundError:
+        print()
+        print("ERROR: The Python interpreter could not be started.")
+        print(f"  {command[0]}")
+        print()
+
+    except Exception as exc:  # noqa: BLE001
+        print()
+        print("ERROR launching program:")
+        print(f"  {exc}")
+        print()
+
+    finally:
+        stop_event.set()
+        if progress_thread is not None:
+            progress_thread.join(timeout=0.5)
+        print("\r" + (" " * 120) + "\r", end="", flush=True)
+        if child is not None and child.poll() is None:
+            stop_process_tree(child.pid)
+
+    # MASTER now resumes ownership of keyboard input.
+    if child is not None and child_finished_normally:
+        print("ACTIVITY: " + _progress_bar(100) + " 100%")
+        print("PROGRAM FINISHED SUCCESSFULLY.")
+    elif child is not None and child.returncode is not None:
+        print(f"PROGRAM FINISHED WITH EXIT CODE: {child.returncode}")
+
+    print()
+    _read_line("Press ENTER to return to MASTER...")
+
+
+# --------------------------------------------------------------------------
+# BROWSER
+# --------------------------------------------------------------------------
+
+def _is_excluded_dir(path: Path) -> bool:
+    name = path.name.lower()
+    if name in EXCLUDED_DIRS or name == "__pycache__":
+        return True
+    return name.startswith(".")
+
+
+def _is_selectable_script(path: Path) -> bool:
+    return (
+        path.is_file()
+        and path.suffix.lower() == SCRIPT_EXTENSION
+        and path.name.lower() not in EXCLUDED_FILES
+    )
+
+
+def get_browser_entries(folder: Path) -> list[Path]:
+    """Folders first, then selectable scripts, for one directory level."""
+    try:
+        entries = list(folder.iterdir())
+    except OSError:
+        return []
+
+    folders = sorted(
+        [p for p in entries if p.is_dir() and not _is_excluded_dir(p)],
+        key=lambda p: p.name.lower(),
+    )
+    scripts = sorted(
+        [p for p in entries if _is_selectable_script(p)],
+        key=lambda p: p.name.lower(),
+    )
+    return folders + scripts
+
+
+def find_all_scripts(folder: Path) -> list[Path]:
+    """
+    Every selectable script beneath a folder, at any depth.
+
+    config-master.json declares recursive discovery and
+    discover_all_python_scripts_inside_gaspar. Level-by-level navigation alone
+    left scripts in nested folders effectively invisible unless the user happened
+    to walk into them.
+    """
+    found: list[Path] = []
+    seen: set[Path] = set()
+
+    def walk(current: Path) -> None:
+        try:
+            entries = sorted(current.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            return
+        for entry in entries:
+            if entry.is_dir():
+                if RECURSIVE_DISCOVERY and not _is_excluded_dir(entry):
+                    walk(entry)
+            elif _is_selectable_script(entry):
+                # deduplicate_by_resolved_path
+                resolved = entry.resolve()
+                if resolved not in seen:
+                    seen.add(resolved)
+                    found.append(entry)
+
+    walk(folder)
+    return sorted(found, key=lambda p: str(p).lower())
+
+
+def _relative_to_scripts(path: Path) -> str:
+    try:
+        return path.relative_to(SCRIPTS_ROOT).as_posix()
+    except ValueError:
+        return path.name
+
+
+def print_browser(folder: Path, flat: bool = False) -> list[Path]:
+    clear_screen()
+    print_header()
+
+    print(f"BROWSING: {current_mode}" + ("  (ALL SCRIPTS, RECURSIVE)" if flat else ""))
+    print("CODE PATH:")
+    print(f"  {folder}")
+    print()
+    print(LINE)
+
+    if not folder.is_dir():
+        print()
+        print("  (this folder does not exist)")
+        print(f"  {folder}")
+        print()
+        entries: list[Path] = []
+
+    elif flat:
+        entries = find_all_scripts(folder)
+        print()
+        if not entries:
+            print("  (no scripts found)")
+        else:
+            for number, entry in enumerate(entries, start=1):
+                # Show the path relative to 'py scripts' so two scripts with the
+                # same name in different folders remain distinguishable.
+                print(f"  [{number}]  [PY]   {_relative_to_scripts(entry)}")
+        print()
+
+    else:
+        entries = get_browser_entries(folder)
+        print()
+        if not entries:
+            print("  (empty)")
+        else:
+            for number, entry in enumerate(entries, start=1):
+                if entry.is_dir():
+                    inside = len(find_all_scripts(entry))
+                    count = f"{inside} script{'s' if inside != 1 else ''}" if inside else "empty"
+                    print(f"  [{number}]  [DIR]  {entry.name}/  ({count})")
+                else:
+                    print(f"  [{number}]  [PY]   {entry.name}")
+        print()
+
+    print(LINE)
+    print_fixed_shortcuts()
+
+    if shortcuts_visible:
+        print_full_shortcuts()
+
+    print("master> ", end="")
+    return entries
+
+
+def browse_mode(start_folder: Path) -> None:
+    """
+    Browser loop.
+
+    Mode switching rebuilds the folder stack in place. The original called
+    browse_mode recursively for every switch and returned afterwards, so each
+    change of mode consumed another stack frame and made 'back' behave
+    differently depending on how many switches had happened.
+    """
+    global current_mode
+
+    # The stack is always rooted at 'py scripts', so BACK from a mode folder
+    # returns to the full tree instead of leaving the browser.
+    folder_stack = [SCRIPTS_ROOT]
+    if start_folder != SCRIPTS_ROOT:
+        folder_stack.append(start_folder)
+
+    flat = False
+
+    while True:
+        current_folder = folder_stack[-1]
+        entries = print_browser(current_folder, flat=flat)
+
+        try:
+            command = _read_line().strip()
+        except KeyboardInterrupt:
+            # CTRL+C at the browser prompt cancels the line, it does not quit.
+            print()
+            continue
+
+        if not command:
+            continue
+
+        lower = command.lower()
+
+        if handle_common_command(command):
+            continue
+
+        # Mode switching jumps to a particular folder. It never changes WORKING
+        # PATH, and it never makes the rest of the tree unreachable.
+        if lower.upper() in MODES:
+            current_mode = lower.upper()
+            folder_stack = [SCRIPTS_ROOT, MODES[current_mode]]
+            flat = False
+            continue
+
+        # Return to the whole 'py scripts' tree.
+        if lower in CMD_ROOT:
+            current_mode = ROOT_LABEL
+            folder_stack = [SCRIPTS_ROOT]
+            flat = False
+            continue
+
+        # List every script beneath the current folder, at any depth.
+        if lower in CMD_ALL:
+            flat = not flat
+            continue
+
+        if lower in CMD_BACK:
+            if flat:
+                flat = False
+                continue
+            if len(folder_stack) > 1:
+                folder_stack.pop()
+                if len(folder_stack) == 1:
+                    current_mode = ROOT_LABEL
+                continue
+            # Already at the root: there is nowhere further back. Leaving the
+            # browser here returned into main's loop, which immediately
+            # re-entered the browser.
+            continue
+
+        if lower in CMD_DRY:
+            if preloaded_program is not None:
+                run_preloaded_program(dry_run=True)
+            else:
+                dry_run_browser(entries)
+            continue
+
+        if command.isdigit():
+            number = int(command)
+
+            if number < 1 or number > len(entries):
+                print()
+                print("Invalid selection.")
+                _pause()
+                continue
+
+            selected = entries[number - 1]
+
+            if selected.is_dir():
+                folder_stack.append(selected)
+                if selected.parent == SCRIPTS_ROOT:
+                    matched = [m for m, p in MODES.items() if p == selected]
+                    current_mode = matched[0] if matched else selected.name.upper()
+            else:
+                preload_program(selected)
+            continue
+
+        print()
+        print(f"Unknown command: {command}")
+        _pause()
+
+
+def dry_run_browser(entries: list[Path]) -> None:
+    scripts = [p for p in entries if p.is_file() and p.suffix.lower() == ".py"]
+
+    clear_screen()
+    print_header()
+    print("DRY RUN")
+    print(LINE)
+    print()
+
+    if not scripts:
+        print("No Python scripts are available in this folder.")
+        print()
+        _read_line("Press ENTER to return...")
+        return
+
+    for number, script in enumerate(scripts, start=1):
+        print(f"  [{number}]  {script.name}")
+
+    print()
+    print("Enter the Python script number to dry-run.")
+    print("0 = Cancel")
+    print()
+
+    try:
+        choice = _read_line("dry> ").strip()
+    except KeyboardInterrupt:
+        print()
+        return
+
+    if choice == "0":
+        return
+
+    if not choice.isdigit() or not (1 <= int(choice) <= len(scripts)):
+        print()
+        print("Invalid selection.")
+        _read_line("Press ENTER to return...")
+        return
+
+    launch_program(scripts[int(choice) - 1], dry_run=True)
+
+
+# --------------------------------------------------------------------------
+# PONCHADOR SUBSYSTEM
+#
+# MASTER knows a subsystem exists and where its config lives. It does not
+# declare MASTER IN / MASTER OUT: those are Ponchador's business commands and
+# MASTER asks the child for its own vocabulary.
+# --------------------------------------------------------------------------
+
+PONCHADOR = None
+PONCHADOR_ERROR: str | None = None
+
+
+def _subsystem_config() -> dict:
+    return CONFIG.get("subsystems", {}).get("ponchador", {})
+
+
+def start_ponchador() -> None:
+    global PONCHADOR, PONCHADOR_ERROR
+
+    subsystem = _subsystem_config()
+    if not subsystem.get("enabled", False):
+        return
+    if not subsystem.get("start_with_master", True):
+        return
+
+    try:
+        import ponchador as ponchador_module
+        PONCHADOR = ponchador_module.get_ponchador()
+    except Exception as exc:  # noqa: BLE001 - a subsystem must not block MASTER
+        PONCHADOR = None
+        PONCHADOR_ERROR = f"{type(exc).__name__}: {exc}"
+        return
+
+    try:
+        PONCHADOR.start()
+    except Exception as exc:  # noqa: BLE001
+        PONCHADOR_ERROR = f"{type(exc).__name__}: {exc}"
+
+
+def stop_ponchador() -> None:
+    if PONCHADOR is not None:
+        try:
+            PONCHADOR.stop()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def ponchador_commands() -> set[str]:
+    """Ask Ponchador which commands it owns."""
+    if PONCHADOR is None:
+        return set()
+    try:
+        return set(PONCHADOR.config.command_vocabulary)
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def ponchador_status_line() -> str | None:
+    if PONCHADOR_ERROR is not None:
+        return f"PONCHADOR: unavailable — {PONCHADOR_ERROR}"
+    if PONCHADOR is None:
+        return None
+    if PONCHADOR.status == "OK":
+        return "PONCHADOR: running"
+
+    # Be explicit about WHAT is missing. A bare 'PONCHADOR: MISSING' reads as
+    # though the subsystem itself were absent, when in fact the program is
+    # running and only the punch workbook has not been placed yet. Ponchador
+    # owns the wording, so both programs report the same thing.
+    try:
+        detail = PONCHADOR.workbook_status_text()
+    except Exception:  # noqa: BLE001
+        detail = f"libro no disponible ({PONCHADOR.status})"
+
+    return f"PONCHADOR: activo — {detail}"
+
+
+def flush_ponchador_notices() -> None:
+    if PONCHADOR is None:
+        return
+    for message in PONCHADOR.drain_notices():
+        print(message)
+
+
+def handle_ponchador_command(command: str) -> bool:
+    if PONCHADOR is None:
+        return False
+
+    normalized = " ".join(command.strip().upper().split())
+
+    if normalized == "PONCHADOR":
+        clear_screen()
+        print_header()
+        try:
+            print(PONCHADOR.today_report())
+        except Exception as exc:  # noqa: BLE001
+            print(f"PONCHADOR ERROR: {exc}")
+        print()
+        _read_line("Press ENTER to return...")
+        return True
+
+    if normalized not in ponchador_commands():
+        return False
+
+    # A MASTER IN on a new day can close an unfinished previous day. The closure
+    # itself is defined by the PREVIOUS_DAY rules in config-ponchador.json.
+    try:
+        from datetime import datetime
+        if normalized.replace(" ", "") == PONCHADOR.config.command_in.replace(" ", ""):
+            PONCHADOR.close_open_previous_day(datetime.now())
+    except Exception as exc:  # noqa: BLE001
+        print(f"PONCHADOR WARNING: previous-day check failed: {exc}")
+
+    PONCHADOR.command(normalized)
+    print()
+    print(f"PONCHADOR: {normalized} registrado.")
+    flush_ponchador_notices()
+    _pause()
+    return True
+
+
+# --------------------------------------------------------------------------
+# COMMON COMMANDS
+# --------------------------------------------------------------------------
+
+def handle_common_command(command: str) -> bool:
+    global shortcuts_visible
+
+    lower = command.lower().strip()
+
+    # Subsystem commands are offered the input before MASTER's own vocabulary.
+    if handle_ponchador_command(command):
+        return True
+
+    # L <path> is the ONLY command for changing WORKING PATH.
+    if lower == "l":
+        set_working_path("")
+        return True
+
+    if lower.startswith("l "):
+        set_working_path(command[2:])
+        return True
+
+    if lower == "pwd":
+        show_working_path()
+        return True
+
+    if lower in CMD_LIST:
+        list_working_path()
+        return True
+
+    if lower == "home":
+        home_working_path()
+        return True
+
+    if lower in CMD_RUN:
+        run_preloaded_program()
+        return True
+
+    if lower in CMD_UNDO:
+        launch_undo()
+        return True
+
+    if lower in CMD_SHORTCUTS:
+        shortcuts_visible = not shortcuts_visible
+        return True
+
+    if lower == "show shortcuts":
+        shortcuts_visible = True
+        return True
+
+    if lower == "hide shortcuts":
+        shortcuts_visible = False
+        return True
+
+    if lower in {"help", "?"}:
+        print_help()
+        return True
+
+    if lower in CMD_QUIT:
+        raise SystemExit
+
+    return False
+
+
+# --------------------------------------------------------------------------
+# MAIN
+# --------------------------------------------------------------------------
+
+def preflight() -> None:
+    """Report declared-but-missing mode folders instead of failing silently."""
+    missing = [
+        (mode, MODES[mode]) for mode in AVAILABLE_MODES
+        if not MODES[mode].is_dir()
+    ]
+    if not missing:
+        return
+
+    print("MASTER STARTUP NOTICE")
+    print(LINE)
+    for mode, path in missing:
+        print(f"  {mode}: declared folder does not exist")
+        print(f"    {path}")
+    print()
+    print("config-master.json sets missing_script_behavior to skip_and_report.")
+    print()
+    _read_line("Press ENTER to continue...")
+
+
+def main() -> None:
+    if not SCRIPTS_ROOT.is_dir():
+        raise SystemExit(
+            f"ERROR: The declared scripts root does not exist: {SCRIPTS_ROOT}"
+        )
+
+    preflight()
+
+    # Ponchador is a permanent background subsystem of MASTER.
+    start_ponchador()
+
+    try:
+        # Open on the whole 'py scripts' tree, not inside one mode. browse_mode
+        # owns the session and only leaves it via QUIT or EOF.
+        try:
+            browse_mode(SCRIPTS_ROOT)
+        except SystemExit:
+            return
+    finally:
+        stop_ponchador()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print()
+        print("MASTER closed.")
+    finally:
+        stop_ponchador()

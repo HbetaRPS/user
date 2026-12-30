@@ -1,0 +1,12 @@
+README.md
+pyproject.toml
+src/emrps/__init__.py
+src/emrps/__main__.py
+src/emrps/app.py
+src/emrps/core.py
+src/emrps_email_sender.egg-info/PKG-INFO
+src/emrps_email_sender.egg-info/SOURCES.txt
+src/emrps_email_sender.egg-info/dependency_links.txt
+src/emrps_email_sender.egg-info/requires.txt
+src/emrps_email_sender.egg-info/top_level.txt
+tests/test_emrps_core.py

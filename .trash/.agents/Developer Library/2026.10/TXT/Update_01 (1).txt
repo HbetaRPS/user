@@ -1,0 +1,99 @@
+Necesito un file explorer que solo vea
+
+
+db
+md
+py
+toml
+json
+
+y otros formatos que utilizamos en los md Y SCRIPTS PYTHON
+
+
+ese file explorer debe tener un txt editor coupled al lado izquierdo, el objetivo es, poder explorar, lanzar, y editar scripts desde una misma ventana
+
+
+El Gui
+
+
+En el centro se ve como el file explorer normal de windows
+
+2. Lista de nombres técnicos en inglés
+Nombre	Función
+Window	Ventana completa
+Title Bar	Barra de título
+Tabs	Pestañas
+Tab Strip	Franja donde están las pestañas
+Address Bar	Barra de dirección
+Breadcrumbs	Segmentos de la ruta navegable
+Search Box	Campo de búsqueda
+Command Bar	Barra de comandos
+Navigation Pane	Panel de navegación
+Content Pane	Panel principal
+File List	Lista de archivos
+Column Headers	Encabezados de columnas
+Context Menu	Menú contextual, normalmente clic derecho
+Dropdown Menu	Menú desplegable
+Tooltip	Texto emergente al pasar el cursor
+Status Bar	Barra de estado
+Details Pane	Panel de detalles
+Preview Pane	Panel de vista previa
+Scroll Bar	Barra de desplazamiento
+Window Controls	Minimizar, maximizar/restaurar y cerrar
+Nombre oficial / técnico	Nombre conceptual	Uso y utilidad
+File Explorer Window	Ventana del explorador	Contenedor principal de la aplicación.
+Title Bar / Window Title	Barra de título	Identifica la ventana o el contexto actual.
+Window Controls	Controles de ventana	Minimizar, maximizar/restaurar y cerrar.
+Tab / Tab Item	Pestaña	Mantiene una ubicación abierta dentro de la misma ventana.
+Tab Strip	Franja de pestañas	Contiene las pestañas abiertas.
+New Tab Button	Botón de pestaña nueva	Abre otra pestaña.
+Navigation Buttons	Botones de navegación	Permiten volver, avanzar o subir al directorio padre.
+Back Button	Atrás	Regresa a la ubicación anterior del historial.
+Forward Button	Adelante	Avanza en el historial de navegación.
+Up Button	Subir nivel	Navega a la carpeta contenedora.
+Refresh Button	Actualizar	Solicita actualizar la vista actual.
+Address Bar	Barra de dirección	Muestra la ubicación actual y permite introducir una ruta.
+Breadcrumb Bar / Breadcrumbs	Ruta por segmentos	Permite saltar directamente a una carpeta superior.
+Search Box	Campo de búsqueda	Busca archivos y carpetas según la ubicación y el alcance de búsqueda.
+Command Bar / Toolbar	Barra de comandos	Agrupa acciones como crear, copiar, ordenar y cambiar la vista.
+New Button	Crear nuevo	Crea carpetas y otros elementos disponibles.
+Cut Command	Cortar	Prepara un elemento para moverlo.
+Copy Command	Copiar	Copia archivos o carpetas.
+Paste Command	Pegar	Inserta elementos copiados o cortados.
+Rename Command	Cambiar nombre	Cambia el nombre del elemento seleccionado.
+Share Command	Compartir	Ofrece opciones de compartir el elemento.
+Delete Command	Eliminar	Elimina o envía el elemento a la papelera, según el caso.
+Sort Menu	Ordenar	Cambia el orden por nombre, fecha, tipo u otros criterios.
+View Menu	Modo de vista	Cambia entre detalles, iconos, listas y otras vistas disponibles.
+Navigation Pane	Panel de navegación	Acceso a ubicaciones, unidades, carpetas y accesos rápidos.
+Tree View	Árbol de carpetas	Representa ubicaciones y jerarquías navegables.
+Content Pane / Items View	Panel de contenido	Muestra los elementos de la ubicación actual.
+File List	Lista de archivos	Presenta los archivos y carpetas disponibles.
+Folder Item	Elemento de carpeta	Representa una carpeta que puede seleccionarse o abrirse.
+File Item	Elemento de archivo	Representa un archivo individual.
+Column Headers	Encabezados de columnas	Identifican campos como Name, Date modified, Type y Size.
+Sort Indicator	Indicador de orden	Muestra el sentido de ordenamiento de una columna.
+Selection	Selección	Identifica uno o más elementos seleccionados.
+Context Menu	Menú contextual	Muestra acciones relevantes al hacer clic derecho.
+Show More Options	Más opciones	Abre el menú contextual ampliado en Windows 11.
+Details Pane	Panel de detalles	Muestra propiedades del elemento seleccionado.
+Preview Pane	Panel de vista previa	Permite previsualizar archivos compatibles sin abrirlos por separado.
+Status Bar	Barra de estado	Informa sobre elementos y selección; también puede ofrecer controles de vista.
+Scroll Bar	Barra de desplazamiento	Permite desplazarse por contenido que no cabe en el área visible.
+Dropdown Button	Botón desplegable	Abre opciones adicionales asociadas a un control.
+Dialog Box	Cuadro de diálogo	Presenta una operación o configuración que requiere interacción.
+File Picker	Selector de archivos	Permite seleccionar archivos o carpetas para abrir, guardar o adjuntar.
+Tooltip	Texto emergente	Explica brevemente un botón o elemento al pasar el cursor.
+
+------
+
+A la izquierda  se ve como notepad
+
+
+
+
+
+
+Abajo tiene un pequeno window que muestra el runtime code del terminal 
+
+A la izquierda

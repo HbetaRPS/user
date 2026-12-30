@@ -1,0 +1,191 @@
+{
+  "schema": "prime.agent_bond_manifest/1",
+  "v": "0.1",
+  "change_count": 6,
+  "protocols": {
+    "AGENT-BOND/AGENT_BOND.md": {
+      "id": "PP-AB-BOND",
+      "core": "GOVERNANCE",
+      "A": 0
+    },
+    "AGENTS/ROLES.md": {
+      "id": "PP-AG-ROLES",
+      "core": "GOVERNANCE",
+      "A": 0
+    },
+    "HARD-CORE/COGNITION.md": {
+      "id": "PP-HC-COGNITION",
+      "core": "HARD",
+      "A": 0
+    },
+    "HARD-CORE/COMMUNICATION.md": {
+      "id": "PP-HC-COMMUNICATION",
+      "core": "HARD",
+      "A": 0
+    },
+    "HARD-CORE/CONTINUITY.md": {
+      "id": "PP-HC-CONTINUITY",
+      "core": "HARD",
+      "A": 0
+    },
+    "HARD-CORE/CREATIVITY.md": {
+      "id": "PP-HC-CREATIVITY",
+      "core": "HARD",
+      "A": 0
+    },
+    "HARD-CORE/DELIVERABLES.md": {
+      "id": "PP-HC-DELIVERABLES",
+      "core": "HARD",
+      "A": 0
+    },
+    "HARD-CORE/EXECUTION.md": {
+      "id": "PP-HC-EXECUTION",
+      "core": "HARD",
+      "A": 0
+    },
+    "HARD-CORE/REFERENCES.md": {
+      "id": "PP-HC-REFERENCES",
+      "core": "HARD",
+      "A": 0
+    },
+    "PILOT/TEST_PLAN.md": {
+      "id": "PP-PILOT-TEST",
+      "core": "PILOT",
+      "A": 0
+    },
+    "SOFT-CORE/AUTONOMOUS_ACTION.md": {
+      "id": "PP-SC-AUTONOMOUS-ACTION",
+      "core": "SOFT",
+      "A": 0
+    },
+    "SOFT-CORE/CONTEXT.md": {
+      "id": "PP-SC-CONTEXT",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/GOVERNANCE.md": {
+      "id": "PP-SC-GOVERNANCE",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/RESOURCES.md": {
+      "id": "PP-SC-RESOURCES",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/OBSERVABILITY.md": {
+      "id": "PP-SC-OBSERVABILITY",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/INTEGRATION.md": {
+      "id": "PP-SC-INTEGRATION",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/ASSURANCE.md": {
+      "id": "PP-SC-ASSURANCE",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/PLANNING.md": {
+      "id": "PP-SC-PLANNING",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/ADAPTATION.md": {
+      "id": "PP-SC-ADAPTATION",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/NOMENCLATURE.md": {
+      "id": "PP-SC-NOMENCLATURE",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/LORE.md": {
+      "id": "PP-SC-LORE",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/POPCULTURE.md": {
+      "id": "PP-SC-POPCULTURE",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/CROSS_REFERENCES.md": {
+      "id": "PP-SC-CROSS-REFERENCES",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/SIGNATURES.md": {
+      "id": "PP-SC-SIGNATURES",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/LEADERSHIP_MATRIX.md": {
+      "id": "PP-SC-LEADERSHIP-MATRIX",
+      "core": "SOFT",
+      "A": 1
+    },
+    "SOFT-CORE/GUI_DESIGN.md": {
+      "id": "PP-SC-GUI-DESIGN",
+      "core": "SOFT",
+      "A": 1
+    },
+    "HARD-CORE/INDUSTRY_STANDARD_FEATURE_SET.md": {
+      "id": "PP-HC-INDUSTRY-STANDARD-FEATURE-SET",
+      "core": "HARD",
+      "A": 0
+    }
+  },
+  "files": {
+    ".gitignore": "82082fe0abde6ceab3f04b60c2f4f0727f40218e617aaf3fb340686419fde419",
+    "VERSION.json": "045438b99aeb035c8e807964e372076ee2c6f15806a7436736ed7e45b962b054",
+    "README.md": "377f7530a888b385ef2e53b5574db5d5c63d5f07bd496cad187aa5a79519b833",
+    "AGENTS/ROLES.md": "e0ce3628650708a9346b7205ae577036c8454b1692a330013aa92598fda87d27",
+    "scripts/record_change.py": "4ed254d2f9895a5bafc43beb4f11609a2ecfcfe9655def57906f69aed625e685",
+    "scripts/validate_bond.py": "cdb788433d10a9a880a39a3552d3e66ccead7909df7438e83d673254d4f1174e",
+    "TESTS/test_agent_bond.py": "d6d24dac31d5a8665655426f6ca141d221d13c7e11344f06e9cc93c441227c4b",
+    "TESTS/test_pilot.py": "8be16acf716713944e56962db98fbd575c84781f843446348d3e61369d12c927",
+    "HARD-CORE/CREATIVITY.md": "3682c062cb7b70683856c8ccb048ff44de256304d0f45fa9c072611b99140838",
+    "HARD-CORE/CONTINUITY.md": "c92d033e980f2124d330fdcbf5055711aed20a2863e867fd86cadeef1e6ea0b6",
+    "HARD-CORE/EXECUTION.md": "41eabf618ef2ce903eb2de69fdd48e1e212a52788f589e23c6fcf182f788f875",
+    "HARD-CORE/REFERENCES.md": "3fa2f7f2eabaf51bbc9f8db0fc18071cfcf486c28fb330ba7f1fad1918412759",
+    "HARD-CORE/COMMUNICATION.md": "d6fcd4802394bfa76057920037c7f70f53d73a76f5ad5c2c9762a5fdf8e433d1",
+    "HARD-CORE/DELIVERABLES.md": "c551b6fd2b333c1e7dd0365ae7c888fac57e9500997305c705e9beb8ccc5ba81",
+    "HARD-CORE/COGNITION.md": "1a03b4579419b2a5dc35a460dc7ee0a4e765e2933b5b5e53b2e82573a7dcc84b",
+    "SOFT-CORE/LORE.md": "8b84dc4cc81e653baf717296c41518952a1c3655d7e68021f91094ea3de8c12e",
+    "SOFT-CORE/OBSERVABILITY.md": "631c7d9e981488c7207f5b2e70f48d95c0aadfea9fdd687ba6989d301dd5fc66",
+    "SOFT-CORE/CONTEXT.md": "50674b4430a773daf9831569ce82305bc775e501107c1626385e3753eecfabbe",
+    "SOFT-CORE/ASSURANCE.md": "2b2150c182aaf0019dd96f8e74edb9cd836c7926850775dc96520a04656e54de",
+    "SOFT-CORE/ADAPTATION.md": "e5ee27a8a9520cfc8dc7a597464d2a3bf4f0140bf0b4c21592e3b536e46f4464",
+    "SOFT-CORE/POPCULTURE.md": "7c5ff149ad791912e3041fa6a1d81e388163a0f27c09401a29fea1115ac4d579",
+    "SOFT-CORE/PLANNING.md": "c09b984fca2f364f4fba49d3ad0658e5d1615ea0e3348d97dae2be69c6886a84",
+    "SOFT-CORE/NOMENCLATURE.md": "4d74720b5b8b2b0ec36eccfe25ed9ef359ee94e023aabafc46fd56722b4a2281",
+    "SOFT-CORE/CROSS_REFERENCES.md": "1a1ff9c622d0e4e8f65eed9a50e8881649ff992a27abb83b35c54f54f38b0a4d",
+    "SOFT-CORE/RESOURCES.md": "a0749d6d9377d1032f27a2948774659c37ca26b9124acada9b0127967d033ca7",
+    "SOFT-CORE/SIGNATURES.md": "0840a60b95f720bab194b6bf52e03f78fc48378fa13607b1f0295006d2c286f8",
+    "SOFT-CORE/INDEX.json": "96e979ac014959deedc9817df7278c3731b9f79a937d4a5ca52e13797e8cb271",
+    "SOFT-CORE/INTEGRATION.md": "f136f69909e8b8bf1d534804dc092fa5b2cccc202dd6c9a65203cd7aea8db838",
+    "SOFT-CORE/LEADERSHIP_MATRIX.md": "dc7d8d785685241df792d3ac2097865c7d17c52efc18514443b08ee93ff4e1cb",
+    "SOFT-CORE/AUTONOMOUS_ACTION.md": "c377f208e0267bf7bdc5bff2082660023922b33c1a16e9b4074c149e24be5148",
+    "SOFT-CORE/GOVERNANCE.md": "e1b6df263b1d28dbd74186d7e58c27ef66f93fac2c8f6fdda31eac2c13fc7fdb",
+    "PILOT/TEST_PLAN.md": "9d3f2c53feadc6b37f52476c6459a67d73633380ca38b5875e63bdb67b363719",
+    "PILOT/communication_worker.py": "456fe5d450116104367522f7269f287d0f0066d6896f8f41ad93699829791b0f",
+    "AGENT-BOND/AGENT_BOND.md": "aaae2b6077c7435a265b59025a08126c283a8aadaf997273533d00d9d3d20774",
+    "PROJECT-TEMPLATES/CHANGELOG.csv": "92d89e7a91ce6f5fe6c0325cd55c7f2500d42d06620fe213c20f6502701937a9",
+    "PROJECT-TEMPLATES/AUTHORIZATION.example.json": "84e37b7044e3a01d4f9d427ad7c026cec6de107ed4d9d32e9fc9b407c51c7fc9",
+    "PROJECT-TEMPLATES/REPORT.example.json": "6ef0e74cf32f383cc526c6745f6880e9c9768550ee30b725169b091afeb2de99",
+    "PROJECTS/PRIME-PROTOCOL/CHANGELOG.csv": "6652778f49c51e62f4afac4e65b0c5176001e983348a4f9176a27b3b5df548ec",
+    "AGENT-BOND/REPORTS/INIT-0001.json": "40da1e4c84ed8b47c417aabadfe0eda5f3a8ca32cc933a46d6cc2bd46029d32c",
+    "AGENT-BOND/REPORTS/CHG-0003.json": "299a7dd2e1bf9fe5d12e35e0f9623aa7f9b22efa272c7484693852ce57140228",
+    "AGENT-BOND/REPORTS/CHG-0002.json": "8ba2d68420fa3dd7dcb8674259729db70687226e4fd790d117737a6e07dd3547",
+    "AGENT-BOND/REPORTS/CHG-0004.json": "076f7169fb9859f14913a69f5a54a9040fff1617a393070ff12b3a6901655b9c",
+    "SOFT-CORE/GUI_DESIGN.md": "80d651e1f364f07d919356eee051b38bc98ebeda8615527d7132f0fcff8b513b",
+    "AGENT-BOND/REPORTS/CHG-0005.json": "d62f7503b6c47e005dacfc7074433bd71b199c82ee0086bd677d07f6eb5a542c",
+    "HARD-CORE/INDUSTRY_STANDARD_FEATURE_SET.md": "f0c22c2e46799642f9591a45f0ec5c8a87ea33c19d61635f9acf724a7b111f34",
+    "AGENT-BOND/REPORTS/CHG-0006.json": "a95ead06d77ea8f1f09a79289539be5f2ae547eee0711c4eb88511df2d41b008"
+  },
+  "WARNING": "Integrity/attribution only; editable local manifest does not prove identity or authorization."
+}

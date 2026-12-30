@@ -1,0 +1,11 @@
+{
+	"id": "Gaspar OS",
+	"name": "Gaspar OS",
+	"version": "1.3.0",
+	"minAppVersion": "1.3.0",
+	"description": "Run Python scripts from a sidebar with a Windows file picker and integrated script editor.",
+	"author": "Hamilton R. Betancourt",
+	"authorUrl": "hbetancourt@rushparalegals.com",
+	"fundingUrl": "",
+	"isDesktopOnly": true
+}

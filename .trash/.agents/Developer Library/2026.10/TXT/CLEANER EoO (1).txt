@@ -1,0 +1,12 @@
+Get-ChildItem -File | ForEach-Object {
+    if ($_.BaseName -match '^\d+_\d+_') {
+
+        $newName = $_.BaseName
+        $newName = $newName -replace '^\d+_', ''
+        $newName = $newName -replace '_\d{1,3}(?=_)', ''
+        $newName += $_.Extension
+
+        Rename-Item -LiteralPath $_.FullName -NewName $newName
+        Write-Host "$($_.Name) -> $newName"
+    }
+}

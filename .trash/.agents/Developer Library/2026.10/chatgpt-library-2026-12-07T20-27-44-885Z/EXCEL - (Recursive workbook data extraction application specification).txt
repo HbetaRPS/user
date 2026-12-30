@@ -1,0 +1,379 @@
+Aquí tienes el prompt completo con la sección 13 integrada. Mantuve las secciones 1 a 12 tal cual y ajusté los puntos que la GUI afecta (arquitectura, entregables y el flujo de log y duplicados), para que no haya contradicciones entre la sección original y la nueva.
+
+---
+
+# DESARROLLO DE APLICACIÓN PYTHON - EXTRACCIÓN MASIVA DE DATOS DESDE EXCEL
+
+## Objetivo
+
+Crear una aplicación de escritorio en Python, con interfaz gráfica, que realice una búsqueda recursiva de archivos Excel a partir de una carpeta raíz seleccionada por el usuario y consolide información específica en un único archivo Excel de salida.
+
+## Requisitos Funcionales
+
+### 1. Selección de carpeta raíz
+
+Al iniciar:
+
+- Permitir seleccionar un directorio raíz.
+- Escanear recursivamente todos los subdirectorios.
+
+Debe encontrar:
+
+- `*.xlsx`
+- `*.xlsm`
+- `*.xls`
+
+### 2. Procesamiento de Excels
+
+Para cada archivo Excel encontrado:
+
+- Abrir el workbook.
+- Procesar TODAS las hojas (worksheets).
+- No asumir nombres específicos de hojas.
+
+### 3. Detección dinámica de encabezados
+
+Los encabezados NO se encuentran siempre en la misma columna ni tienen nombres perfectamente consistentes.
+
+La aplicación debe:
+
+- Analizar la fila de encabezados.
+- Encontrar columnas por coincidencia flexible.
+
+Por ejemplo, todos los siguientes deben considerarse equivalentes:
+
+```
+Caso ID
+CASO ID
+CASO ID*
+Caso Id
+CASO-ID
+CASO_ID
+```
+
+### 4. Campos a extraer
+
+Los siguientes encabezados deben localizarse dinámicamente:
+
+| Campo lógico | Variaciones aceptadas |
+|---|---|
+| Caso ID | Caso ID, CASO ID, CASO ID* |
+| COMMENT | COMMENT |
+| Enviado | ENVIADO |
+| Fecha Balance | FECHA BALANCE* |
+| Balance Actual | BALANCE ACTUAL** |
+| Nombre Deudor | NOMBRE DEL DEUDOR* |
+| Caso Civil | CASO CIVIL* |
+| Tribunal | TRIBUNAL* |
+| VLOOK-1 | VLOOK-1 |
+
+Implementar normalización de encabezados para ignorar:
+
+- mayúsculas/minúsculas
+- espacios dobles
+- guiones
+- underscores
+- asteriscos
+- caracteres especiales menores
+
+### 5. Extracción de registros
+
+Por cada fila de datos, si la columna `Caso ID` contiene un valor no vacío, extraer:
+
+- Caso ID
+- COMMENT
+- ENVIADO
+- FECHA BALANCE
+- BALANCE ACTUAL
+- NOMBRE DEL DEUDOR
+- CASO CIVIL
+- TRIBUNAL
+- VLOOK-1
+
+junto con metadatos del archivo origen.
+
+### 6. Metadatos a agregar
+
+Para cada registro exportado incluir:
+
+| Campo | Descripción |
+|---|---|
+| Source Workbook | Nombre del archivo Excel |
+| Source Sheet | Nombre de la hoja |
+| Source Path | Ruta completa del archivo |
+| Date Modified | Fecha de modificación del archivo |
+| Date Created | Fecha de creación del archivo (si disponible) |
+
+### 7. Archivo de salida
+
+Generar `MASTER_CASOS.xlsx` con una hoja `CONSOLIDATED_DATA`.
+
+Columnas finales:
+
+- Caso ID
+- COMMENT
+- ENVIADO
+- FECHA BALANCE
+- BALANCE ACTUAL
+- NOMBRE DEL DEUDOR
+- CASO CIVIL
+- TRIBUNAL
+- VLOOK-1
+- Source Workbook
+- Source Sheet
+- Source Path
+- Date Modified
+- Date Created
+
+### 8. Logging
+
+Crear además `PROCESS_LOG.xlsx` con las columnas:
+
+| Archivo | Hoja | Estado | Registros |
+|---|---|---|---|
+
+Ejemplos:
+
+```
+Casos1.xlsx | Sheet1  | SUCCESS          | 352
+Casos2.xlsx | Resumen | HEADER NOT FOUND | 0
+```
+
+La generación de este archivo se controla desde la GUI mediante el checkbox **Export Process Log** (ver sección 13). Independientemente de ese checkbox, el log de actividad en pantalla y el logging técnico a consola/archivo (módulo `logging`) siempre deben estar activos.
+
+### 9. Manejo de errores
+
+Si un archivo:
+
+- está corrupto
+- protegido
+- tiene fórmula inválida
+- genera excepción
+
+continuar con el siguiente archivo y registrar el error (en `PROCESS_LOG.xlsx` si está habilitado, y siempre en el log de actividad de la GUI), sin detener la ejecución.
+
+### 10. Rendimiento
+
+Requisitos:
+
+- Soportar miles de archivos Excel.
+- Soportar cientos de miles de registros.
+- Optimizar uso de memoria.
+- Utilizar pandas + openpyxl.
+- Evitar cargar archivos completos cuando sea posible (por ejemplo, `openpyxl` en modo `read_only=True`).
+- Mostrar progreso: `tqdm` en modo consola/CLI y `ttk.Progressbar` en la GUI (ambos alimentados por la misma lógica de procesamiento).
+
+### 11. Eliminación de duplicados
+
+Configuración interna:
+
+```python
+REMOVE_DUPLICATES = True
+```
+
+En la aplicación, este valor se controla desde el checkbox **Remove Duplicate Case IDs** de la GUI. Si está activado:
+
+- Eliminar duplicados utilizando `Caso ID` como llave única.
+- Mantener la primera ocurrencia encontrada.
+
+### 12. Estadísticas finales
+
+Al terminar mostrar:
+
+```
+Archivos procesados:
+Hojas procesadas:
+Registros encontrados:
+Caso IDs únicos:
+Archivos con error:
+Tiempo total de ejecución:
+```
+
+### 13. Interfaz gráfica (GUI)
+
+La aplicación debe incluir una interfaz gráfica sencilla orientada a usuarios no técnicos.
+
+**Tecnología requerida:** `Tkinter` (con `ttk`). No utilizar web browser, Electron ni dependencias pesadas.
+
+#### 13.1 Ventana principal
+
+Título: **Excel Case ID Consolidator**
+
+#### 13.2 Carpeta raíz
+
+- Campo de texto: `Root Folder:`
+- Botón `Browse...` que abre el selector de carpetas (`filedialog.askdirectory`) para elegir dónde comenzará el escaneo recursivo.
+
+#### 13.3 Configuración
+
+- Checkbox `☐ Remove Duplicate Case IDs`: si está activado, `Caso ID` se utiliza como llave única.
+- Checkbox `☐ Export Process Log`: si está activado, genera `PROCESS_LOG.xlsx`.
+
+#### 13.4 Ejecución
+
+Botón principal `START SCAN`. Al presionarlo:
+
+- Deshabilitar los controles de configuración (campo de carpeta, Browse, checkboxes).
+- Iniciar el proceso.
+- Mostrar progreso en tiempo real.
+
+#### 13.5 Barra de progreso
+
+- Usar `ttk.Progressbar`.
+- Debe actualizarse mientras se procesan los archivos.
+
+#### 13.6 Estadísticas en vivo
+
+Panel de estado con actualización en tiempo real:
+
+```
+Files Found:
+Files Processed:
+Worksheets Processed:
+Records Extracted:
+Errors:
+Elapsed Time:
+```
+
+#### 13.7 Archivo actual
+
+Mostrar en todo momento el nombre del archivo que se está procesando (`Current File:`).
+
+#### 13.8 Ventana de actividad (log)
+
+Área scrollable tipo consola, implementada con `tkinter.scrolledtext.ScrolledText` (solo lectura para el usuario):
+
+```
+[09:11:02] Scanning folder...
+[09:11:05] Opening Casos1.xlsx
+[09:11:06] Processing Sheet1
+[09:11:08] Found 352 records
+[09:11:11] Opening Casos2.xlsx
+[09:11:12] Header not found
+```
+
+#### 13.9 Finalización
+
+Al concluir, mostrar con `messagebox.showinfo()`:
+
+```
+Process completed successfully.
+Files processed: 1,324
+Worksheets processed: 5,612
+Records extracted: 258,993
+Unique Case IDs: 187,442
+Output:
+MASTER_CASOS.xlsx
+```
+
+Rehabilitar los controles y restaurar el botón `START SCAN`.
+
+#### 13.10 Experiencia de usuario
+
+La aplicación debe:
+
+- Mantener la interfaz responsiva.
+- Ejecutar el procesamiento en un hilo separado (`threading.Thread`, preferiblemente `daemon=True`).
+- Comunicar el hilo de trabajo con la GUI mediante una `queue.Queue` consumida con `root.after()`. El hilo de trabajo **nunca** debe modificar widgets de Tkinter directamente.
+- Evitar el congelamiento de la ventana.
+- Permitir cerrar la aplicación de forma segura (`WM_DELETE_WINDOW`): si hay un proceso en curso, pedir confirmación, señalizar la cancelación con un `threading.Event` y cerrar sin dejar archivos de salida corruptos.
+- Mostrar errores mediante mensajes claros (`messagebox.showerror`), por ejemplo carpeta inexistente, sin permisos de escritura en la carpeta de salida, o `MASTER_CASOS.xlsx` abierto en Excel.
+- Validar antes de iniciar que la carpeta raíz exista y sea accesible.
+
+#### 13.11 Estructura visual sugerida
+
+```
+---------------------------------------------------------
+Excel Case ID Consolidator
+---------------------------------------------------------
+Root Folder:
+[________________________________________] [Browse]
+☐ Remove Duplicate Case IDs
+☐ Export Process Log
+---------------------------------------------------------
+Current File:
+Casos_2026.xlsx
+Progress:
+[█████████████░░░░░░░░░]
+Files Found:          1245
+Files Processed:      875
+Worksheets:           3612
+Records:              152341
+Errors:               3
+Elapsed Time:         00:04:12
+---------------------------------------------------------
+Activity Log
+[09:11:02] Scanning...
+[09:11:03] Processing...
+[09:11:04] Processing...
+---------------------------------------------------------
+                    [ START SCAN ]
+---------------------------------------------------------
+```
+
+La interfaz debe verse profesional pero simple, similar a una utilidad administrativa de Windows, priorizando estabilidad y rendimiento sobre apariencia visual.
+
+#### 13.12 Mejoras opcionales (Nivel 2)
+
+Añadir soporte para:
+
+- Cancelar ejecución (`Cancel Scan`).
+- Exportar resultados a CSV además de Excel.
+- Guardar la configuración utilizada.
+- Recordar el último directorio abierto.
+- Abrir automáticamente `MASTER_CASOS.xlsx` al finalizar.
+- Tema oscuro.
+- Drag & Drop de carpetas.
+- Multiprocesamiento para acelerar la lectura de grandes volúmenes de archivos (con la GUI solo recibiendo resultados agregados por la cola).
+
+## Tecnologías requeridas
+
+- Python 3.12+
+- pandas
+- openpyxl
+- pathlib
+- tqdm
+- numpy
+- tkinter / ttk / scrolledtext / messagebox (biblioteca estándar)
+- threading y queue (biblioteca estándar)
+
+Nota: para leer `.xls` (formato antiguo) agregar `xlrd` al `requirements.txt`. Para Drag & Drop opcional, `tkinterdnd2`.
+
+## Entregables requeridos
+
+Generar:
+
+- Código Python completo.
+- Arquitectura modular, con separación clara entre la lógica de procesamiento (sin dependencias de Tkinter, reutilizable desde CLI) y la capa de GUI. Estructura sugerida:
+  ```
+  excel_case_consolidator/
+  ├── main.py              # punto de entrada (lanza la GUI)
+  ├── gui.py               # interfaz Tkinter
+  ├── scanner.py           # búsqueda recursiva de archivos
+  ├── headers.py           # normalización y detección de encabezados
+  ├── extractor.py         # lectura de hojas y extracción de registros
+  ├── exporter.py          # MASTER_CASOS.xlsx y PROCESS_LOG.xlsx
+  ├── models.py            # dataclasses (config, stats, eventos)
+  └── requirements.txt
+  ```
+- `requirements.txt`.
+- Instrucciones de instalación.
+- Instrucciones de ejecución.
+- Comentarios profesionales en el código.
+- Tipado (type hints).
+- Logging detallado.
+- Compatible con Windows 11.
+
+**No entregar pseudocódigo. Entregar implementación completa y ejecutable.**
+
+---
+
+**Cambios que hice además de añadir la sección 13:**
+
+1. **Sección 8 y 11:** ahora indican que el log y los duplicados se controlan desde los checkboxes de la GUI, para que no choquen con la configuración interna.
+2. **Sección 10:** aclaré que `tqdm` aplica a modo consola y `ttk.Progressbar` a la GUI, ya que `tqdm` no se muestra dentro de Tkinter.
+3. **13.10:** añadí el uso de `queue.Queue` + `root.after()`, que es lo que evita los fallos típicos de Tkinter al actualizar widgets desde un hilo.
+4. **Entregables:** agregué una estructura modular concreta para que la IA no mezcle la lógica con la GUI.
+5. **Tecnologías:** agregué `xlrd` para `.xls`, porque `openpyxl` no lee ese formato.
+
+Si quieres, puedo hacerte también una versión más corta del prompt, optimizada para pegarla directamente en Copilot.

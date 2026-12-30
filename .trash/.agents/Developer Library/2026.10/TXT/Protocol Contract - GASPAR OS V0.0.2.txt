@@ -1,0 +1,44 @@
+protocolo gaspar, 
+
+es un protocolo de desarollo code based de python
+
+Su objetivo es convertir a python en su propio auto registro, usando notas, comentarios de desarollo y siguiendo un formato estructurado previamente definido, de tal forma que los scripts puedan no tan solo autodefinirse, pero exponer contratos claros y faciles de editar por el usuario. 
+
+
+
+
+
+Ejemplo del protocol
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+es un protocolo py launcher file explorer,
+
+
+tiene dos 

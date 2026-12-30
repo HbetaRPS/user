@@ -1,0 +1,99 @@
+﻿ARCHIVO: EMAIL_EXTRACTOR_20261102_155948 - Copy.xlsx
+Hojas: 6
+============================================================
+HOJA: COMPARACION
+  Fila de encabezados: 1
+  Filas usadas: 1  |  Columnas usadas: 13
+  Columnas:
+      A | Identificador común
+      B | Archivo
+      C | Formato
+      D | Sender
+      E | Subject
+      F | Received Time
+      G | Subject CASO ID
+      H | Subject CASO CIVIL
+      I | Body CASO ID
+      J | Body CASO CIVIL
+      K | Body TRIBUNAL
+      L | Body DIAS
+      M | Cantidad Hyperlinks
+  En una línea: Identificador común | Archivo | Formato | Sender | Subject | Received Time | Subject CASO ID | Subject CASO CIVIL | Body CASO ID | Body CASO CIVIL | Body TRIBUNAL | Body DIAS | Cantidad Hyperlinks
+------------------------------------------------------------
+HOJA: SUBJECT
+  Fila de encabezados: 1
+  Filas usadas: 158  |  Columnas usadas: 12
+  Columnas:
+      A | (sin nombre)
+      B | (sin nombre)
+      C | (sin nombre)
+      D | CASO ID
+      E | CASO CIVIL
+      F | TEXTO
+      G | Categoria
+      H | Received Time
+      I | (sin nombre)
+      J | SUBJECT ORIGINAL
+      K | Formato
+      L | Archivo
+  En una línea: (vacío) | (vacío) | (vacío) | CASO ID | CASO CIVIL | TEXTO | Categoria | Received Time | (vacío) | SUBJECT ORIGINAL | Formato | Archivo
+------------------------------------------------------------
+HOJA: BODY
+  Fila de encabezados: 1
+  Filas usadas: 158  |  Columnas usadas: 13
+  Columnas:
+      A | (sin nombre)
+      B | (sin nombre)
+      C | (sin nombre)
+      D | (sin nombre)
+      E | CASO ID
+      F | CASO CIVIL
+      G | TRIBUNAL
+      H | DIAS
+      I | Categoria
+      J | Received Time
+      K | (sin nombre)
+      L | Formato
+      M | Archivo
+  En una línea: (vacío) | (vacío) | (vacío) | (vacío) | CASO ID | CASO CIVIL | TRIBUNAL | DIAS | Categoria | Received Time | (vacío) | Formato | Archivo
+------------------------------------------------------------
+HOJA: HYPERLINKS
+  Fila de encabezados: 1
+  Filas usadas: 103  |  Columnas usadas: 17
+  Columnas:
+      A | (sin nombre)
+      B | (sin nombre)
+      C | (sin nombre)
+      D | Subject CASO ID
+      E | CASO CIVIL
+      F | Texto
+      G | URL
+      H | Categoria
+      I | Received Time
+      J | (sin nombre)
+      K | Body CASO ID
+      L | Body CASO CIVIL
+      M | Body TRIBUNAL
+      N | (sin nombre)
+      O | (sin nombre)
+      P | Formato
+      Q | Archivo
+  En una línea: (vacío) | (vacío) | (vacío) | Subject CASO ID | CASO CIVIL | Texto | URL | Categoria | Received Time | (vacío) | Body CASO ID | Body CASO CIVIL | Body TRIBUNAL | (vacío) | (vacío) | Formato | Archivo
+------------------------------------------------------------
+HOJA: TRAZABILIDAD
+  Fila de encabezados: 1
+  Filas usadas: 158  |  Columnas usadas: 3
+  Columnas:
+      A | Archivo
+      B | Search Key
+      C | Message ID
+  En una línea: Archivo | Search Key | Message ID
+------------------------------------------------------------
+HOJA: System
+  Fila de encabezados: 1
+  Filas usadas: 10  |  Columnas usadas: 2
+  Columnas:
+      A | Propiedad
+      B | Valor
+  En una línea: Propiedad | Valor
+------------------------------------------------------------

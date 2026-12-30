@@ -1,0 +1,18 @@
+INSTALACION (Word VBA) - todo en el MISMO proyecto (ej. Normal.dotm)
+
+  PT_01_portadas_modelo.bas   = programa que corta (sin cambios respecto a la version anterior)
+  PT_02_controller_modelo.bas = memoria de mociones (guardar/listar/eliminar) + variable compartida
+  PT_03_ribbon_mocion.bas     = macro de entrada (sin cambios)
+  PT_clsBoton.cls             = clase auxiliar (NUEVA): une cada boton con su frase
+  PT_frmSeleccionMocion.frm   = formulario con botones generados + "+ Nueva mocion" y "Eliminar..."
+
+Pasos:
+ 1. Alt+F11. Elimina las versiones viejas de PT_02 y del form (clic derecho > Remove > No exportar).
+ 2. File > Import File, en este orden: PT_02, PT_clsBoton.cls, PT_frmSeleccionMocion.frm.
+    (PT_01 y PT_03 no cambian; importalos solo si aun no los tienes.)
+ 3. Debug > Compile VBAProject.
+ 4. En una COPIA de un documento: SeleccionarMocionYProcesar (Alt+F8 o F5).
+
+AGREGAR UNA MOCION: abre el formulario > "+ Nueva mocion" > escribe el nombre > pega la frase. Listo.
+ELIMINAR: "Eliminar..." > escribe el nombre.
+Las mociones se guardan en la configuracion de Word de tu usuario de Windows (no en el documento).

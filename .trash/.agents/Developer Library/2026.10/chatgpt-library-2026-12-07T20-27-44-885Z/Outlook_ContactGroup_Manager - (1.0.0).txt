@@ -1,0 +1,1046 @@
+# =============================================================================
+# SCRIPT: Outlook_ContactGroup_Manager.py
+# VERSION: 1.0.0
+# PURPOSE: Administrar reglas de Outlook y mover emails por Contact Groups.
+# REQUIREMENTS: Windows + Outlook clásico + Python + pywin32
+# INSTALL: py -m pip install pywin32
+# RUN: py Outlook_ContactGroup_Manager.py
+# =============================================================================
+
+import csv
+import queue
+import threading
+import traceback
+from datetime import datetime
+from pathlib import Path
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox, simpledialog
+
+import pythoncom
+import win32com.client
+
+
+# =============================================================================
+# -- CONSTANTES --
+# =============================================================================
+APP_TITLE = "Outlook Contact Groups — Rules & Email Mover"
+CONTACTS_FOLDER = 10       # olFolderContacts
+INBOX_FOLDER = 6           # olFolderInbox
+CLASS_MAIL = 43             # olMail
+CLASS_DISTLIST = 69         # DistListItem
+OL_RULE_RECEIVE = 0
+OL_ITEM_MOVE = 1
+OL_ITEM_COPY = 2
+OL_MARK_READ = 1
+OL_MARK_UNREAD = 0
+OL_IMPORTANCE_HIGH = 2
+OL_FLAG_MARKED = 2
+OL_FLAG_COMPLETE = 1
+OL_FLAG_NOT_FLAGGED = 0
+CSV_ENCODING = "utf-8-sig"
+LOG_DIR = Path(__file__).resolve().parent / "Outlook_ContactGroup_Logs"
+RULE_BATCH_SIZE = 50
+
+
+# =============================================================================
+# -- UTILIDADES COM Y OUTLOOK --
+# =============================================================================
+def safe_text(obj, prop, default=""):
+    try:
+        value = getattr(obj, prop)
+        return str(value or "").strip()
+    except Exception:
+        return default
+
+
+def norm_email(value):
+    return str(value or "").strip().casefold()
+
+
+def outlook_connect():
+    """Debe llamarse únicamente dentro del hilo que inicializó COM."""
+    app = win32com.client.Dispatch("Outlook.Application")
+    ns = app.GetNamespace("MAPI")
+    return app, ns
+
+
+def smtp_from_address_entry(entry):
+    if entry is None:
+        return ""
+    try:
+        user = entry.GetExchangeUser()
+        if user:
+            smtp = safe_text(user, "PrimarySmtpAddress")
+            if smtp:
+                return smtp
+    except Exception:
+        pass
+    try:
+        dl = entry.GetExchangeDistributionList()
+        if dl:
+            smtp = safe_text(dl, "PrimarySmtpAddress")
+            if smtp:
+                return smtp
+    except Exception:
+        pass
+    try:
+        accessor = entry.PropertyAccessor
+        # PR_SMTP_ADDRESS
+        smtp = accessor.GetProperty("http://schemas.microsoft.com/mapi/proptag/0x39FE001E")
+        if smtp:
+            return str(smtp).strip()
+    except Exception:
+        pass
+    return safe_text(entry, "Address")
+
+
+def recipient_email(recipient):
+    try:
+        entry = recipient.AddressEntry
+        smtp = smtp_from_address_entry(entry)
+        if smtp:
+            return smtp
+    except Exception:
+        pass
+    address = safe_text(recipient, "Address")
+    # Avoid treating an Exchange legacy DN as an SMTP address.
+    return address if "@" in address else ""
+
+
+def discover_contact_groups(ns):
+    """
+    Intentionally mirrors Outlook_Grupos_Contactos.py:
+    default Contacts folder -> Items -> Class == 69 -> DLName.
+    IDs are plain strings; no COM object escapes the worker thread.
+    """
+    contacts = ns.GetDefaultFolder(CONTACTS_FOLDER)
+    items = contacts.Items
+    groups = []
+    for index in range(1, int(items.Count) + 1):
+        try:
+            item = items.Item(index)
+            try:
+                item_class = int(item.Class)
+            except Exception:
+                item_class = -1
+            message_class = safe_text(item, "MessageClass").casefold()
+            if item_class == CLASS_DISTLIST or message_class.startswith("ipm.distlist"):
+                name = safe_text(item, "DLName") or safe_text(item, "Subject") or "(Sin nombre)"
+                groups.append({
+                    "name": name,
+                    "entry_id": safe_text(item, "EntryID"),
+                    "store_id": safe_text(contacts, "StoreID"),
+                })
+        except Exception:
+            continue
+    groups.sort(key=lambda g: g["name"].casefold())
+    return groups
+
+
+def get_group_by_id(ns, group_ref):
+    if not group_ref or not group_ref.get("entry_id") or not group_ref.get("store_id"):
+        raise ValueError("La referencia del Contact Group está incompleta.")
+    item = ns.GetItemFromID(group_ref["entry_id"], group_ref["store_id"])
+    if int(item.Class) != CLASS_DISTLIST:
+        raise LookupError("El elemento seleccionado ya no es un Contact Group de Outlook.")
+    return item
+
+
+def resolve_group_members(ns, group_ref):
+    group = get_group_by_id(ns, group_ref)
+    members = set()
+    unresolved = []
+    for index in range(1, int(group.MemberCount) + 1):
+        try:
+            rec = group.GetMember(index)
+            email = norm_email(recipient_email(rec))
+            if email and "@" in email:
+                members.add(email)
+            else:
+                unresolved.append(safe_text(rec, "Name") or f"Miembro {index}")
+        except Exception as exc:
+            unresolved.append(f"Miembro {index}: {exc}")
+    return members, unresolved
+
+
+def folder_identity(folder):
+    return {
+        "name": safe_text(folder, "Name"),
+        "path": safe_text(folder, "FolderPath"),
+        "entry_id": safe_text(folder, "EntryID"),
+        "store_id": safe_text(folder, "StoreID"),
+    }
+
+
+def walk_folders(folder, depth=0, max_depth=15):
+    if depth > max_depth:
+        return
+    yield folder
+    try:
+        children = folder.Folders
+        count = int(children.Count)
+    except Exception:
+        return
+    for index in range(1, count + 1):
+        try:
+            child = children.Item(index)
+            yield from walk_folders(child, depth + 1, max_depth)
+        except Exception:
+            continue
+
+
+def discover_mail_folders(ns):
+    """Enumerates folders in the default Inbox's store; returns identifiers only."""
+    inbox = ns.GetDefaultFolder(INBOX_FOLDER)
+    store = inbox.Store
+    root = store.GetRootFolder()
+    result = []
+    root_id = safe_text(root, "EntryID")
+    for folder in walk_folders(root):
+        try:
+            # Only expose mail folders as source/destination. Otherwise a Contacts,
+            # Calendar, or Tasks folder could accidentally be offered as a target.
+            if safe_text(folder, "EntryID") == root_id:
+                continue
+            if int(folder.DefaultItemType) != 0:  # olMailItem
+                continue
+            _ = folder.Items.Count
+            ref = folder_identity(folder)
+            if ref["entry_id"] and ref["store_id"] and ref["path"]:
+                result.append(ref)
+        except Exception:
+            continue
+    result.sort(key=lambda f: f["path"].casefold())
+    return result
+
+
+def get_folder_by_ref(ns, folder_ref):
+    if not folder_ref:
+        raise ValueError("Selecciona una carpeta.")
+    folder = ns.GetFolderFromID(folder_ref["entry_id"], folder_ref["store_id"])
+    return folder
+
+
+def safe_filename(value):
+    value = "".join(ch if ch not in '<>:"/\\|?*' else "_" for ch in str(value))
+    return value.strip(" .")[:100] or "Outlook"
+
+
+def sender_smtp(mail):
+    """Resolve sender SMTP, including Exchange senders when possible."""
+    try:
+        sender_type = safe_text(mail, "SenderEmailType").upper()
+        sender_address = safe_text(mail, "SenderEmailAddress")
+        if sender_type != "EX" and "@" in sender_address:
+            return norm_email(sender_address)
+        entry = mail.Sender
+        smtp = smtp_from_address_entry(entry)
+        if smtp and "@" in smtp:
+            return norm_email(smtp)
+        # PR_SENDER_SMTP_ADDRESS
+        try:
+            smtp = entry.PropertyAccessor.GetProperty(
+                "http://schemas.microsoft.com/mapi/proptag/0x5D01001E"
+            )
+            if smtp and "@" in str(smtp):
+                return norm_email(smtp)
+        except Exception:
+            pass
+    except Exception:
+        pass
+    return ""
+
+
+def is_mail_item(item):
+    try:
+        return int(item.Class) == CLASS_MAIL
+    except Exception:
+        return False
+
+
+def parse_date(value, end_of_day=False):
+    value = (value or "").strip()
+    if not value:
+        return None
+    parsed = datetime.strptime(value, "%Y-%m-%d")
+    if end_of_day:
+        return parsed.replace(hour=23, minute=59, second=59)
+    return parsed
+
+
+def date_matches(received, date_from, date_to):
+    try:
+        stamp = received.replace(tzinfo=None) if getattr(received, "tzinfo", None) else received
+    except Exception:
+        stamp = received
+    if date_from and stamp < date_from:
+        return False
+    if date_to and stamp > date_to:
+        return False
+    return True
+
+
+def write_audit_csv(rows):
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    path = LOG_DIR / f"email_move_audit_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    fields = ["Fecha", "Remitente", "Asunto", "Origen", "Destino", "Resultado", "Detalle"]
+    with path.open("w", newline="", encoding=CSV_ENCODING) as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
+
+
+# =============================================================================
+# -- APLICACIÓN --
+# =============================================================================
+class OutlookManagerApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title(APP_TITLE)
+        self.root.geometry("1120x820")
+        self.root.minsize(900, 650)
+        self.events = queue.Queue()
+        self.busy = False
+        self.cancel_event = threading.Event()
+        self.groups = []
+        self.group_by_label = {}
+        self.folders = []
+        self.folder_by_label = {}
+        self.folder_label_by_key = {}
+        self._build_ui()
+        self.root.after(100, self._poll_events)
+        self.refresh_reference_data()
+
+    # -------------------------------------------------------------------------
+    # -- UI --
+    # -------------------------------------------------------------------------
+    def _build_ui(self):
+        outer = ttk.Frame(self.root, padding=10)
+        outer.pack(fill="both", expand=True)
+
+        header = ttk.Frame(outer)
+        header.pack(fill="x", pady=(0, 8))
+        ttk.Label(header, text="Outlook Contact Groups", font=("Segoe UI", 16, "bold")).pack(side="left")
+        ttk.Button(header, text="Actualizar grupos y carpetas", command=self.refresh_reference_data).pack(side="right")
+
+        self.tabs = ttk.Notebook(outer)
+        self.tabs.pack(fill="both", expand=True)
+
+        self.rules_tab = ttk.Frame(self.tabs, padding=10)
+        self.move_tab = ttk.Frame(self.tabs, padding=10)
+        self.tabs.add(self.rules_tab, text="1 · Crear y gestionar reglas")
+        self.tabs.add(self.move_tab, text="2 · Mover emails")
+
+        self._build_rules_tab()
+        self._build_move_tab()
+
+        bottom = ttk.LabelFrame(outer, text="Progreso y registro", padding=6)
+        bottom.pack(fill="both", expand=False, pady=(8, 0))
+        self.progress = ttk.Progressbar(bottom, maximum=100, mode="determinate")
+        self.progress.pack(fill="x", pady=(0, 4))
+        self.status = tk.StringVar(value="Listo.")
+        ttk.Label(bottom, textvariable=self.status).pack(anchor="w")
+        log_frame = ttk.Frame(bottom)
+        log_frame.pack(fill="both", expand=True)
+        self.log = tk.Text(log_frame, height=7, wrap="word", state="disabled", font=("Consolas", 9))
+        scroll = ttk.Scrollbar(log_frame, orient="vertical", command=self.log.yview)
+        self.log.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.log.pack(side="left", fill="both", expand=True)
+        ttk.Button(bottom, text="Cancelar operación", command=self.cancel_operation).pack(anchor="e", pady=(4, 0))
+
+    def _build_rules_tab(self):
+        tab = self.rules_tab
+        group_frame = ttk.LabelFrame(tab, text="Contact Group (mismo listado que Outlook_Grupos_Contactos.py)", padding=8)
+        group_frame.pack(fill="x", pady=(0, 8))
+        self.rule_group = ttk.Combobox(group_frame, state="readonly")
+        self.rule_group.pack(fill="x", expand=True)
+
+        conditions = ttk.LabelFrame(tab, text="Condiciones adicionales (los remitentes del grupo siempre se usan)", padding=8)
+        conditions.pack(fill="x", pady=(0, 8))
+        self.rule_subject = tk.StringVar()
+        self.rule_body = tk.StringVar()
+        self.rule_to_me = tk.BooleanVar(value=False)
+        self.rule_high_importance = tk.BooleanVar(value=False)
+        self.rule_has_attachments = tk.BooleanVar(value=False)
+        self.rule_name = tk.StringVar()
+        ttk.Label(conditions, text="Nombre de la regla:").grid(row=0, column=0, sticky="w")
+        ttk.Entry(conditions, textvariable=self.rule_name, width=40).grid(row=0, column=1, sticky="ew", padx=5, pady=2)
+        ttk.Label(conditions, text="Asunto contiene:").grid(row=1, column=0, sticky="w")
+        ttk.Entry(conditions, textvariable=self.rule_subject).grid(row=1, column=1, sticky="ew", padx=5, pady=2)
+        ttk.Label(conditions, text="Cuerpo contiene:").grid(row=2, column=0, sticky="w")
+        ttk.Entry(conditions, textvariable=self.rule_body).grid(row=2, column=1, sticky="ew", padx=5, pady=2)
+        ttk.Checkbutton(conditions, text="Enviado directamente a mí", variable=self.rule_to_me).grid(row=3, column=0, sticky="w", pady=2)
+        ttk.Checkbutton(conditions, text="Importancia alta", variable=self.rule_high_importance).grid(row=3, column=1, sticky="w", pady=2)
+        ttk.Checkbutton(conditions, text="Tiene adjuntos", variable=self.rule_has_attachments).grid(row=4, column=0, sticky="w", pady=2)
+        conditions.columnconfigure(1, weight=1)
+
+        actions = ttk.LabelFrame(tab, text="Acción de la regla", padding=8)
+        actions.pack(fill="x", pady=(0, 8))
+        self.rule_action = tk.StringVar(value="Mover a carpeta")
+        self.rule_destination = tk.StringVar()
+        self.rule_category = tk.StringVar()
+        action_choices = [
+            "Mover a carpeta", "Copiar a carpeta", "Marcar leído",
+            "Asignar categoría", "Marcar seguimiento", "Eliminar",
+            "Alerta de escritorio", "Detener procesamiento"
+        ]
+        ttk.Label(actions, text="Acción:").grid(row=0, column=0, sticky="w")
+        ttk.Combobox(actions, textvariable=self.rule_action, values=action_choices, state="readonly", width=27).grid(row=0, column=1, sticky="w", padx=5)
+        ttk.Label(actions, text="Carpeta destino:").grid(row=1, column=0, sticky="w")
+        self.rule_destination_combo = ttk.Combobox(actions, textvariable=self.rule_destination, state="readonly")
+        self.rule_destination_combo.grid(row=1, column=1, sticky="ew", padx=5, pady=2)
+        ttk.Label(actions, text="Categoría:").grid(row=2, column=0, sticky="w")
+        ttk.Entry(actions, textvariable=self.rule_category).grid(row=2, column=1, sticky="ew", padx=5, pady=2)
+        actions.columnconfigure(1, weight=1)
+        ttk.Button(actions, text="Crear regla", command=self.create_rule).grid(row=3, column=0, sticky="w", pady=(8, 0))
+        ttk.Button(actions, text="Actualizar lista de reglas", command=self.refresh_rules).grid(row=3, column=1, sticky="w", pady=(8, 0))
+
+        manager = ttk.LabelFrame(tab, text="Reglas existentes (almacén predeterminado de correo)", padding=8)
+        manager.pack(fill="both", expand=True)
+        columns = ("enabled", "name", "type")
+        self.rules_tree = ttk.Treeview(manager, columns=columns, show="headings", height=7, selectmode="browse")
+        self.rules_tree.heading("enabled", text="Activa")
+        self.rules_tree.heading("name", text="Nombre")
+        self.rules_tree.heading("type", text="Tipo")
+        self.rules_tree.column("enabled", width=70, anchor="center")
+        self.rules_tree.column("name", width=430)
+        self.rules_tree.column("type", width=140)
+        tree_scroll = ttk.Scrollbar(manager, orient="vertical", command=self.rules_tree.yview)
+        self.rules_tree.configure(yscrollcommand=tree_scroll.set)
+        self.rules_tree.pack(side="left", fill="both", expand=True)
+        tree_scroll.pack(side="right", fill="y")
+        buttons = ttk.Frame(tab)
+        buttons.pack(fill="x", pady=(6, 0))
+        ttk.Button(buttons, text="Activar / desactivar", command=self.toggle_rule).pack(side="left", padx=(0, 5))
+        ttk.Button(buttons, text="Eliminar regla", command=self.delete_rule).pack(side="left", padx=(0, 5))
+        ttk.Button(buttons, text="Subir prioridad", command=lambda: self.move_rule_order(-1)).pack(side="left", padx=(0, 5))
+        ttk.Button(buttons, text="Bajar prioridad", command=lambda: self.move_rule_order(1)).pack(side="left")
+
+    def _build_move_tab(self):
+        tab = self.move_tab
+        group_frame = ttk.LabelFrame(tab, text="Contact Group para comparar remitentes", padding=8)
+        group_frame.pack(fill="x", pady=(0, 8))
+        self.move_group = ttk.Combobox(group_frame, state="readonly")
+        self.move_group.pack(fill="x", expand=True)
+
+        folders = ttk.LabelFrame(tab, text="Carpetas", padding=8)
+        folders.pack(fill="x", pady=(0, 8))
+        self.source_folder = tk.StringVar()
+        self.destination_folder = tk.StringVar()
+        ttk.Label(folders, text="Origen:").grid(row=0, column=0, sticky="w")
+        self.source_combo = ttk.Combobox(folders, textvariable=self.source_folder, state="readonly")
+        self.source_combo.grid(row=0, column=1, sticky="ew", padx=5, pady=2)
+        ttk.Label(folders, text="Destino:").grid(row=1, column=0, sticky="w")
+        self.destination_combo = ttk.Combobox(folders, textvariable=self.destination_folder, state="readonly")
+        self.destination_combo.grid(row=1, column=1, sticky="ew", padx=5, pady=2)
+        ttk.Button(folders, text="Crear carpeta destino", command=self.create_destination_folder).grid(row=0, column=2, rowspan=2, padx=5)
+        folders.columnconfigure(1, weight=1)
+
+        filters = ttk.LabelFrame(tab, text="Filtros opcionales", padding=8)
+        filters.pack(fill="x", pady=(0, 8))
+        self.date_from = tk.StringVar()
+        self.date_to = tk.StringVar()
+        self.subject_filter = tk.StringVar()
+        self.read_filter = tk.StringVar(value="Todos")
+        self.include_subfolders = tk.BooleanVar(value=False)
+        self.dry_run = tk.BooleanVar(value=True)
+        ttk.Label(filters, text="Desde (AAAA-MM-DD):").grid(row=0, column=0, sticky="w")
+        ttk.Entry(filters, textvariable=self.date_from, width=16).grid(row=0, column=1, sticky="w", padx=5)
+        ttk.Label(filters, text="Hasta (AAAA-MM-DD):").grid(row=0, column=2, sticky="w")
+        ttk.Entry(filters, textvariable=self.date_to, width=16).grid(row=0, column=3, sticky="w", padx=5)
+        ttk.Label(filters, text="Asunto contiene:").grid(row=1, column=0, sticky="w")
+        ttk.Entry(filters, textvariable=self.subject_filter).grid(row=1, column=1, columnspan=3, sticky="ew", padx=5, pady=3)
+        ttk.Label(filters, text="Estado:").grid(row=2, column=0, sticky="w")
+        ttk.Combobox(filters, textvariable=self.read_filter, values=["Todos", "Leídos", "No leídos"], state="readonly", width=14).grid(row=2, column=1, sticky="w", padx=5)
+        ttk.Checkbutton(filters, text="Incluir subcarpetas", variable=self.include_subfolders).grid(row=2, column=2, sticky="w", padx=5)
+        ttk.Checkbutton(filters, text="Simulación (no mover)", variable=self.dry_run).grid(row=2, column=3, sticky="w", padx=5)
+        filters.columnconfigure(1, weight=1)
+        filters.columnconfigure(3, weight=1)
+
+        buttons = ttk.Frame(tab)
+        buttons.pack(fill="x", pady=(0, 8))
+        ttk.Button(buttons, text="Vista previa / contar coincidencias", command=self.preview_moves).pack(side="left", padx=(0, 6))
+        ttk.Button(buttons, text="Ejecutar movimiento", command=self.execute_moves).pack(side="left")
+
+        self.preview_text = tk.Text(tab, height=10, wrap="word", state="disabled", font=("Consolas", 9))
+        preview_scroll = ttk.Scrollbar(tab, orient="vertical", command=self.preview_text.yview)
+        self.preview_text.configure(yscrollcommand=preview_scroll.set)
+        preview_scroll.pack(side="right", fill="y")
+        self.preview_text.pack(side="left", fill="both", expand=True)
+
+    # -------------------------------------------------------------------------
+    # -- EVENTOS / HILOS --
+    # -------------------------------------------------------------------------
+    def log_message(self, message):
+        stamp = datetime.now().strftime("%H:%M:%S")
+        self.log.configure(state="normal")
+        self.log.insert("end", f"[{stamp}] {message}\n")
+        self.log.see("end")
+        self.log.configure(state="disabled")
+
+    def run_worker(self, description, function, *args):
+        if self.busy:
+            messagebox.showwarning("Operación en curso", "Espera a que termine la operación actual.", parent=self.root)
+            return
+        self.busy = True
+        self.cancel_event.clear()
+        self.progress["value"] = 0
+        self.status.set(description)
+        self.log_message(description)
+
+        def worker():
+            pythoncom.CoInitialize()
+            try:
+                result = function(*args)
+                self.events.put(("done", result))
+            except Exception as exc:
+                self.events.put(("error", f"{exc}\n\n{traceback.format_exc()}"))
+            finally:
+                pythoncom.CoUninitialize()
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _poll_events(self):
+        try:
+            while True:
+                kind, payload = self.events.get_nowait()
+                if kind == "log":
+                    self.log_message(payload)
+                elif kind == "progress":
+                    current, total, message = payload
+                    self.progress["value"] = int(current * 100 / total) if total else 0
+                    self.status.set(message)
+                elif kind == "reference_data":
+                    self.groups, self.folders = payload
+                    self._refresh_group_combos()
+                    self._refresh_folder_combos()
+                    self.log_message(f"Contact Groups encontrados en Contactos predeterminados: {len(self.groups)}")
+                    self.log_message(f"Carpetas enumeradas en el almacén predeterminado de correo: {len(self.folders)}")
+                elif kind == "rules":
+                    self._populate_rules(payload)
+                elif kind == "preview":
+                    self._show_preview(payload)
+                elif kind == "done":
+                    self.busy = False
+                    self.status.set("Listo.")
+                    result = payload or {}
+                    for line in result.get("log", []):
+                        self.log_message(line)
+                    if result.get("refresh_reference"):
+                        self.refresh_reference_data()
+                    if result.get("refresh_rules"):
+                        self.refresh_rules()
+                    if result.get("preview") is not None:
+                        self._show_preview(result["preview"])
+                    if result.get("rules") is not None:
+                        self._populate_rules(result["rules"])
+                elif kind == "error":
+                    self.busy = False
+                    self.status.set("Error.")
+                    self.log_message("ERROR: " + payload.split("\n\n", 1)[0])
+                    messagebox.showerror("Error de Outlook", payload.split("\n\n", 1)[0], parent=self.root)
+        except queue.Empty:
+            pass
+        self.root.after(100, self._poll_events)
+
+    def cancel_operation(self):
+        if self.busy:
+            self.cancel_event.set()
+            self.status.set("Cancelación solicitada; se detendrá en el próximo punto seguro.")
+            self.log_message("Cancelación solicitada.")
+
+    def refresh_reference_data(self):
+        def work():
+            _, ns = outlook_connect()
+            groups = discover_contact_groups(ns)
+            folders = discover_mail_folders(ns)
+            self.events.put(("reference_data", (groups, folders)))
+            return {"log": ["Listado actualizado."]}
+        self.run_worker("Leyendo Contact Groups y carpetas de Outlook...", work)
+
+    def _refresh_group_combos(self):
+        labels = []
+        self.group_by_label = {}
+        counts = {}
+        for group in self.groups:
+            name = group["name"]
+            counts[name] = counts.get(name, 0) + 1
+            label = name if counts[name] == 1 else f"{name} ({counts[name]})"
+            labels.append(label)
+            self.group_by_label[label] = group
+        for combo in (self.rule_group, self.move_group):
+            previous = combo.get()
+            combo["values"] = labels
+            if previous in self.group_by_label:
+                combo.set(previous)
+            elif labels:
+                combo.current(0)
+            else:
+                combo.set("")
+
+    def _refresh_folder_combos(self):
+        labels = []
+        self.folder_by_label = {}
+        self.folder_label_by_key = {}
+        for ref in self.folders:
+            label = ref["path"]
+            if label in self.folder_by_label:
+                label = f'{label} [{ref["entry_id"][-6:]}]'
+            self.folder_by_label[label] = ref
+            self.folder_label_by_key[(ref["entry_id"], ref["store_id"])] = label
+            labels.append(label)
+        for combo in (self.rule_destination_combo, self.source_combo, self.destination_combo):
+            previous = combo.get()
+            combo["values"] = labels
+            if previous in self.folder_by_label:
+                combo.set(previous)
+            elif labels:
+                combo.set(labels[0])
+            else:
+                combo.set("")
+        inbox = None
+        for ref in self.folders:
+            if ref["path"].casefold().endswith("\\inbox"):
+                inbox = self.folder_label_by_key.get((ref["entry_id"], ref["store_id"]))
+                break
+        if inbox:
+            self.source_folder.set(inbox)
+        if len(labels) > 1:
+            # Prefer a non-Inbox folder as the initial destination.
+            for label in labels:
+                if not label.casefold().endswith("\\inbox"):
+                    self.destination_folder.set(label)
+                    break
+
+    def _selected_group(self, combo):
+        group = self.group_by_label.get(combo.get())
+        if not group:
+            messagebox.showwarning("Contact Group requerido", "No se encontró ningún grupo. Pulsa «Actualizar grupos y carpetas» y confirma que el grupo está en Contactos predeterminados.", parent=self.root)
+            return None
+        return dict(group)
+
+    def _selected_folder(self, label):
+        ref = self.folder_by_label.get(label)
+        return dict(ref) if ref else None
+
+    # -------------------------------------------------------------------------
+    # -- REGLAS --
+    # -------------------------------------------------------------------------
+    def create_rule(self):
+        group = self._selected_group(self.rule_group)
+        if not group:
+            return
+        name = self.rule_name.get().strip() or f"Grupo - {group['name']}"
+        action = self.rule_action.get()
+        destination = self._selected_folder(self.rule_destination.get())
+        if action in ("Mover a carpeta", "Copiar a carpeta") and not destination:
+            messagebox.showwarning("Destino requerido", "Selecciona la carpeta destino.", parent=self.root)
+            return
+        options = {
+            "name": name,
+            "group": group,
+            "subject": self.rule_subject.get().strip(),
+            "body": self.rule_body.get().strip(),
+            "to_me": self.rule_to_me.get(),
+            "high_importance": self.rule_high_importance.get(),
+            "attachments": self.rule_has_attachments.get(),
+            "action": action,
+            "destination": destination,
+            "category": self.rule_category.get().strip(),
+        }
+        if not messagebox.askyesno(
+            "Confirmar creación",
+            f"Se creará una regla de recepción basada en los remitentes del grupo:\n\n{group['name']}\n\nNombre: {name}\nAcción: {action}\n\nOutlook puede imponer límites de tamaño o compatibilidad a las reglas. ¿Continuar?",
+            parent=self.root,
+        ):
+            return
+        self.run_worker("Creando regla de Outlook...", self._create_rule_worker, options)
+
+    def _create_rule_worker(self, options):
+        _, ns = outlook_connect()
+        members, unresolved = resolve_group_members(ns, options["group"])
+        if not members:
+            raise RuntimeError("El grupo no produjo direcciones SMTP utilizables. Revisa sus miembros en Outlook.")
+        inbox = ns.GetDefaultFolder(INBOX_FOLDER)
+        rules = inbox.Store.GetRules()
+        rule_name = options["name"][:255]
+        try:
+            rule = rules.Create(rule_name, OL_RULE_RECEIVE)
+        except Exception:
+            # Avoid silent overwrite or duplicate naming.
+            suffix = datetime.now().strftime("%H%M%S")
+            rule = rules.Create(f"{rule_name[:240]} {suffix}", OL_RULE_RECEIVE)
+
+        # Outlook SenderAddress conditions support address arrays on common
+        # Outlook COM builds. If the property is unsupported, fail clearly.
+        try:
+            condition = rule.Conditions.SenderAddress
+            condition.Enabled = True
+            condition.Address = tuple(sorted(members))
+        except Exception as exc:
+            raise RuntimeError(
+                "Outlook no permitió configurar la condición de remitentes. "
+                "La regla puede haberse creado parcialmente; abre Administrar reglas "
+                f"en Outlook y verifica antes de reintentar. Detalle: {exc}"
+            )
+
+        if options["subject"]:
+            rule.Conditions.Subject.Enabled = True
+            rule.Conditions.Subject.Text = (options["subject"],)
+        if options["body"]:
+            rule.Conditions.Body.Enabled = True
+            rule.Conditions.Body.Text = (options["body"],)
+        if options["to_me"]:
+            rule.Conditions.ToMe.Enabled = True
+        if options["high_importance"]:
+            rule.Conditions.Importance.Enabled = True
+            rule.Conditions.Importance.Value = OL_IMPORTANCE_HIGH
+        if options["attachments"]:
+            rule.Conditions.HasAttachment.Enabled = True
+
+        action = options["action"]
+        if action == "Mover a carpeta":
+            rule.Actions.MoveToFolder.Enabled = True
+            rule.Actions.MoveToFolder.Folder = get_folder_by_ref(ns, options["destination"])
+        elif action == "Copiar a carpeta":
+            rule.Actions.CopyToFolder.Enabled = True
+            rule.Actions.CopyToFolder.Folder = get_folder_by_ref(ns, options["destination"])
+        elif action == "Marcar leído":
+            rule.Actions.MarkRead.Enabled = True
+        elif action == "Asignar categoría":
+            if not options["category"]:
+                raise ValueError("Escribe el nombre de la categoría.")
+            rule.Actions.AssignToCategory.Enabled = True
+            rule.Actions.AssignToCategory.Categories = (options["category"],)
+        elif action == "Marcar seguimiento":
+            rule.Actions.FlagForAction.Enabled = True
+            rule.Actions.FlagForAction.FlagTo = "Seguimiento"
+        elif action == "Eliminar":
+            rule.Actions.Delete.Enabled = True
+        elif action == "Alerta de escritorio":
+            rule.Actions.DesktopAlert.Enabled = True
+        elif action == "Detener procesamiento":
+            rule.Actions.Stop.Enabled = True
+
+        rules.Save()
+        log = [
+            f"Regla guardada: {rule.Name}",
+            f"Remitentes SMTP incluidos: {len(members)}",
+            f"Miembros sin SMTP resuelto: {len(unresolved)}",
+            f"Almacén: {safe_text(inbox.Store, 'DisplayName')}",
+        ]
+        if unresolved:
+            log.extend([f"NO RESUELTO: {item}" for item in unresolved[:30]])
+        return {"log": log, "refresh_rules": True}
+
+    def refresh_rules(self):
+        def work():
+            _, ns = outlook_connect()
+            inbox = ns.GetDefaultFolder(INBOX_FOLDER)
+            rules = inbox.Store.GetRules()
+            result = []
+            for i in range(1, int(rules.Count) + 1):
+                try:
+                    rule = rules.Item(i)
+                    result.append({
+                        "index": i,
+                        "name": safe_text(rule, "Name"),
+                        "enabled": bool(rule.Enabled),
+                        "rule_type": safe_text(rule, "RuleType"),
+                    })
+                except Exception:
+                    continue
+            self.events.put(("rules", result))
+            return {"log": [f"Reglas leídas: {len(result)}"]}
+        self.run_worker("Leyendo reglas existentes...", work)
+
+    def _populate_rules(self, rules):
+        for item in self.rules_tree.get_children():
+            self.rules_tree.delete(item)
+        for rule in rules:
+            self.rules_tree.insert("", "end", iid=str(rule["index"]), values=(
+                "Sí" if rule["enabled"] else "No", rule["name"], rule["rule_type"]
+            ))
+
+    def _selected_rule_index(self):
+        selected = self.rules_tree.selection()
+        if not selected:
+            messagebox.showwarning("Regla requerida", "Selecciona una regla.", parent=self.root)
+            return None
+        return int(selected[0])
+
+    def toggle_rule(self):
+        index = self._selected_rule_index()
+        if index is None:
+            return
+        if not messagebox.askyesno("Confirmar", "¿Cambiar el estado activo de esta regla?", parent=self.root):
+            return
+        self.run_worker("Cambiando estado de la regla...", self._change_rule_worker, index, "toggle")
+
+    def delete_rule(self):
+        index = self._selected_rule_index()
+        if index is None:
+            return
+        if not messagebox.askyesno("Confirmar eliminación", "¿Eliminar permanentemente esta regla de Outlook?", icon="warning", parent=self.root):
+            return
+        self.run_worker("Eliminando regla...", self._change_rule_worker, index, "delete")
+
+    def move_rule_order(self, direction):
+        index = self._selected_rule_index()
+        if index is None:
+            return
+        self.run_worker("Cambiando prioridad de regla...", self._change_rule_worker, index, ("move", direction))
+
+    def _change_rule_worker(self, index, operation):
+        _, ns = outlook_connect()
+        inbox = ns.GetDefaultFolder(INBOX_FOLDER)
+        rules = inbox.Store.GetRules()
+        count = int(rules.Count)
+        if index < 1 or index > count:
+            raise IndexError("La lista de reglas cambió; actualiza la lista e intenta otra vez.")
+        rule = rules.Item(index)
+        if operation == "toggle":
+            rule.Enabled = not bool(rule.Enabled)
+        elif operation == "delete":
+            rules.Remove(index)
+        elif isinstance(operation, tuple) and operation[0] == "move":
+            target = index + int(operation[1])
+            if target < 1 or target > count:
+                return {"log": ["La regla ya está en ese extremo de prioridad."]}
+            # Outlook exposes ExecutionOrder on Rule in classic Outlook. Setting
+            # the target order asks Outlook to shift the other rules accordingly.
+            try:
+                rule.ExecutionOrder = target
+            except Exception as exc:
+                raise RuntimeError(f"Outlook no permitió cambiar ExecutionOrder: {exc}")
+        rules.Save()
+        return {"log": ["Operación de regla completada."], "refresh_rules": True}
+
+    # -------------------------------------------------------------------------
+    # -- MOVER EMAILS --
+    # -------------------------------------------------------------------------
+    def _move_options(self):
+        group = self._selected_group(self.move_group)
+        if not group:
+            return None
+        source = self._selected_folder(self.source_folder.get())
+        destination = self._selected_folder(self.destination_folder.get())
+        if not source or not destination:
+            messagebox.showwarning("Carpetas requeridas", "Selecciona origen y destino.", parent=self.root)
+            return None
+        if (source["entry_id"], source["store_id"]) == (destination["entry_id"], destination["store_id"]):
+            messagebox.showwarning("Carpetas iguales", "El origen y el destino no pueden ser la misma carpeta.", parent=self.root)
+            return None
+        try:
+            d_from = parse_date(self.date_from.get())
+            d_to = parse_date(self.date_to.get(), end_of_day=True)
+            if d_from and d_to and d_from > d_to:
+                raise ValueError("La fecha Desde no puede ser posterior a Hasta.")
+        except Exception as exc:
+            messagebox.showerror("Fecha inválida", f"Usa el formato AAAA-MM-DD.\n{exc}", parent=self.root)
+            return None
+        return {
+            "group": group,
+            "source": source,
+            "destination": destination,
+            "date_from": d_from,
+            "date_to": d_to,
+            "subject": self.subject_filter.get().strip().casefold(),
+            "read_filter": self.read_filter.get(),
+            "subfolders": self.include_subfolders.get(),
+            "dry_run": self.dry_run.get(),
+        }
+
+    def preview_moves(self):
+        options = self._move_options()
+        if options:
+            self.run_worker("Analizando mensajes coincidentes...", self._move_worker, options, True)
+
+    def execute_moves(self):
+        options = self._move_options()
+        if not options:
+            return
+        if options["dry_run"]:
+            message = "La simulación está activada. Se contará qué mensajes coinciden, sin moverlos."
+        else:
+            message = "Esta operación moverá permanentemente los mensajes coincidentes a la carpeta seleccionada. Se generará un CSV de auditoría.\n\n¿Continuar?"
+        if not messagebox.askyesno("Confirmar operación", message, icon="warning" if not options["dry_run"] else "question", parent=self.root):
+            return
+        self.run_worker("Procesando mensajes...", self._move_worker, options, False)
+
+    def _move_worker(self, options, preview_only):
+        _, ns = outlook_connect()
+        members, unresolved = resolve_group_members(ns, options["group"])
+        if not members:
+            raise RuntimeError("El grupo seleccionado no contiene direcciones SMTP utilizables.")
+        source = get_folder_by_ref(ns, options["source"])
+        destination = get_folder_by_ref(ns, options["destination"])
+        folders_to_scan = [source]
+        if options["subfolders"]:
+            try:
+                for child in walk_folders(source):
+                    if safe_text(child, "EntryID") != safe_text(source, "EntryID"):
+                        folders_to_scan.append(child)
+            except Exception:
+                pass
+
+        # Snapshot item references before moving anything; COM objects remain in
+        # this worker's STA thread. Iterate a snapshot to avoid collection mutation.
+        candidates = []
+        for folder in folders_to_scan:
+            try:
+                items = folder.Items
+                count = int(items.Count)
+            except Exception:
+                continue
+            for index in range(1, count + 1):
+                if self.cancel_event.is_set():
+                    break
+                try:
+                    item = items.Item(index)
+                    if is_mail_item(item):
+                        candidates.append((item, safe_text(folder, "FolderPath")))
+                except Exception:
+                    continue
+            if self.cancel_event.is_set():
+                break
+
+        matched = []
+        skipped = 0
+        sender_counts = {}
+        total = len(candidates)
+        for idx, (mail, source_path) in enumerate(candidates, start=1):
+            if self.cancel_event.is_set():
+                break
+            try:
+                sender = sender_smtp(mail)
+                if sender not in members:
+                    skipped += 1
+                    continue
+                subject = safe_text(mail, "Subject")
+                if options["subject"] and options["subject"] not in subject.casefold():
+                    skipped += 1
+                    continue
+                if options["read_filter"] == "Leídos" and not bool(mail.UnRead):
+                    skipped += 1
+                    continue
+                if options["read_filter"] == "No leídos" and bool(mail.UnRead):
+                    skipped += 1
+                    continue
+                received = mail.ReceivedTime
+                if not date_matches(received, options["date_from"], options["date_to"]):
+                    skipped += 1
+                    continue
+                matched.append({
+                    "mail": mail,
+                    "sender": sender,
+                    "subject": subject,
+                    "received": safe_text(mail, "ReceivedTime"),
+                    "source": source_path,
+                })
+                sender_counts[sender] = sender_counts.get(sender, 0) + 1
+            except Exception:
+                skipped += 1
+            if idx % 25 == 0 or idx == total:
+                self.events.put(("progress", (idx, total, f"Analizando mensajes {idx}/{total}")))
+
+        if preview_only or options["dry_run"]:
+            preview = [
+                f"Contact Group: {options['group']['name']}",
+                f"Remitentes válidos: {len(members)}",
+                f"Mensajes MailItem examinados: {len(candidates)}",
+                f"Coincidencias: {len(matched)}",
+                f"No coinciden / omitidos: {skipped}",
+                f"Miembros sin SMTP resuelto: {len(unresolved)}",
+                "",
+                "Coincidencias por remitente:",
+            ]
+            preview.extend(f"  {email}: {count}" for email, count in sorted(sender_counts.items()))
+            if unresolved:
+                preview.extend(["", "Miembros sin resolver:"] + [f"  {name}" for name in unresolved[:30]])
+            return {"log": ["Vista previa completada."], "preview": preview}
+
+        audit = []
+        moved = 0
+        errors = 0
+        for idx, record in enumerate(matched, start=1):
+            if self.cancel_event.is_set():
+                break
+            result = "MOVIDO"
+            detail = ""
+            try:
+                record["mail"].Move(destination)
+                moved += 1
+            except Exception as exc:
+                result = "ERROR"
+                detail = str(exc)
+                errors += 1
+            audit.append({
+                "Fecha": datetime.now().isoformat(timespec="seconds"),
+                "Remitente": record["sender"],
+                "Asunto": record["subject"],
+                "Origen": record["source"],
+                "Destino": safe_text(destination, "FolderPath"),
+                "Resultado": result,
+                "Detalle": detail,
+            })
+            if idx % 10 == 0 or idx == len(matched):
+                self.events.put(("progress", (idx, len(matched), f"Moviendo mensajes {idx}/{len(matched)}")))
+        audit_path = write_audit_csv(audit)
+        status = "cancelado parcialmente" if self.cancel_event.is_set() else "completado"
+        return {"log": [
+            f"Movimiento {status}.",
+            f"Mensajes examinados: {len(candidates)}",
+            f"Coincidencias: {len(matched)}",
+            f"Movidos: {moved}",
+            f"Errores al mover: {errors}",
+            f"Omitidos/no coincidentes: {skipped}",
+            f"CSV de auditoría: {audit_path}",
+        ]}
+
+    def _show_preview(self, lines):
+        self.preview_text.configure(state="normal")
+        self.preview_text.delete("1.0", "end")
+        self.preview_text.insert("end", "\n".join(lines))
+        self.preview_text.configure(state="disabled")
+
+    def create_destination_folder(self):
+        name = simpledialog.askstring("Crear carpeta", "Nombre de la nueva carpeta:", parent=self.root)
+        if name is None:
+            return
+        name = name.strip()
+        if not name:
+            return
+        parent_ref = self._selected_folder(self.destination_folder.get())
+        if not parent_ref:
+            messagebox.showwarning("Carpeta padre requerida", "Selecciona primero la carpeta bajo la cual crear la nueva carpeta en Destino.", parent=self.root)
+            return
+        self.run_worker("Creando carpeta...", self._create_folder_worker, parent_ref, name)
+
+    def _create_folder_worker(self, parent_ref, name):
+        _, ns = outlook_connect()
+        parent = get_folder_by_ref(ns, parent_ref)
+        created = parent.Folders.Add(name)
+        ref = folder_identity(created)
+        self.events.put(("log", f"Carpeta creada: {ref['path']}"))
+        return {"log": ["Carpeta creada correctamente."], "refresh_reference": True}
+
+
+# =============================================================================
+# -- MAIN --
+# =============================================================================
+def main():
+    root = tk.Tk()
+    try:
+        style = ttk.Style(root)
+        if "vista" in style.theme_names():
+            style.theme_use("vista")
+    except Exception:
+        pass
+    OutlookManagerApp(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

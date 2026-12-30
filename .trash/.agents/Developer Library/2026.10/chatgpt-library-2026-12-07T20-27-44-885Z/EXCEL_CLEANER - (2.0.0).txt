@@ -1,0 +1,751 @@
+
+# ============================================================
+# EXCEL CLEANER
+# Version: 2.0.0
+#
+# PURPOSE:
+# Remove exact text strings from Excel cell contents.
+#
+# INPUT:
+#   Excel workbook (.xlsx or .xlsm)
+#
+# CLEAN:
+#   Dynamic multiline search channels.
+#   Add or remove channels as needed.
+#   No quotes, commands, or TXT files required.
+#
+# OUTPUT:
+#   A separate cleaned workbook.
+#
+# RULES:
+#   - Never modify the original workbook.
+#   - Process every worksheet.
+#   - Remove exact text, preserving remaining content.
+#   - Preserve formulas.
+#   - Preserve VBA in .xlsm files.
+#   - Display progress, errors, and results.
+#
+# DEPENDENCY:
+#   openpyxl
+# ============================================================
+
+import os
+import queue
+import threading
+import tkinter as tk
+
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+
+try:
+    import openpyxl
+    from openpyxl.cell.cell import Cell
+except ImportError:
+    root = tk.Tk()
+    root.withdraw()
+    messagebox.showerror(
+        "Missing dependency",
+        "The openpyxl package is required.\n\n"
+        "Install it using PowerShell:\n"
+        "py -m pip install openpyxl",
+    )
+    root.destroy()
+    raise SystemExit(1)
+
+
+APP_TITLE = "Excel Cleaner"
+APP_VERSION = "2.0.0"
+
+
+def collect_rules(channel_widgets):
+    """
+    Read the exact text from each CLEAN channel.
+
+    Multiline content, spaces, punctuation, and line breaks
+    are preserved. Empty channels are ignored.
+    """
+
+    rules = []
+
+    for widget in channel_widgets:
+        value = widget.get("1.0", "end-1c")
+
+        if value != "":
+            rules.append(value)
+
+    # Remove duplicate rules without changing their order.
+    rules = list(dict.fromkeys(rules))
+
+    if not rules:
+        raise ValueError(
+            "Add at least one non-empty CLEAN channel."
+        )
+
+    return rules
+
+
+def make_output_path(input_path, output_folder):
+    source = Path(input_path).resolve()
+    destination = Path(output_folder).resolve()
+
+    if source.suffix.lower() not in {".xlsx", ".xlsm"}:
+        raise ValueError(
+            "Only .xlsx and .xlsm files are supported."
+        )
+
+    if not source.is_file():
+        raise FileNotFoundError(
+            "The selected Excel file does not exist."
+        )
+
+    if not destination.is_dir():
+        raise NotADirectoryError(
+            "Select a valid output folder."
+        )
+
+    output_path = destination / (
+        f"{source.stem}_CLEANED{source.suffix}"
+    )
+
+    if output_path.resolve() == source:
+        raise ValueError(
+            "The output cannot overwrite the original workbook."
+        )
+
+    return output_path
+
+
+def clean_workbook(input_path, output_folder, rules, report):
+    """
+    Remove all occurrences of each exact rule from string cells
+    across every worksheet.
+
+    Formulas and non-string cell values remain unchanged.
+    The original workbook is never written to.
+    """
+
+    source = Path(input_path)
+    output_path = make_output_path(
+        input_path,
+        output_folder,
+    )
+
+    keep_vba = source.suffix.lower() == ".xlsm"
+
+    workbook = openpyxl.load_workbook(
+        source,
+        keep_vba=keep_vba,
+        data_only=False,
+        read_only=False,
+    )
+
+    cells_checked = 0
+    cells_changed = 0
+    replacements = 0
+    sheets_processed = 0
+
+    try:
+        total_sheets = len(workbook.worksheets)
+
+        for sheet_number, worksheet in enumerate(
+            workbook.worksheets,
+            start=1,
+        ):
+            sheets_processed += 1
+
+            report(
+                "status",
+                f"Processing worksheet: {worksheet.title}",
+            )
+
+            # Iterate over existing worksheet dimensions.
+            for row in worksheet.iter_rows():
+                for cell in row:
+                    if not isinstance(cell, Cell):
+                        continue
+
+                    cells_checked += 1
+
+                    # Never alter formulas.
+                    if cell.data_type == "f":
+                        continue
+
+                    # Only process text values.
+                    if not isinstance(cell.value, str):
+                        continue
+
+                    original_value = cell.value
+                    cleaned_value = original_value
+
+                    # Apply each channel to the current content.
+                    for rule in rules:
+                        occurrences = cleaned_value.count(rule)
+
+                        if occurrences:
+                            cleaned_value = cleaned_value.replace(
+                                rule,
+                                "",
+                            )
+                            replacements += occurrences
+
+                    if cleaned_value != original_value:
+                        cell.value = cleaned_value
+                        cells_changed += 1
+
+            report(
+                "progress",
+                (sheet_number / max(total_sheets, 1)) * 100,
+            )
+
+        report("status", "Saving cleaned workbook...")
+
+        # Save to a distinct output path. If a previous output
+        # was explicitly approved for replacement, openpyxl
+        # overwrites that output, never the source workbook.
+        workbook.save(output_path)
+
+    finally:
+        workbook.close()
+
+    return {
+        "output_path": str(output_path),
+        "sheets": sheets_processed,
+        "cells_checked": cells_checked,
+        "cells_changed": cells_changed,
+        "replacements": replacements,
+        "rules": len(rules),
+    }
+
+
+class ExcelCleanerApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title(
+            f"{APP_TITLE} v{APP_VERSION}"
+        )
+        self.root.geometry("800x760")
+        self.root.minsize(650, 600)
+
+        self.input_path = tk.StringVar()
+        self.output_folder = tk.StringVar()
+        self.status = tk.StringVar(value="Ready.")
+        self.progress_value = tk.DoubleVar(value=0)
+
+        self.events = queue.Queue()
+        self.worker_running = False
+        self.channel_widgets = []
+        self.channel_frames = []
+        self.next_channel_id = 1
+
+        self.build_interface()
+
+        # Start with two editable CLEAN channels.
+        self.add_channel()
+        self.add_channel()
+
+        self.root.after(100, self.process_events)
+
+    def build_interface(self):
+        outer = ttk.Frame(
+            self.root,
+            padding=16,
+        )
+        outer.pack(fill="both", expand=True)
+
+        ttk.Label(
+            outer,
+            text="Excel Cleaner",
+            font=("Segoe UI", 19, "bold"),
+        ).pack(anchor="w")
+
+        ttk.Label(
+            outer,
+            text=(
+                "Remove exact text strings from Excel "
+                "without modifying the original workbook."
+            ),
+            wraplength=740,
+        ).pack(anchor="w", pady=(4, 14))
+
+        # INPUT
+        ttk.Label(
+            outer,
+            text="INPUT — Excel workbook",
+            font=("Segoe UI", 10, "bold"),
+        ).pack(anchor="w")
+
+        input_row = ttk.Frame(outer)
+        input_row.pack(fill="x", pady=(5, 12))
+
+        self.input_entry = ttk.Entry(
+            input_row,
+            textvariable=self.input_path,
+        )
+        self.input_entry.pack(
+            side="left",
+            fill="x",
+            expand=True,
+        )
+
+        self.input_button = ttk.Button(
+            input_row,
+            text="Browse...",
+            command=self.select_input,
+        )
+        self.input_button.pack(side="left", padx=(8, 0))
+
+        # CLEAN CHANNELS
+        clean_header = ttk.Frame(outer)
+        clean_header.pack(fill="x", pady=(2, 5))
+
+        ttk.Label(
+            clean_header,
+            text="CLEAN — Search channels",
+            font=("Segoe UI", 10, "bold"),
+        ).pack(side="left")
+
+        self.add_button = ttk.Button(
+            clean_header,
+            text="+ Add CLEAN",
+            command=self.add_channel,
+        )
+        self.add_button.pack(side="right")
+
+        ttk.Label(
+            outer,
+            text=(
+                "One exact string per channel. Paste multiline "
+                "text directly. No quotes or special syntax. "
+                "Matching is case-sensitive."
+            ),
+            wraplength=740,
+        ).pack(anchor="w", pady=(0, 6))
+
+        # Scrollable channel container.
+        self.channel_canvas = tk.Canvas(
+            outer,
+            highlightthickness=0,
+            height=300,
+        )
+
+        self.channel_scrollbar = ttk.Scrollbar(
+            outer,
+            orient="vertical",
+            command=self.channel_canvas.yview,
+        )
+
+        self.channel_canvas.configure(
+            yscrollcommand=self.channel_scrollbar.set
+        )
+
+        self.channel_scrollbar.pack(
+            side="right",
+            fill="y",
+        )
+        self.channel_canvas.pack(
+            side="left",
+            fill="both",
+            expand=True,
+        )
+
+        self.channel_container = ttk.Frame(
+            self.channel_canvas
+        )
+
+        self.canvas_window = self.channel_canvas.create_window(
+            (0, 0),
+            window=self.channel_container,
+            anchor="nw",
+        )
+
+        self.channel_container.bind(
+            "<Configure>",
+            self.update_scroll_region,
+        )
+
+        self.channel_canvas.bind(
+            "<Configure>",
+            self.resize_channel_container,
+        )
+
+        self.channel_canvas.bind(
+            "<Enter>",
+            self.bind_mousewheel,
+        )
+        self.channel_canvas.bind(
+            "<Leave>",
+            self.unbind_mousewheel,
+        )
+
+        # OUTPUT and controls are placed outside the scroll area.
+        # They are created below the main interface frame.
+        self.footer = ttk.Frame(outer)
+        self.footer.pack(
+            side="bottom",
+            fill="x",
+            pady=(12, 0),
+        )
+
+        ttk.Label(
+            self.footer,
+            text="OUTPUT — Destination folder",
+            font=("Segoe UI", 10, "bold"),
+        ).pack(anchor="w")
+
+        output_row = ttk.Frame(self.footer)
+        output_row.pack(fill="x", pady=(5, 10))
+
+        self.output_entry = ttk.Entry(
+            output_row,
+            textvariable=self.output_folder,
+        )
+        self.output_entry.pack(
+            side="left",
+            fill="x",
+            expand=True,
+        )
+
+        self.output_button = ttk.Button(
+            output_row,
+            text="Browse...",
+            command=self.select_output,
+        )
+        self.output_button.pack(
+            side="left",
+            padx=(8, 0),
+        )
+
+        self.progress_bar = ttk.Progressbar(
+            self.footer,
+            variable=self.progress_value,
+            maximum=100,
+            mode="determinate",
+        )
+        self.progress_bar.pack(fill="x", pady=(0, 6))
+
+        ttk.Label(
+            self.footer,
+            textvariable=self.status,
+            wraplength=740,
+        ).pack(anchor="w", pady=(0, 8))
+
+        self.run_button = ttk.Button(
+            self.footer,
+            text="CLEAN EXCEL",
+            command=self.start_cleaning,
+        )
+        self.run_button.pack(
+            anchor="e",
+            ipadx=18,
+            ipady=5,
+        )
+
+        ttk.Label(
+            self.footer,
+            text=(
+                "Supports XLSX/XLSM. Formulas are skipped. "
+                "Output: OriginalName_CLEANED.xlsx"
+            ),
+            foreground="gray",
+            wraplength=740,
+        ).pack(anchor="w", pady=(8, 0))
+
+    def add_channel(self):
+        if self.worker_running:
+            return
+
+        channel_id = self.next_channel_id
+        self.next_channel_id += 1
+
+        frame = ttk.LabelFrame(
+            self.channel_container,
+            text=f"CLEAN channel {channel_id}",
+            padding=8,
+        )
+        frame.pack(
+            fill="x",
+            expand=True,
+            padx=(2, 8),
+            pady=5,
+        )
+
+        header = ttk.Frame(frame)
+        header.pack(fill="x", pady=(0, 5))
+
+        ttk.Label(
+            header,
+            text="Exact text to remove:",
+        ).pack(side="left")
+
+        remove_button = ttk.Button(
+            header,
+            text="Remove",
+            command=lambda f=frame: self.remove_channel(f),
+        )
+        remove_button.pack(side="right")
+
+        text_widget = tk.Text(
+            frame,
+            height=3,
+            wrap="word",
+            undo=True,
+            font=("Consolas", 10),
+        )
+        text_widget.pack(
+            fill="x",
+            expand=True,
+        )
+
+        self.channel_widgets.append(text_widget)
+        self.channel_frames.append(frame)
+
+        self.update_scroll_region()
+
+    def remove_channel(self, frame):
+        if self.worker_running:
+            return
+
+        if len(self.channel_frames) <= 1:
+            messagebox.showwarning(
+                APP_TITLE,
+                "At least one CLEAN channel must remain.",
+            )
+            return
+
+        index = self.channel_frames.index(frame)
+
+        self.channel_widgets[index].destroy()
+        self.channel_widgets.pop(index)
+
+        self.channel_frames[index].destroy()
+        self.channel_frames.pop(index)
+
+        self.update_scroll_region()
+
+    def update_scroll_region(self, event=None):
+        self.channel_canvas.configure(
+            scrollregion=self.channel_canvas.bbox("all")
+        )
+
+    def resize_channel_container(self, event):
+        self.channel_canvas.itemconfigure(
+            self.canvas_window,
+            width=event.width,
+        )
+
+    def bind_mousewheel(self, event=None):
+        self.channel_canvas.bind_all(
+            "<MouseWheel>",
+            self.on_mousewheel,
+        )
+
+    def unbind_mousewheel(self, event=None):
+        self.channel_canvas.unbind_all("<MouseWheel>")
+
+    def on_mousewheel(self, event):
+        self.channel_canvas.yview_scroll(
+            int(-event.delta / 120),
+            "units",
+        )
+
+    def select_input(self):
+        filename = filedialog.askopenfilename(
+            title="Select Excel workbook",
+            filetypes=[
+                ("Excel workbooks", "*.xlsx *.xlsm"),
+                ("Excel XLSX", "*.xlsx"),
+                ("Excel XLSM", "*.xlsm"),
+            ],
+        )
+
+        if filename:
+            self.input_path.set(filename)
+
+            if not self.output_folder.get():
+                self.output_folder.set(
+                    str(Path(filename).parent)
+                )
+
+    def select_output(self):
+        folder = filedialog.askdirectory(
+            title="Select output folder",
+        )
+
+        if folder:
+            self.output_folder.set(folder)
+
+    def set_controls(self, enabled):
+        state = "normal" if enabled else "disabled"
+
+        self.run_button.configure(state=state)
+        self.add_button.configure(state=state)
+        self.input_button.configure(state=state)
+        self.output_button.configure(state=state)
+        self.input_entry.configure(state=state)
+        self.output_entry.configure(state=state)
+
+        for widget in self.channel_widgets:
+            widget.configure(state=state)
+
+        for frame in self.channel_frames:
+            for child in frame.winfo_children():
+                if isinstance(child, ttk.Frame):
+                    for button in child.winfo_children():
+                        if isinstance(button, ttk.Button):
+                            button.configure(state=state)
+
+    def start_cleaning(self):
+        if self.worker_running:
+            return
+
+        input_path = self.input_path.get().strip()
+        output_folder = self.output_folder.get().strip()
+
+        if not input_path:
+            messagebox.showwarning(
+                APP_TITLE,
+                "Select an Excel input file.",
+            )
+            return
+
+        if not output_folder:
+            messagebox.showwarning(
+                APP_TITLE,
+                "Select an output folder.",
+            )
+            return
+
+        try:
+            rules = collect_rules(self.channel_widgets)
+
+            output_path = make_output_path(
+                input_path,
+                output_folder,
+            )
+
+        except (ValueError, OSError) as exc:
+            messagebox.showerror(
+                "Invalid input",
+                str(exc),
+            )
+            return
+
+        if output_path.exists():
+            replace = messagebox.askyesno(
+                "Output already exists",
+                (
+                    f"The cleaned file already exists:\n\n"
+                    f"{output_path}\n\n"
+                    "Replace this output file?"
+                ),
+            )
+
+            if not replace:
+                return
+
+        self.worker_running = True
+        self.set_controls(False)
+        self.progress_value.set(0)
+        self.status.set("Starting...")
+        self.progress_bar.configure(mode="indeterminate")
+        self.progress_bar.start(10)
+
+        thread = threading.Thread(
+            target=self.worker,
+            args=(
+                input_path,
+                output_folder,
+                rules,
+            ),
+            daemon=True,
+        )
+        thread.start()
+
+    def worker(self, input_path, output_folder, rules):
+        try:
+            result = clean_workbook(
+                input_path,
+                output_folder,
+                rules,
+                lambda kind, value: self.events.put(
+                    (kind, value)
+                ),
+            )
+
+            self.events.put(("success", result))
+
+        except Exception as exc:
+            self.events.put(
+                (
+                    "error",
+                    f"{type(exc).__name__}: {exc}",
+                )
+            )
+
+    def process_events(self):
+        try:
+            while True:
+                kind, value = self.events.get_nowait()
+
+                if kind == "status":
+                    self.status.set(value)
+
+                elif kind == "progress":
+                    self.progress_bar.stop()
+                    self.progress_bar.configure(
+                        mode="determinate"
+                    )
+                    self.progress_value.set(value)
+
+                elif kind == "success":
+                    self.finish_processing()
+
+                    messagebox.showinfo(
+                        "Excel Cleaner — Completed",
+                        (
+                            "Cleaning completed successfully.\n\n"
+                            f"Output:\n{value['output_path']}\n\n"
+                            f"Worksheets processed: "
+                            f"{value['sheets']}\n"
+                            f"Cells checked: "
+                            f"{value['cells_checked']:,}\n"
+                            f"Cells changed: "
+                            f"{value['cells_changed']:,}\n"
+                            f"Text occurrences removed: "
+                            f"{value['replacements']:,}\n"
+                            f"Rules applied: {value['rules']}"
+                        ),
+                    )
+
+                elif kind == "error":
+                    self.finish_processing()
+                    self.status.set("Cleaning failed.")
+
+                    messagebox.showerror(
+                        "Excel Cleaner — Error",
+                        value,
+                    )
+
+        except queue.Empty:
+            pass
+
+        self.root.after(100, self.process_events)
+
+    def finish_processing(self):
+        self.worker_running = False
+        self.progress_bar.stop()
+        self.progress_bar.configure(mode="determinate")
+        self.set_controls(True)
+
+    def run(self):
+        self.root.mainloop()
+
+
+def main():
+    root = tk.Tk()
+    app = ExcelCleanerApp(root)
+    app.run()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,29 @@
+## Signal Flow — Create New Mail Merge from Template
+
+| #   | Etapa                            | Entrada / acción                                                                                                                                                                                                        | Resultado esperado                                               |
+| --- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 1   | Seleccionar origen               | Utilizar el archivo Excel actualmente activo.                                                                                                                                                                           | Libro de origen identificado.                                    |
+| 2   | Configurar proyecto              | Solicitar carpeta de destino, nombre del proyecto, nombre de la hoja y prefijo de reemplazo.                                                                                                                            | Parámetros del proyecto definidos.                               |
+| 3   | Crear Project Folder             | Crear la carpeta principal con el nombre del proyecto y sus subcarpetas.                                                                                                                                                | Estructura del proyecto creada.                                  |
+| 4   | Copiar archivo original          | Copiar el archivo Excel completo dentro del Project Folder.                                                                                                                                                             | Copia íntegra, sin reconstruir el libro.                         |
+| 5   | Renombrar archivo                | Asignar a la copia el nombre del proyecto.                                                                                                                                                                              | Archivo principal del proyecto identificado.                     |
+| 6   | Preparar reporte                 | Crear una copia del integra del origen en `Reporte\`, con nombre del proyecto, nombre original y timestamp. Convertir las fórmulas a texto literal que coincida con lo visible en Excel, preservando el formato visual. | Reporte de origen trazable y con resultados visibles como texto. |
+| 7   | Identificar columnas autorizadas | Localizar únicamente `CASO ID*`, `FECHA IMPORTACION` y `CONTROL`.                                                                                                                                                       | Columnas autorizadas identificadas.                              |
+| 8   | Importar casos                   | Obtener del reporte los registros cuyo `CASO_ID`, `CASO ID` o `CASO ID*` no esté vacío. Insertarlos en el archivo del proyecto.                                                                                         | Casos incorporados.                                              |
+| 9   | Registrar fecha                  | Escribir la fecha de importación en `FECHA IMPORTACION`, con formato `MM/DD/YYYY`.                                                                                                                                      | Fecha asignada a los casos importados.                           |
+| 10  | Actualizar CONTROL               | Sustituir todas las apariciones de `CN`, sin distinguir mayúsculas y minúsculas, por el prefijo elegido.                                                                                                                | Valores de `CONTROL` actualizados.                               |
+| 11  | Renombrar hoja                   | Aplicar el nombre de hoja solicitado, cuando corresponda.                                                                                                                                                               | Hoja del proyecto identificada.                                  |
+| 12  | Validar importación              | Comprobar únicamente los casos importados, las fechas y las sustituciones de `CONTROL`.                                                                                                                                 | Resultado de validación de las tres columnas autorizadas.        |
+| 13  | Finalizar                        | Si el proceso termina correctamente, abrir el archivo principal del proyecto. Si ocurre un error, detenerse, registrar el error y conservar los archivos generados para recuperación.                                   | Proyecto listo o error documentado.                              |
+
+### Reglas transversales
+
+|Regla|Aplicación|
+|---|---|
+|Copia íntegra|El archivo original se copia completo; no se reconstruye desde cero.|
+|Columnas no autorizadas|No se leen, modifican ni validan. Su contenido y estructura provienen de la copia original.|
+|Escrituras permitidas|Exclusivamente `CASO ID*`, `FECHA IMPORTACION` y `CONTROL`.|
+|Trazabilidad|Los reportes y registros deben identificar el script que los generó.|
+|Protección ante errores|No abrir el proyecto como terminado si falla el procesamiento o la validación.|
+
+Nota de implementación: la copia completa conserva el contenido original. La inserción de casos debe realizarse sin sobrescribir registros existentes ni escribir fuera de las tres columnas autorizadas.

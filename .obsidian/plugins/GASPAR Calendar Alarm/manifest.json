@@ -1,0 +1,10 @@
+
+{
+  "id": "gaspar-calendar-alarm",
+  "name": "GASPAR Calendar Alarm",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "Clock-matched alarms using existing Obsidian Calendar Event notes.",
+  "author": "GASPAR OS",
+  "isDesktopOnly": false
+}

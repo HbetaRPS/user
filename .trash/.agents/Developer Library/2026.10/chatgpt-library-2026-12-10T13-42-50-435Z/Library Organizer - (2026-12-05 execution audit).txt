@@ -1,0 +1,62 @@
+LIBRARY ORGANIZER — EXECUTION AUDIT
+Date: 2026-12-05
+Scope: ChatGPT Library
+Policy: No deletion, no overwrite, preserve original basenames and versions.
+
+Confirmed moves to /Programs:
+
+/Programs/Extension Grouper/
+- /PY/EXTENSION GROUPER v1.3.0.py
+- /PY/EXTENSION GROUPER v1.4.0(1).py
+- /PY/EXTENSION GROUPER v1.4.0.py
+- /PY/EXTENSION_GROUPER.py
+
+/Programs/Duplicate Quarantine Manager/
+- /PY/DUPLICATE QUARANTINE MANAGER - (LOW MEMORY ENGINE 2.1.0).py
+- /PY/DUPLICATE QUARANTINE MANAGER - (LOW MEMORY ENGINE 2.1.0)(1).py
+- /PY/DUPLICATE QUARANTINE MANAGER - (ZERO FINGERPRINT STORAGE 2.2.0).py
+
+/Programs/GASPAR OCR Forensic Extractor/
+- /PY/GASPAR_OCR_FORENSIC_EXTRACTOR.py
+- /PY/GASPAR_OCR_FORENSIC_EXTRACTOR(1).py
+
+/Programs/Email Lookup/
+- /PY/EMAIL-LOOKUP.py
+- /PY/EMAIL-LOOKUP-v1.3.0.py
+- /PY/EMAIL-LOOKUP-DUAL.py
+- /PY/EMAIL-LOOKUP - (OUTLOOK EMAIL MOVER).py
+- /PY/EMAIL-LOOKUP - (OUTLOOK EMAIL MOVER)(1).py
+- /PY/EMAIL-LOOKUP - (OUTLOOK EMAIL MOVER)(2).py
+- /PY/EMAIL-LOOKUP - (OUTLOOK EMAIL MOVER)(3).py
+
+/Programs/GASPAR Monthly Attachment Consolidator/
+- /PY/GASPAR_MONTHLY_ATTACHMENT_CONSOLIDATOR.py
+- /PY/GASPAR_MONTHLY_ATTACHMENT_CONSOLIDATOR_FIXED.py
+- /PY/GASPAR_MONTHLY_ATTACHMENT_CONSOLIDATOR_v1.0.1.py
+- /PY/GASPAR_MONTHLY_ATTACHMENT_CONSOLIDATOR_v1.0.2.py
+
+/Programs/Excel Case VLOOKUP/
+- /PY/excel-case-vlookup.py
+- /PY/excel-case-vlookup(1).py
+- /PY/excel-case-vlookup(2).py
+
+/Programs/GASPAR Excel Case Merge Engine/
+- /PY/GASPAR_EXCEL_CASE_MERGE_ENGINE.py
+- /PY/GASPAR_EXCEL_CASE_MERGE_ENGINE(1).py
+- /PY/GASPAR_EXCEL_CASE_MERGE_ENGINE(2).py
+
+Corrections:
+- A text specification named "EMRPS - (Email Sender mail merge system development specification).txt" was briefly moved to the Monthly Attachment Consolidator folder by an ID selection error, then immediately returned to /TXT. Its final path is /TXT/EMRPS - (Email Sender mail merge system development specification).txt.
+
+Verification:
+- Library listing after first batch confirmed 20 files in the five initial program folders.
+- Subsequent six Python moves succeeded according to the Library mutation results.
+- No files were deleted or overwritten.
+- EMRPS remains in /EMRPS/src/emrps with app.py, core.py and __main__.py as previously organized; package marker __init__.py restoration was not performed in this run.
+
+Pending:
+- 119 Python files remain in /PY at the last post-first-batch inventory; after the six later Python moves, expected remaining count is 119 (re-list required for final confirmation).
+- OCR rename series, Outlook Classic downloaders, mail merge generator, generic master.py family, and other loosely named scripts need content/import/ZIP correlation before moving.
+- Generic chart-*.png images were inspected. They are heterogeneous legal-document/workbook screenshots, not one chart set; no renaming was done because names cannot safely encode the distinct content without deeper case/project correlation.
+- Similar file sizes and numbered suffixes are duplicate candidates only; no hash-level duplicate confirmation was performed.
+- Extension-wide counts have not yet been recomputed after moves.

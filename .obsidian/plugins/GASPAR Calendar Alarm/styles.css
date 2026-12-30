@@ -1,0 +1,63 @@
+
+/* =============================================================================
+   SCRIPT NAME: styles.css
+   SCRIPT VERSION: v1.0.0
+   PROJECT: GASPAR OS
+   COMPONENT: CALENDAR ALARM
+   ============================================================================= */
+
+.gaspar-alarm-modal {
+    padding: 12px;
+}
+
+.gaspar-alarm-header {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--text-accent);
+    margin-bottom: 18px;
+}
+
+.gaspar-alarm-modal h2 {
+    font-size: 25px;
+    margin-bottom: 8px;
+}
+
+.gaspar-alarm-description {
+    color: var(--text-muted);
+    margin-bottom: 20px;
+}
+
+.gaspar-alarm-events {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.gaspar-alarm-event {
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 10px;
+    padding: 16px;
+    background: var(--background-secondary);
+}
+
+.gaspar-alarm-event h3 {
+    margin: 0 0 8px;
+    font-size: 18px;
+}
+
+.gaspar-alarm-time {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+}
+
+.gaspar-alarm-open {
+    width: 100%;
+}
+
+.gaspar-alarm-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 20px;
+}

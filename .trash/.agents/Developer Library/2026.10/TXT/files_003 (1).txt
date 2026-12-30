@@ -1,0 +1,427 @@
+mary
+scope: project
+created_at: '2026-02-19T19:05:59.066914+00:00'
+created_by: ai-agent
+---
+
+## Summary
+The `obsidianmd/ui/sentence-case` ESLint rule inspects specific Obsidian API calls and DOM patterns, like `setName(text)` and `new Notice('text')`, for sentence case compliance. It preserves brand names, acronyms, and camelCase in loose mode, while skipping inline code and file paths.
+
+---
+
+The ui/sentence-case rule in eslint-plugin-obsidianmd inspects these specific Obsidian API calls and DOM patterns for sentence case compliance:
+
+## METHOD_STRING_ARG_POS map (method name -> argument index)
+- setName(text) — arg 0
+- setDesc(text) — arg 0
+- setButtonText(text) — arg 0
+- setTooltip(text) — arg 0
+- setPlaceholder(text) — arg 0
+- setText(text) — arg 0
+- setTitle(text) — arg 0
+- addRibbonIcon(icon, tooltip, callback) — arg 1 (tooltip)
+- addOption(value, label) — arg 1 (label, for DropdownComponent)
+
+## Other patterns checked
+- new Notice('text') — first argument
+- addCommand({ name: 'text' }) — the name property in the command object
+- createEl(tag, { text: '...', title: '...' }) — text and title in options object
+- createEl options attr object: aria-label, aria-description, title, placeholder
+- setAttribute('aria-label', 'text') — value of text-bearing attributes
+- Direct assignments: el.textContent = '...', el.innerText = '...', el.title = '...'
+- getDisplayText() method implementations — return string values
+
+## What it enforces
+First letter of each sentence uppercase, all other words lowercase, EXCEPT:
+- Brands preserved as-is (Obsidian, iOS, macOS, GitHub, npm, LaTeX, etc — ~58 defaults)
+- Acronyms stay uppercase (API, URL, JSON, HTML, CSS, ID, UI, OK, etc — ~70 defaults)
+- camelCase/PascalCase tokens preserved in loose mode (default)
+- Skips: inline code with backticks, HTML tags, template placeholders, file paths, keyboard shortcuts, version numbers, ALL_CAPS identifiers
+
+## Config in recommended
+'obsidianmd/ui/sentence-case': ['error', { enforceCamelCaseLower: true }]
+
+Source: /tmp/package/dist/lib/rules/ui/sentenceCase.js (lines 98-108 for METHOD_STRING_ARG_POS)
+
+Related:
+[[eslint-plugin-obsidianmd Official Obsidian Community Plugin ESLint Rules]]
+[[Obsidian ESLint require() and Electron access for desktop-only plugins]]
+
+================================================================================
+
+FILE: memory\Obsidian Notice API for User Feedback.md
+
+================================================================================
+---
+note_id: 20260215-0126-389f9ce0
+type: fact
+status: active
+tags:
+- obsidian
+- notice
+- ux
+- feedback
+scope: project
+created_at: '2026-02-15T01:26:56.113746+00:00'
+created_by: ai-agent
+---
+
+new Notice('message') shows a temporary toast notification in Obsidian. It auto-dismisses after a few seconds. We use this throughout the plugin for feedback: symlink created, symlink toggled, error messages, validation failures. Notices are non-blocking — they don't interrupt the user's workflow. For errors, prefix with clear language: 'Symlink Manager: Source folder not found'. For success, keep it brief: 'Symlink created: memory → vault/projects'. The Notice constructor accepts an optional duration parameter in milliseconds for controlling how long it displays.
+
+Related:
+[[Obsidian Symlink Plugin — Project Overview]]
+[[On-Load Validation of Symlinks]]
+[[Symlink Safety Loop Prevention]]
+
+================================================================================
+
+FILE: memory\Obsidian Notice messages should not include plugin name prefix.md
+
+================================================================================
+---
+note_id: 20260219-2022-13e1c8f2
+type: lesson
+status: active
+tags:
+- obsidian
+- notice
+- eslint
+- sentence-case
+scope: project
+created_at: '2026-02-19T20:22:33.277523+00:00'
+created_by: ai-agent
+---
+
+The obsidianmd/ui/sentence-case ESLint rule flags capitalized words mid-string in Notice messages. 'Symlink Manager: Some message' fails because 'Manager' is capitalized. More importantly, the prefix is redundant — Obsidian's notification system doesn't need it since there's sufficient context. Strip the prefix from ALL Notices (both plain strings and template literals) for consistency, even though the linter only flags plain strings. Template literals with ${} are skipped by the rule, but leaving mixed prefixed/unprefixed notices creates inconsistent UX and future lint issues if a template literal is converted to a plain string.
+
+Related:
+[[Obsidian Notice API for User Feedback]]
+[[Obsidian ESLint sentence-case rule exact API calls inspected]]
+[[Bulk Toggle Notice Accuracy]]
+
+================================================================================
+
+FILE: memory\Obsidian Plugin Lifecycle and Symlink Implications.md
+
+================================================================================
+---
+note_id: 20260215-0124-5a470511
+type: decision
+status: implemented
+tags:
+- obsidian
+- plugin-lifecycle
+- architecture
+scope: project
+created_at: '2026-02-15T01:24:51.012754+00:00'
+created_by: ai-agent
+---
+
+Obsidian plugins have two critical lifecycle hooks: onload() and onunload(). onload() fires when the plugin activates — this is where we register commands, add the settings tab, add the ribbon icon, and run startup validation (checking if all managed symlinks are still intact on disk). onunload() fires when the plugin is disabled or Obsidian closes — we should NOT auto-remove symlinks here because the user may want them to persist even when the plugin is off. The symlinks are filesystem state managed by the plugin, not owned by it. The plugin is a manager, not the thing itself. This means toggling the plugin off in Obsidian settings should not nuke all the user's symlinks.
+
+Related:
+[[On-Load Validation of Symlinks]]
+[[Command Registration and Routing]]
+[[Ribbon Icon for Quick Access]]
+
+================================================================================
+
+FILE: memory\Obsidian PluginSettingTab Pattern.md
+
+================================================================================
+---
+note_id: 20260215-0125-afc6dfb6
+type: fact
+status: active
+tags:
+- obsidian
+- settings-tab
+- ui
+- architecture
+scope: project
+created_at: '2026-02-15T01:25:59.235217+00:00'
+created_by: ai-agent
+---
+
+The settings tab is the management dashboard for all symlinks. It extends PluginSettingTab and implements display(), which is called every time the user opens the settings tab. display() clears the container (containerEl.empty()) and re-renders everything — there's no persistent DOM state. Each symlink entry becomes a Setting with: name field (text input for renaming), description showing source → vault path, a toggle for active state, and a delete button via addExtraButton. The 'Add new symlink' button at the top or bottom triggers the create flow (folder picker modal). Since display() rebuilds from scratch, any mutation to the data model just needs to call display() again to refresh.
+
+Related:
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+[[Obsidian Symlink Plugin — Project Overview]]
+[[data.json Persistence via Obsidian API]]
+
+================================================================================
+
+FILE: memory\Obsidian Symlink Plugin — Project Overview.md
+
+================================================================================
+---
+note_id: 20260214-2312-d956cb9a
+type: fact
+status: active
+tags:
+- obsidian
+- symlink
+- project-overview
+scope: project
+created_at: '2026-02-14T23:12:38.485009+00:00'
+created_by: ai-agent
+---
+
+An Obsidian community plugin that manages folder symlinks with CRUD operations from within Obsidian. Desktop only (requires Node.js fs module). Tech stack: TypeScript, esbuild, standard Obsidian plugin APIs. Key insight: symlinking a project's memory/ folder into the global vault expands the graph view like 'adding a second half of its brain.'
+
+Related:
+[[Symlink Plugin Build Phases]]
+
+================================================================================
+
+FILE: memory\ObsidianReviewBot triggers on releases not just commits.md
+
+================================================================================
+---
+note_id: 20260220-2332-7f570737
+type: lesson
+status: active
+tags:
+- obsidian
+- community-plugin
+- review
+- release
+scope: project
+created_at: '2026-02-20T23:32:34.539471+00:00'
+created_by: ai-agent
+---
+
+The ObsidianReviewBot that scans community plugin submissions does NOT rescan just from pushing commits to the plugin repo's default branch, despite its message saying 'once you have pushed some changes to your repository the bot will rescan within 6 hours.' After pushing ESLint fixes to main on Feb 19 and waiting 4+ days with no rescan, creating a new GitHub Release (1.0.2) was the fix. The bot's scan links point to the specific commit tagged in the latest release (e.g., 1140e41 for 1.0.1), confirming it keys off release tags. Workflow: fix code → bump version in manifest.json, package.json, versions.json → npm run build → create GitHub Release with main.js, manifest.json, styles.css attached → bot rescans within 6 hours.
+
+================================================================================
+
+FILE: memory\On-Load Validation of Symlinks.md
+
+================================================================================
+---
+note_id: 20260215-0125-2ebbe89c
+type: decision
+status: implemented
+tags:
+- validation
+- startup
+- symlink
+- resilience
+scope: project
+created_at: '2026-02-15T01:25:38.887034+00:00'
+created_by: ai-agent
+---
+
+When the plugin loads (onload), it should validate every SymlinkEntry marked as active=true. Two checks per entry: (1) does the symlink still exist at the vault path? (fs.existsSync + lstatSync.isSymbolicLink), and (2) does the source folder still exist? If the symlink is gone but source exists, silently recreate it (the user may have manually deleted it or another tool removed it). If the source folder is gone, mark the entry as active=false and show a Notice warning the user. Don't delete the entry — the source might come back (external drive reconnected, etc). This validation runs once at startup, not on a timer.
+
+Related:
+[[Symlink Safety Overwrite Protection]]
+[[Handling Deleted Source Folders Gracefully]]
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+
+================================================================================
+
+FILE: memory\Phase 1 Source Code Structure.md
+
+================================================================================
+---
+note_id: 20260215-0135-9c078e9b
+type: fact
+status: active
+tags:
+- source-code
+- architecture
+- phase-1
+scope: project
+created_at: '2026-02-15T01:35:46.228319+00:00'
+created_by: ai-agent
+---
+
+src/types.ts — SymlinkEntry, PluginSettings interfaces, DEFAULT_SETTINGS. src/symlink-manager.ts — pure fs CRUD logic: validateCreate, createSymlink, removeSymlink, toggleSymlink, validateEntry. No Obsidian imports. Takes vaultBasePath as param. src/main.ts — SymlinkManagerPlugin extends Plugin. onload loads settings and validates existing symlinks. onunload is intentionally empty (symlinks persist). Public API: addSymlink, removeSymlinkEntry, toggleSymlinkEntry, toggleAll — these are the methods the settings tab, commands, and modals will call in Phases 2+3. All user feedback goes through new Notice(). The removeSymlink function in symlink-manager.ts checks isSymbolicLink() before unlinkSync — it will refuse to remove a real directory.
+
+Related:
+[[Obsidian Symlink Plugin — Project Overview]]
+[[Vault Root Path Access]]
+[[Core Engine Module Separation]]
+
+================================================================================
+
+FILE: memory\Phase 2 createSymlinkFromPicker needs vault folder picker.md
+
+================================================================================
+---
+note_id: 20260215-0141-35609a62
+type: fact
+status: active
+tags:
+- phase-3
+- create-flow
+- vault-picker
+- upgrade
+scope: project
+created_at: '2026-02-15T01:41:32.565009+00:00'
+created_by: ai-agent
+---
+
+In Phase 2, createSymlinkFromPicker() in main.ts was built with a shortcut: it places all new symlinks at the vault root (vaultPath: ''). This is because the vault folder picker modal doesn't exist yet — it's a Phase 3 deliverable. Phase 3 must upgrade this method to open a FuzzySuggestModal after the Electron folder picker so the user can choose where in the vault the symlink goes. The Electron picker (source selection) is already wired and working. The flow should be: Electron picker → if not cancelled → vault folder picker modal → if not cancelled → create entry. Both steps can cancel, and each cancellation should silently abort.
+
+Related:
+[[Phase 3 Modifies main.ts createSymlinkFromPicker]]
+[[Vault Folder Picker Modal Implementation]]
+[[FuzzySuggestModal for Vault Path Selection]]
+
+================================================================================
+
+FILE: memory\Phase 3 Modifies main.ts createSymlinkFromPicker.md
+
+================================================================================
+---
+note_id: 20260215-0142-8bb38352
+type: fact
+status: active
+tags:
+- phase-3
+- main-ts
+- refactor
+- create-flow
+scope: project
+created_at: '2026-02-15T01:42:16.763142+00:00'
+created_by: ai-agent
+---
+
+The existing createSymlinkFromPicker() in main.ts (from Phase 2) handles Electron folder picking and places symlinks at vault root. Phase 3 upgrades this method to add the vault folder picker step between source selection and symlink creation. The method signature stays the same (no args, returns Promise<void>), and it's still called from the settings tab Add button, the ribbon icon click, and the 'link-external-folder' command. All callers are already wired — only the method body changes. The new flow: (1) Electron showOpenDialog, (2) VaultFolderModal for destination, (3) build SymlinkEntry with selected vaultPath, (4) call this.addSymlink(entry).
+
+Related:
+[[Phase 2 createSymlinkFromPicker needs vault folder picker]]
+[[The Create Symlink Flow]]
+[[modals.ts File Structure for Phase 3]]
+
+================================================================================
+
+FILE: memory\Platform Detection Symlinks vs Windows Junctions.md
+
+================================================================================
+---
+note_id: 20260215-0125-cd376226
+type: fact
+status: active
+tags:
+- platform
+- windows
+- symlink
+- junctions
+scope: project
+created_at: '2026-02-15T01:25:00.718487+00:00'
+created_by: ai-agent
+---
+
+macOS and Linux support directory symlinks natively via fs.symlinkSync(target, path, 'dir'). Windows does NOT support directory symlinks without elevated privileges (admin mode), but it does support 'junctions' which work similarly for local paths. fs.symlinkSync with type 'junction' on Windows creates a junction instead. We need to detect the platform (process.platform) and use 'junction' on win32, 'dir' on darwin/linux. This is a one-line difference in the create function but it's critical — without it, Windows users would get EPERM errors. Junctions have one limitation: they only work with absolute local paths (no network drives), which is fine for our use case since we're linking local folders.
+
+Related:
+[[Node.js fs Module Availability in Obsidian Desktop]]
+[[Symlink vs Directory Detection with lstatSync]]
+[[The Create Symlink Flow]]
+
+================================================================================
+
+FILE: memory\removeSymlinkEntry must check filesystem before refusing to delete entry.md
+
+================================================================================
+---
+note_id: 20260220-0426-428c54e6
+type: lesson
+status: active
+tags:
+- obsidian
+- symlink
+- bug-fix
+- removesymlink
+scope: project
+created_at: '2026-02-20T04:26:27.592459+00:00'
+created_by: ai-agent
+---
+
+Bug: removeSymlinkEntry (src/main.ts) called removeSymlink() unconditionally. When the path was a real directory (not a symlink) — e.g. from copied data.json settings — removeSymlink correctly refused to unlink it, but removeSymlinkEntry treated that as total failure and never removed the entry from data.json. Stale entries became permanently stuck with no way to delete them from the UI.
+
+Fix: Use validateEntry() to check actual filesystem state before calling removeSymlink(). Only attempt unlink if status.symlinkExists is true. If the path is a real directory or nothing exists, skip the unlink and just remove the entry — the plugin doesn't own real directories, only symlinks it created.
+
+Root cause: the original code comment said 'Always attempt unlink based on filesystem state, not just active flag' which was correct intent for handling metadata drift, but the implementation didn't account for the case where the path exists as a non-symlink.
+
+================================================================================
+
+FILE: memory\Review fixes implemented from code review.md
+
+================================================================================
+---
+note_id: 20260215-1714-93e154ed
+type: fact
+status: active
+tags:
+- code-review
+- review-fixes
+- v1.0
+- implementation
+scope: project
+created_at: '2026-02-15T17:14:14.197162+00:00'
+created_by: ai-agent
+---
+
+All 5 findings from the GPT-5.3-codex code review were implemented on the review-fixes branch and merged to main. Changes: (1) toggleAll tracks succeeded/failed counts and reports accurately instead of unconditional success message, (2) renameSymlinkEntry checks rollback restore result and sets entry.active=false if restore fails, (3) validateSymlinksOnLoad is now async with awaited saveSettings for deterministic persistence, (4) toggleSymlink uses safeRealpath (realpathSync with path.resolve fallback) for robust path comparison on turn-on, (5) removeSymlinkEntry always attempts unlink via removeSymlink regardless of active flag to prevent orphaned symlinks. All fixes in src/main.ts and src/symlink-manager.ts.
+
+Related:
+[[Rename Rollback Integrity]]
+[[Delete Inactive Orphan Risk]]
+[[Toggle Path Normalization Edge Case]]
+
+================================================================================
+
+FILE: memory\reviews\Bulk Toggle Notice Accuracy.md
+
+================================================================================
+---
+note_id: 20260215-1536-232a4933
+type: lesson
+status: resolved
+tags:
+- code-review
+- symlink-plugin
+- ux
+- notifications
+- bulk-toggle
+scope: project
+created_at: '2026-02-15T15:36:51.475461+00:00'
+created_by: ai-agent
+---
+
+# Bulk Toggle Notice Accuracy
+
+The `toggleAll` method in `src/main.ts` always emits "All symlinks activated/deactivated" even when individual entries fail. Per-entry error notices fire correctly, but the global success notice at the end is unconditional — it runs regardless of how many entries actually succeeded. This creates a misleading success signal that can hide partial failure conditions from users. A better approach would track outcome counts and report accurately, e.g., "Activated 5 symlinks, 2 failed."
+
+Related:
+[[Command Registration and Routing]]
+[[Obsidian Notice API for User Feedback]]
+
+================================================================================
+
+FILE: memory\reviews\Delete Inactive Orphan Risk.md
+
+================================================================================
+---
+note_id: 20260215-1536-b60c5fe2
+type: lesson
+status: resolved
+tags:
+- code-review
+- symlink-plugin
+- delete
+- orphaned-symlink
+- state-drift
+scope: project
+created_at: '2026-02-15T15:36:48.473555+00:00'
+created_by: ai-agent
+---
+
+# Delete Inactive Orphan Risk
+
+`removeSymlinkEntry` in `src/main.ts` only calls `removeSymlink` when `entry.active` is true. If metadata has drifted (active is false but the symlink still exists on disk — possible after a crash or interrupted toggle), deleting the entry leaves an orphaned, unmanaged symlink in the vault with no settings entry tracking it. A safer approach would check the act

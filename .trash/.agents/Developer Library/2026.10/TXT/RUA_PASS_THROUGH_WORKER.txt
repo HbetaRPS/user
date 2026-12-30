@@ -1,0 +1,58 @@
+"""RUA pass-through worker: wait, navigate directly to next URL, wait, refresh, return."""
+
+import asyncio
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+
+
+async def advance_after_read(page):
+    """Fixed sequence: WAIT 3s -> direct URL navigation -> WAIT 3s -> REFRESH -> return."""
+    current_url = page.url
+    parts = urlsplit(current_url)
+
+    if (
+        parts.hostname != "tribunalelectronico.poderjudicial.pr"
+        or not parts.path.endswith("/dirabogados/Search.aspx")
+    ):
+        raise ValueError(f"URL RUA no válida: {current_url}")
+
+    params = parse_qsl(parts.query, keep_blank_values=True)
+    values = [value for key, value in params if key == "i"]
+    current_number = int(values[-1]) if values and values[-1].isdigit() else 1
+    next_number = current_number + 1
+
+    # 1. WAIT before changing the URL.
+    print("RUA WORKER: WAIT 1/2 — 3 segundos.", flush=True)
+    await asyncio.sleep(3)
+
+    # 2. Build the next URL, then perform a real document navigation.
+    # This is NOT history.pushState: the browser requests the next URL from the server.
+    updated_params = []
+    replaced = False
+    for key, value in params:
+        if key == "i":
+            if not replaced:
+                updated_params.append((key, str(next_number)))
+                replaced = True
+        else:
+            updated_params.append((key, value))
+    if not replaced:
+        updated_params.append(("i", str(next_number)))
+
+    next_url = urlunsplit((
+        parts.scheme, parts.netloc, parts.path, urlencode(updated_params), parts.fragment
+    ))
+    print(f"RUA WORKER: DOMAIN WRITE / DIRECT NAVIGATION {current_number} -> {next_number}: {next_url}", flush=True)
+    await page.goto(next_url, wait_until="domcontentloaded", timeout=120000)
+    print(f"RUA WORKER: DIRECT NAVIGATION complete; URL={page.url}", flush=True)
+
+    # 3. WAIT after the real URL navigation.
+    print("RUA WORKER: WAIT 2/2 — 3 segundos.", flush=True)
+    await asyncio.sleep(3)
+
+    # 4. Refresh the page after direct navigation.
+    print("RUA WORKER: REFRESH.", flush=True)
+    await page.reload(wait_until="domcontentloaded", timeout=120000)
+    print(f"RUA WORKER: REFRESH complete; URL={page.url}. CLOSE worker call.", flush=True)
+
+    # 5. CLOSE means return control to the probe; do not close the browser/page.
+    return page.url

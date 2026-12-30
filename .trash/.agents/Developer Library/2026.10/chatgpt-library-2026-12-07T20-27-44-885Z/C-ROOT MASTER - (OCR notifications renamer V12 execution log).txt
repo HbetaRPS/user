@@ -1,0 +1,367 @@
+╔════════════════════════════════════════════════════════════╗
+║                    C-ROOT MASTER                          ║
+╚════════════════════════════════════════════════════════════╝
+
+PROGRAM: v12 A OCR_RENAME_NOTIFICACIONES_V12.py
+MODE: ACTIVE
+WORKING PATH: C:\Users\Hamilton Betancourt\_C-ROOT ARCHIVE\scans\notificaciones\9-15-2026\Split v12
+
+────────────────────────────────────────────────────────────
+PROGRAM RUNNING
+
+Keyboard input belongs to the running program.
+MASTER commands are suspended until the program exits.
+Press CTRL+C to stop the running program.
+
+Activity/progress is monitored from program output.
+────────────────────────────────────────────────────────────
+
+warning: The `fitz` API is deprecated and will be removed in future. Use `import pymupdf` instead.
+======================================================================
+OCR_RENAME_NOTIFICACIONES_V12
+======================================================================
+Carpeta: C:\Users\Hamilton Betancourt\_C-ROOT ARCHIVE\scans\notificaciones\9-15-2026\Split v12
+PDFs: 160
+OCR workers: 2
+DPI: 250
+
+MATCHING: V12 AGGRESSIVE / UNCERTAINTY SCALE
+  BLANK  = exact unique
+  YELLOW = >0% to 14% uncertainty
+  ORANGE = 15% to 70% uncertainty
+  RED    = 71% to 97% uncertainty
+  BLACK  = 98% to 100% uncertainty / NO RENAME
+
+Cargando �ndice maestro...
+Registros: 50542
+
+[1/160] Notificaciones 9-15-2026_A_1.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 0
+ -> RENAMED: 1 - 313185099 - AIDA MORALES MARTINEZ MARTINEZ.pdf
+[2/160] Notificaciones 9-15-2026_A_10.pdf -> ORANGE | uncertainty=58% | OCR-tolerant/duplicate case number (2 corrections)MASTER_PROGRESS: 1
+ -> RENAMED: 10 - 313199955 - NILMAR A LUCIANO TRINTA.pdf
+[3/160] Notificaciones 9-15-2026_A_100.pdf -> ORANGE | uncertainty=40% | OCR-tolerant/duplicate case number (2 corrections)MASTER_PROGRESS: 1
+ -> RENAMED: 100 - 313185248 - JUAN M RIVERA CRUZ.pdf
+[4/160] Notificaciones 9-15-2026_A_102.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 2
+ -> RENAMED: 102 - 315872104 - LUIS J TRINIDAD MENDEZ.pdf
+[5/160] Notificaciones 9-15-2026_A_101.pdf -> ORANGE | uncertainty=40% | OCR-tolerant/duplicate case number (2 corrections)MASTER_PROGRESS: 3
+ -> RENAMED: 101 - 313178681 - MIGUEL A RIVERA RIVERA.pdf
+[6/160] Notificaciones 9-15-2026_A_104.pdf -> ORANGE | uncertainty=39% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 3
+ -> RENAMED: 104 - 316096374 - ADA MALAVE.pdf
+[7/160] Notificaciones 9-15-2026_A_103.pdf -> ORANGE | uncertainty=40% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 4
+ -> RENAMED: 103 - 313109468 - RAFAEL MENDOZA RIVERA.pdf
+[8/160] Notificaciones 9-15-2026_A_106.pdf -> ORANGE | uncertainty=39% | OCR-tolerant/duplicate case number (2 corrections)MASTER_PROGRESS: 5
+ -> RENAMED: 106 - 313198254 - DIMARIS RESTO CABRERA.pdf
+[9/160] Notificaciones 9-15-2026_A_107.pdf -> ORANGE | uncertainty=37% | OCR-tolerant/duplicate case number (2 corrections)MASTER_PROGRESS: 5
+ -> RENAMED: 107 - 313202164 - LUIS A SANCHEZ RIVERA.pdf
+[10/160] Notificaciones 9-15-2026_A_105.pdf -> ORANGE | uncertainty=40% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 6
+ -> RENAMED: 105 - 315984827 - MINERVA RIVERA CORIANO.pdf
+[11/160] Notificaciones 9-15-2026_A_108.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 6
+ -> RENAMED: 108 - 102322398 - JOSE RIVERA GONZALEZ.pdf
+[12/160] Notificaciones 9-15-2026_A_11.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 7
+ -> RENAMED: 11 - 313111705 - MARISOL PEREZ.pdf
+[13/160] Notificaciones 9-15-2026_A_110.pdf -> RED | uncertainty=70% | Controlled fuzzy case matchMASTER_PROGRESS: 8
+ -> RENAMED: 110 - 101939179 - MARY A..pdf
+[14/160] Notificaciones 9-15-2026_A_111.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 8
+ -> RENAMED: 111 - 313199744 - JENNIFER ANCILLA MCGUIRE.pdf
+[15/160] Notificaciones 9-15-2026_A_109.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 9
+ -> RENAMED: 109 - 102086997 - LUIS A NUNEZ PIZARRO.pdf
+[16/160] Notificaciones 9-15-2026_A_113.pdf -> ORANGE | uncertainty=40% | OCR-tolerant/duplicate case number (2 corrections)MASTER_PROGRESS: 10
+ -> RENAMED: 113 - 313176419 - YELITZA ALVARADO ESCALERA.pdf
+[17/160] Notificaciones 9-15-2026_A_112.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 10
+ -> RENAMED: 112 - 313168959 - HECTOR L LUQUE GUZMAN.pdf
+[18/160] Notificaciones 9-15-2026_A_115.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 11
+ -> RENAMED: 115 - 313172108 - MIGUEL RAMOS TORRES.pdf
+[19/160] Notificaciones 9-15-2026_A_114.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 11
+ -> RENAMED: 114 - 313198647 - DAVID SANTIAGO VELAZQUEZ.pdf
+[20/160] Notificaciones 9-15-2026_A_117.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 12
+ -> RENAMED: 117 - 102486989 - MIRIAM VAZQUEZ SANTIAGO.pdf
+[21/160] Notificaciones 9-15-2026_A_118.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 13
+ -> RENAMED: 118 - 313211534 - LOURDES N BONILLA RODRIGUEZ.pdf
+[22/160] Notificaciones 9-15-2026_A_116.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 13
+ -> RENAMED: 116 - 313188016 - DAMARIS MEDINA GONZALEZ.pdf
+[23/160] Notificaciones 9-15-2026_A_119.pdf -> ORANGE | uncertainty=29% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 14
+ -> RENAMED: 119 - 313239278 - YOMAR RIVERA.pdf
+[24/160] Notificaciones 9-15-2026_A_12.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 15
+ -> RENAMED: 12 - 315791389 - MENDEZ ELDIS.pdf
+[25/160] Notificaciones 9-15-2026_A_120.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 15
+ -> RENAMED: 120 - 313149675 - KARIN FELICIANO.pdf
+[26/160] Notificaciones 9-15-2026_A_122.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 16
+ -> RENAMED: 122 - 313162304 - VICTOR L COLON RIIVERA.pdf
+[27/160] Notificaciones 9-15-2026_A_121.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 16
+ -> RENAMED: 121 - 313133970 - JUAN GUZMAN BOULOGNE.pdf
+[28/160] Notificaciones 9-15-2026_A_123.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 17
+ -> RENAMED: 123 - 313067930 - JUAN C VELEZ.pdf
+[29/160] Notificaciones 9-15-2026_A_124.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 18
+ -> RENAMED: 124 - 313193726 - LOTHROP RICHARDS P.pdf
+[30/160] Notificaciones 9-15-2026_A_125.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 18
+ -> RENAMED: 125 - 313144512 - ZURYDEE HERNANDEZ.pdf
+[31/160] Notificaciones 9-15-2026_A_13.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 19
+ -> RENAMED: 13 - 315866356 - SARAH CORTES.pdf
+[32/160] Notificaciones 9-15-2026_A_14.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 20
+ -> RENAMED: 14 - 315861393 - MARIA CARTAGENA ROSA.pdf
+[33/160] Notificaciones 9-15-2026_A_15.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 20
+ -> RENAMED: 15 - 315788472 - FRANCISCO FELIU.pdf
+[34/160] Notificaciones 9-15-2026_A_126.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 21
+ -> RENAMED: 126 - 313149595 - NELIDA APONTE.pdf
+[35/160] Notificaciones 9-15-2026_A_16.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 21
+ -> RENAMED: 16 - 316039519 - KARLA D RIVERA MIRANDA.pdf
+[36/160] Notificaciones 9-15-2026_A_17.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 22
+ -> RENAMED: 17 - 313197042 - ANIBAL J BERRIOS QUINONES.pdf
+[37/160] Notificaciones 9-15-2026_A_19.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 23
+ -> RENAMED: 19 - 313166781 - CARMEN J APONTE CARRASQUILLO.pdf
+[38/160] Notificaciones 9-15-2026_A_18.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 23
+ -> RENAMED: 18 - 313185925 - EILEEN LUNA LUGO.pdf
+[39/160] Notificaciones 9-15-2026_A_2.pdf -> ORANGE | uncertainty=24% | OCR-tolerant/duplicate case number (0 corrections)MASTER_PROGRESS: 24
+ -> RENAMED: 2 - 313191455 - JORGE GUADALUPE FUENTES.pdf
+[40/160] Notificaciones 9-15-2026_A_20.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 25
+ -> RENAMED: 20 - 313081248 - NOELIA MORALES MORALES.pdf
+[41/160] Notificaciones 9-15-2026_A_22.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 25
+ -> RENAMED: 22 - 316006946 - RUBEN HENRIQUEZ.pdf
+[42/160] Notificaciones 9-15-2026_A_21.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 26
+ -> RENAMED: 21 - 313186988 - AMALYN ROSA PEREZ.pdf
+[43/160] Notificaciones 9-15-2026_A_23.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 26
+ -> RENAMED: 23 - 102296240 - ALFREDO VEGUILLA RUIZ.pdf
+[44/160] Notificaciones 9-15-2026_A_24.pdf -> ORANGE | uncertainty=41% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 27
+ -> RENAMED: 24 - 313196156 - MELLYNE DE JESUS DE LOS SANTOS.pdf
+[45/160] Notificaciones 9-15-2026_A_25.pdf -> ORANGE | uncertainty=40% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 28
+ -> RENAMED: 25 - 102169718 - JOSE MALDONADO SANTIAGO.pdf
+[46/160] Notificaciones 9-15-2026_A_26.pdf -> ORANGE | uncertainty=40% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 28
+ -> RENAMED: 26 - 313198942 - JAVIER MARTINEZ ORTIZ.pdf
+[47/160] Notificaciones 9-15-2026_A_28.pdf -> RED | uncertainty=70% | Controlled fuzzy case matchMASTER_PROGRESS: 29
+ -> RENAMED: 28 - 101939179 - MARY A..pdf
+[48/160] Notificaciones 9-15-2026_A_27.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 30
+ -> RENAMED: 27 - 313188838 - LUZ M PASTRANA FIGUEROA.pdf
+[49/160] Notificaciones 9-15-2026_A_29.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 30
+ -> RENAMED: 29 - 313189199 - MIGUEL SANCHEZ GONZALEZ.pdf
+[50/160] Notificaciones 9-15-2026_A_3.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 31
+ -> RENAMED: 3 - 313190031 - JOSE M VAZQUEZ X.pdf
+[51/160] Notificaciones 9-15-2026_A_30.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 31
+ -> RENAMED: 30 - 315912444 - CAROLINE ARIAS SOLANO.pdf
+[52/160] Notificaciones 9-15-2026_A_31.pdf -> ORANGE | uncertainty=39% | YEAR+NEAR NUMBER+PREFIXMASTER_PROGRESS: 32
+ -> RENAMED: 31 - 313180783 - LUIS RIVERA RIVERA.pdf
+[53/160] Notificaciones 9-15-2026_A_33.pdf -> RED | uncertainty=70% | Controlled fuzzy case matchMASTER_PROGRESS: 33
+ -> RENAMED: 33 - 101939179 - MARY A..pdf
+[54/160] Notificaciones 9-15-2026_A_32.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 33
+ -> RENAMED: 32 - 313184534 - CARMEN MARTINEZ CRUZ.pdf
+[55/160] Notificaciones 9-15-2026_A_34.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 34
+ -> RENAMED: 34 - 315944566 - ALEJANDRO CARRASQUILLO.pdf
+[56/160] Notificaciones 9-15-2026_A_35.pdf -> ORANGE | uncertainty=54% | Controlled fuzzy case matchMASTER_PROGRESS: 35
+ -> RENAMED: 35 - 313102404 - ABDIEL VARELA.pdf
+[57/160] Notificaciones 9-15-2026_A_36.pdf -> ORANGE | uncertainty=41% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 35
+ -> RENAMED: 36 - 313175177 - AIXA M BAEZ BAEZ.pdf
+[58/160] Notificaciones 9-15-2026_A_37.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 36
+ -> RENAMED: 37 - 102085143 - NANCY RIVERA DAVID.pdf
+[59/160] Notificaciones 9-15-2026_A_38.pdf -> ORANGE | uncertainty=51% | Controlled fuzzy case matchMASTER_PROGRESS: 36
+ -> RENAMED: 38 - 102328325 - LIZ TORRES RIVERA.pdf
+[60/160] Notificaciones 9-15-2026_A_39.pdf -> ORANGE | uncertainty=40% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 37
+ -> RENAMED: 39 - 313175365 - ZENOBIA ROMAN AROCHO.pdf
+[61/160] Notificaciones 9-15-2026_A_4.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 38
+ -> RENAMED: 4 - 313209786 - MIRNA MATEO ECHEVARRI.pdf
+[62/160] Notificaciones 9-15-2026_A_40.pdf -> ORANGE | uncertainty=51% | Controlled fuzzy case matchMASTER_PROGRESS: 38
+ -> RENAMED: 40 - 313179690 - ELIZABETH VILLEGAS BURGOS.pdf
+[63/160] Notificaciones 9-15-2026_A_42.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 39
+ -> RENAMED: 42 - 313184934 - VICTOR M GARCIA RODRIGUEZ.pdf
+[64/160] Notificaciones 9-15-2026_A_41.pdf -> ORANGE | uncertainty=53% | Controlled fuzzy case matchMASTER_PROGRESS: 40
+ -> RENAMED: 41 - 313192143 - JULIA RODRIGUEZ FEBRES FEBRES.pdf
+[65/160] Notificaciones 9-15-2026_A_43.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 40
+ -> RENAMED: 43 - 313172828 - TAICHA N NAVARRO GONZALEZ.pdf
+[66/160] Notificaciones 9-15-2026_A_44.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 41
+ -> RENAMED: 44 - 313212917 - RAFAEL PEREZ BENEJAM.pdf
+[67/160] Notificaciones 9-15-2026_A_45.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 41
+ -> RENAMED: 45 - 102353601 - LUZ PEREZ.pdf
+[68/160] Notificaciones 9-15-2026_A_47.pdf -> ORANGE | uncertainty=38% | YEAR+NEAR NUMBER+PREFIXMASTER_PROGRESS: 42
+ -> RENAMED: 47 - 315852212 - MARIA ALVARADO.pdf
+[69/160] Notificaciones 9-15-2026_A_48.pdf -> ORANGE | uncertainty=38% | YEAR+NEAR NUMBER+PREFIXMASTER_PROGRESS: 43
+ -> RENAMED: 48 - 315852212 - MARIA ALVARADO.pdf
+[70/160] Notificaciones 9-15-2026_A_46.pdf -> ORANGE | uncertainty=40% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 43
+ -> RENAMED: 46 - 315963414 - KAROL B RIVERA COLON.pdf
+[71/160] Notificaciones 9-15-2026_A_49.pdf -> ORANGE | uncertainty=54% | Controlled fuzzy case matchMASTER_PROGRESS: 44
+ -> RENAMED: 49 - 101893850 - FELIX AVILES JIMENEZ.pdf
+[72/160] Notificaciones 9-15-2026_A_50.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 45
+ -> RENAMED: 50 - 313179610 - EMILIO SANTIAGO GONZALEZ.pdf
+[73/160] Notificaciones 9-15-2026_A_5.pdf -> ORANGE | uncertainty=58% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 45
+ -> RENAMED: 5 - 313102355 - ROBERTO L VALDEZ.pdf
+[74/160] Notificaciones 9-15-2026_A_51.pdf -> ORANGE | uncertainty=39% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 46
+ -> RENAMED: 51 - 316044840 - AIDA FIGUEROA GONZALEZ.pdf
+[75/160] Notificaciones 9-15-2026_A_52.pdf -> ORANGE | uncertainty=39% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 46
+ -> RENAMED: 52 - 316044840 - AIDA FIGUEROA GONZALEZ.pdf
+[76/160] Notificaciones 9-15-2026_A_53.pdf -> ORANGE | uncertainty=39% | OCR-tolerant/duplicate case number (2 corrections)MASTER_PROGRESS: 47
+ -> RENAMED: 53 - 313217112 - ANTHONY J PADILLA.pdf
+[77/160] Notificaciones 9-15-2026_A_54.pdf -> ORANGE | uncertainty=39% | OCR-tolerant/duplicate case number (2 corrections)MASTER_PROGRESS: 48
+ -> RENAMED: 54 - 313217112 - ANTHONY J PADILLA.pdf
+[78/160] Notificaciones 9-15-2026_A_55.pdf -> ORANGE | uncertainty=39% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 48
+ -> RENAMED: 55 - 316035915 - REINALDO GOMEZ.pdf
+[79/160] Notificaciones 9-15-2026_A_56.pdf -> RED | uncertainty=70% | Controlled fuzzy case matchMASTER_PROGRESS: 49
+ -> RENAMED: 56 - 101939179 - MARY A..pdf
+[80/160] Notificaciones 9-15-2026_A_58.pdf -> ORANGE | uncertainty=29% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 50
+ -> RENAMED: 58 - 313102490 - ANA E SUAREZ.pdf
+[81/160] Notificaciones 9-15-2026_A_59.pdf -> ORANGE | uncertainty=29% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 50
+ -> RENAMED: 59 - 313162311 - MERY S FELICIANO.pdf
+[82/160] Notificaciones 9-15-2026_A_57.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 51
+ -> RENAMED: 57 - 313232628 - HERIBERTO GONZALEZ LOPEZ.pdf
+[83/160] Notificaciones 9-15-2026_A_60.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 51
+ -> RENAMED: 60 - 313064251 - ARMANDO ACEVEDO PEREZ.pdf
+[84/160] Notificaciones 9-15-2026_A_61.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 52
+ -> RENAMED: 61 - 313196996 - YESSIKA RIVERA ACEVEDO.pdf
+[85/160] Notificaciones 9-15-2026_A_6.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 53
+ -> RENAMED: 6 - 313091749 - KELLA COLON.pdf
+[86/160] Notificaciones 9-15-2026_A_62.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 53
+ -> RENAMED: 62 - 313233975 - BRENDA CHAPARRO VILLANUEVA.pdf
+[87/160] Notificaciones 9-15-2026_A_63.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 54
+ -> RENAMED: 63 - 313187771 - MILT P TORRES ORTIZ.pdf
+[88/160] Notificaciones 9-15-2026_A_64.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 55
+ -> RENAMED: 64 - 102060839 - LOURDES COLON RIVERA.pdf
+[89/160] Notificaciones 9-15-2026_A_66.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 55
+ -> RENAMED: 66 - 313178439 - JOSE J CAMACHO MALHO.pdf
+[90/160] Notificaciones 9-15-2026_A_67.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 56
+ -> RENAMED: 67 - 313178438 - JAMAIRA MERCED HERNANDEZ.pdf
+[91/160] Notificaciones 9-15-2026_A_68.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 56
+ -> RENAMED: 68 - 313182057 - SANTOS E PILLOT CADIZ.pdf
+[92/160] Notificaciones 9-15-2026_A_65.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 57
+ -> RENAMED: 65 - 315765822 - EVELYN ALAMO DEL VALLE.pdf
+[93/160] Notificaciones 9-15-2026_A_69.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 58
+ -> RENAMED: 69 - 313198335 - CARLOS E COLON BARRIOS.pdf
+[94/160] Notificaciones 9-15-2026_A_7.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 58
+ -> RENAMED: 7 - 313152183 - MARILYN PRIETO ORTIZ.pdf
+[95/160] Notificaciones 9-15-2026_A_70.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 59
+ -> RENAMED: 70 - 313079205 - MICHELL M RESTO.pdf
+[96/160] Notificaciones 9-15-2026_A_71.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 60
+ -> RENAMED: 71 - 313104086 - OSCAR J COLON TORRES.pdf
+[97/160] Notificaciones 9-15-2026_A_72.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 60
+ -> RENAMED: 72 - 313178494 - JESUS DAVILA ORTIZ.pdf
+[98/160] Notificaciones 9-15-2026_A_73.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 61
+ -> RENAMED: 73 - 313193955 - CARMELO SOSA RODRIGUEZ.pdf
+[99/160] Notificaciones 9-15-2026_A_74.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 61
+ -> RENAMED: 74 - 313178506 - SANDRA PEDRAZA CRUZ.pdf
+[100/160] Notificaciones 9-15-2026_A_75.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 62
+ -> RENAMED: 75 - 315913902 - JOEL CORSINO RAMOS RAMOS.pdf
+[101/160] Notificaciones 9-15-2026_A_76.pdf -> ORANGE | uncertainty=40% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 63
+ -> RENAMED: 76 - 313155356 - ORLANDO E AGOSTO GARCIA.pdf
+[102/160] Notificaciones 9-15-2026_A_77.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 63
+ -> RENAMED: 77 - 313182238 - WILSON D VAZQUEZ ORTIZ.pdf
+[103/160] Notificaciones 9-15-2026_A_78.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 64
+ -> RENAMED: 78 - 313197803 - FELIX J MARTINEZ ARROYO.pdf
+[104/160] Notificaciones 9-15-2026_A_79.pdf -> ORANGE | uncertainty=40% | OCR-tolerant/duplicate case number (2 corrections)MASTER_PROGRESS: 65
+ -> RENAMED: 79 - 313186623 - HIRAM SANCHEZ RODRIGUEZ.pdf
+[105/160] Notificaciones 9-15-2026_A_80.pdf -> ORANGE | uncertainty=39% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 65
+ -> RENAMED: 80 - 102503472 - ANTONIO J RENOVALES.pdf
+[106/160] Notificaciones 9-15-2026_A_8.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 66
+ -> RENAMED: 8 - 313081301 - MARITZA HERNANDEZ MENENDEZ.pdf
+[107/160] Notificaciones 9-15-2026_A_81.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 66
+ -> RENAMED: 81 - 313204080 - EDWIN D RIVERA LAPORTE.pdf
+[108/160] Notificaciones 9-15-2026_A_83.pdf -> ORANGE | uncertainty=29% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 67
+ -> RENAMED: 83 - 313207768 - JOSE ORTIZ BARROS.pdf
+[109/160] Notificaciones 9-15-2026_A_84.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 68
+ -> RENAMED: 84 - 313180403 - FRANCISCO MERCED FELIX.pdf
+[110/160] Notificaciones 9-15-2026_A_82.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 68
+ -> RENAMED: 82 - 313181966 - DANIEL LUGO ANDINO.pdf
+[111/160] Notificaciones 9-15-2026_A_85.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 69
+ -> RENAMED: 85 - 313180515 - YAHAIRA VAZQUEZ DEL VALLE.pdf
+[112/160] Notificaciones 9-15-2026_A_86.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 70
+ -> RENAMED: 86 - 313195570 - ROSA ALGARIN VELAZQUEZ.pdf
+[113/160] Notificaciones 9-15-2026_A_87.pdf -> ORANGE | uncertainty=29% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 70
+ -> RENAMED: 87 - 102517750 - ROSAURA MALDONADO.pdf
+[114/160] Notificaciones 9-15-2026_A_89.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 71
+ -> RENAMED: 89 - 313214839 - FRANCISCO CARDONA VELEZ.pdf
+[115/160] Notificaciones 9-15-2026_A_9.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 71
+ -> RENAMED: 9 - 313081301 - MARITZA HERNANDEZ MENENDEZ.pdf
+[116/160] Notificaciones 9-15-2026_A_90.pdf -> ORANGE | uncertainty=30% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 72
+ -> RENAMED: 90 - 313184692 - MIGUEL CORREA COLON.pdf
+[117/160] Notificaciones 9-15-2026_A_88.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 73
+ -> RENAMED: 88 - 313207377 - FRANCIS ROMERO RAMOS.pdf
+[118/160] Notificaciones 9-15-2026_A_91.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 73
+ -> RENAMED: 91 - 313180214 - DYANA ROSARIO ALEMAN.pdf
+[119/160] Notificaciones 9-15-2026_A_92.pdf -> ORANGE | uncertainty=29% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 74
+ -> RENAMED: 92 - 313215374 - PAULA I RIOS CRUZ.pdf
+[120/160] Notificaciones 9-15-2026_A_93.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 75
+ -> RENAMED: 93 - 313193815 - ANGEL ZAYAS GONZALEZ.pdf
+[121/160] Notificaciones 9-15-2026_A_95.pdf -> ORANGE | uncertainty=29% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 75
+ -> RENAMED: 95 - 313214652 - SELMA E MEDINA MENDEZ.pdf
+[122/160] Notificaciones 9-15-2026_A_96.pdf -> ORANGE | uncertainty=39% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 76
+ -> RENAMED: 96 - 315987827 - JOSE LOZADA AGOSTO.pdf
+[123/160] Notificaciones 9-15-2026_A_94.pdf -> ORANGE | uncertainty=31% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 76
+ -> RENAMED: 94 - 313192435 - JESUS M NIEVES LUGO.pdf
+[124/160] Notificaciones 9-15-2026_A_97.pdf -> ORANGE | uncertainty=29% | OCR-tolerant/duplicate case number (1 correction)MASTER_PROGRESS: 77
+ -> RENAMED: 97 - 313075599 - MIGDALIA ORTIZ.pdf
+[125/160] Notificaciones 9-15-2026_A_98.pdf -> ORANGE | uncertainty=37% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 78
+ -> RENAMED: 98 - 313167104 - JULIO A HERNANDEZ RAMIREZ.pdf
+[126/160] Notificaciones 9-15-2026_A_99.pdf -> ORANGE | uncertainty=39% | OCR-tolerant/duplicate case number (2 corrections)MASTER_PROGRESS: 78
+ -> RENAMED: 99 - 313204966 - NILSA COTTO SIERRA.pdf
+[127/160] Notificacions 9-15-2026_B_127.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 79
+ -> RENAMED: 127 - 313198967 - ALY CASANOVA OCASIO.pdf
+[128/160] Notificacions 9-15-2026_B_128.pdf -> ORANGE | uncertainty=40% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 80
+ -> RENAMED: 128 - 316059261 - ZAYMARA AGUILA HERNANDEZ.pdf
+[129/160] Notificacions 9-15-2026_B_129.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 80
+ -> RENAMED: 129 - 313196111 - DARLENE ROBLES AVILES.pdf
+[130/160] Notificacions 9-15-2026_B_130.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 81
+ -> RENAMED: 130 - 313211622 - TERESA MEDINA ROSA.pdf
+[131/160] Notificacions 9-15-2026_B_131.pdf -> ORANGE | uncertainty=52% | Controlled fuzzy case matchMASTER_PROGRESS: 81
+ -> RENAMED: 131 - 313199865 - YAMANY ROSARIO RIVERA.pdf
+[132/160] Notificacions 9-15-2026_B_132.pdf -> ORANGE | uncertainty=40% | YEAR+NEAR NUMBER+PREFIXMASTER_PROGRESS: 82
+ -> RENAMED: 132 - 316102831 - JOSE ALVAREZ.pdf
+[133/160] Notificacions 9-15-2026_B_133.pdf -> ORANGE | uncertainty=51% | Controlled fuzzy case matchMASTER_PROGRESS: 83
+ -> RENAMED: 133 - 313207953 - MARIA FELIX MALDONADO.pdf
+[134/160] Notificacions 9-15-2026_B_134.pdf -> ORANGE | uncertainty=41% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 83
+ -> RENAMED: 134 - 102434060 - KAREEM NIEVES ALGARIN.pdf
+[135/160] Notificacions 9-15-2026_B_135.pdf -> ORANGE | uncertainty=40% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 84
+ -> RENAMED: 135 - 313180590 - JANETT ARAUJO MARTE.pdf
+[136/160] Notificacions 9-15-2026_B_136.pdf -> ORANGE | uncertainty=51% | Controlled fuzzy case matchMASTER_PROGRESS: 85
+ -> RENAMED: 136 - 100287725 - ROSENDO RIVERA CALDERON.pdf
+[137/160] Notificacions 9-15-2026_B_137.pdf -> RED | uncertainty=76% | Controlled fuzzy case matchMASTER_PROGRESS: 85
+ -> RENAMED: 137 - 100628789 - GLORIMAR OLMO LLANOS.pdf
+[138/160] Notificacions 9-15-2026_B_138.pdf -> ORANGE | uncertainty=40% | YEAR+NUMBER+DIFFERENT PREFIXMASTER_PROGRESS: 86
+ -> RENAMED: 138 - 102290083 - HECTOR SANTIAGO IRIZARRY.pdf
+[139/160] Notificacions 9-15-2026_B_139.pdf -> ORANGE | uncertainty=51% | Controlled fuzzy case matchMASTER_PROGRESS: 86
+ -> RENAMED: 139 - 102173525 - MAYLENE GRACIA PINEIRO PI�EIRO.pdf
+[140/160] Notificacions 9-15-2026_B_140.pdf -> ORANGE | uncertainty=39% | YEAR+NEAR NUMBER+PREFIXMASTER_PROGRESS: 87
+ -> RENAMED: 140 - 313200653 - CARLOS CARRERO SANTIAGO.pdf
+[141/160] Notificacions 9-15-2026_B_141.pdf -> ORANGE | uncertainty=39% | YEAR+NEAR NUMBER+PREFIXMASTER_PROGRESS: 88
+ -> RENAMED: 141 - 315858230 - MANUEL RIOS CALDERON.pdf
+[142/160] Notificacions 9-15-2026_B_142.pdf -> ORANGE | uncertainty=39% | YEAR+NEAR NUMBER+PREFIXMASTER_PROGRESS: 88
+ -> RENAMED: 142 - 313212326 - EDWIND DIAZ ALBALADEJO.pdf
+[143/160] Notificacions 9-15-2026_B_143.pdf -> ORANGE | uncertainty=24% | OCR-tolerant/duplicate case number (0 corrections)MASTER_PROGRESS: 89
+ -> RENAMED: 143 - 315928023 - ROBERTO ROSARIO DELGADO.pdf
+[144/160] Notificacions 9-15-2026_B_144.pdf -> ORANGE | uncertainty=24% | OCR-tolerant/duplicate case number (0 corrections)MASTER_PROGRESS: 90
+ -> RENAMED: 144 - 313196943 - JACKMARIE MEDINA RODRIGUEZ.pdf
+[145/160] Notificacions 9-15-2026_B_145.pdf -> RED | uncertainty=76% | Controlled fuzzy case matchMASTER_PROGRESS: 90
+ -> RENAMED: 145 - 102131022 - NOEL A RIVERA MEDINA.pdf
+[146/160] Notificacions 9-15-2026_B_146.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 91
+ -> RENAMED: 146 - 313205318 - JOSE A GARCIA ROMAN.pdf
+[147/160] Notificacions 9-15-2026_B_147.pdf -> ORANGE | uncertainty=24% | OCR-tolerant/duplicate case number (0 corrections)MASTER_PROGRESS: 91
+ -> RENAMED: 147 - 315822665 - ANA L OTERO MERCADO.pdf
+[148/160] Notificacions 9-15-2026_B_148.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 92
+ -> RENAMED: 148 - 313170235 - HERIBERTO MORALES MORALES.pdf
+[149/160] Notificacions 9-15-2026_B_149.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 93
+ -> RENAMED: 149 - 313205318 - JOSE A GARCIA ROMAN.pdf
+[150/160] Notificacions 9-15-2026_B_150.pdf -> ORANGE | uncertainty=24% | OCR-tolerant/duplicate case number (0 corrections)MASTER_PROGRESS: 93
+ -> RENAMED: 150 - 315822665 - ANA L OTERO MERCADO.pdf
+[151/160] Notificacions 9-15-2026_B_151.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 94
+ -> RENAMED: 151 - 313170235 - HERIBERTO MORALES MORALES.pdf
+[152/160] Notificacions 9-15-2026_B_152.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 95
+ -> RENAMED: 152 - 101963688 - ALBA TORRES ORTIZ.pdf
+[153/160] Notificacions 9-15-2026_B_153.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 95
+ -> RENAMED: 153 - 313211769 - MILAGROS ELIAS SANTANA.pdf
+[154/160] Notificacions 9-15-2026_B_154.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 96
+ -> RENAMED: 154 - 102309146 - ELVIN D LOZADA ORTEGA.pdf
+[155/160] Notificacions 9-15-2026_B_155.pdf -> ORANGE | uncertainty=24% | OCR-tolerant/duplicate case number (0 corrections)MASTER_PROGRESS: 96
+ -> RENAMED: 155 - 315978731 - MIGDALIA PEREZ CURBELO.pdf
+[156/160] Notificacions 9-15-2026_B_156.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 97
+ -> RENAMED: 156 - 313215875 - CARLOS R LOPEZ GINES.pdf
+[157/160] Notificacions 9-15-2026_B_157.pdf -> ORANGE | uncertainty=30% | YEAR+NUMBER+WEAK PREFIXMASTER_PROGRESS: 98
+ -> RENAMED: 157 - 313215415 - WANDA AYALA ROSARIO.pdf
+[158/160] Notificacions 9-15-2026_B_158.pdf -> ORANGE | uncertainty=24% | OCR-tolerant/duplicate case number (0 corrections)MASTER_PROGRESS: 98
+ -> RENAMED: 158 - 102313251 - GISELLE CONCEPCION SIERRA.pdf
+[159/160] Notificacions 9-15-2026_B_159.pdf -> BLANK | uncertainty=0% | Exact unique normalized case numberMASTER_PROGRESS: 99
+ -> RENAMED: 159 - 313199472 - MELVIN J ROSA FONTANEZ.pdf
+[160/160] Notificacions 9-15-2026_B_160.pdf -> ORANGE | uncertainty=24% | OCR-tolerant/duplicate case number (0 corrections)MASTER_PROGRESS: 100
+ -> RENAMED: 160 - 37275668 - MARANGELY SANCHEZ ORTIZ.pdf
+
+Actualizando Excel maestro...
+Excel maestro: C:\Users\Hamilton Betancourt\_C-ROOT ARCHIVE\scans\notificaciones\notificaciones maestro\Notifcaciones maestro.xlsx
+Hoja: Split v12
+
+ERROR AL ACTUALIZAR EL EXCEL MAESTRO: [Errno 13] Permission denied: 'C:\\Users\\Hamilton Betancourt\\_C-ROOT ARCHIVE\\scans\\notificaciones\\notificaciones maestro\\Notifcaciones maestro.xlsx'
+ACTIVITY: [########################################] 100%
+PROGRAM FINISHED SUCCESSFULLY.
+
+Press ENTER to return to MASTER...

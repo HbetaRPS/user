@@ -1,0 +1,17 @@
+MACRO FUNCIONAL — WORD
+
+Nombre del archivo:
+Macro_Portadas_Cortar_Paginas_Por_Frase_FUNCIONAL.bas
+
+Alias para recuperarlo en futuras conversaciones:
+- macro de portadas
+- macro de cortar páginas por frase
+- macro de cortar por frase
+
+Estado: FUNCIONAL, confirmado por el usuario el 12 de octubre de 2026.
+
+Instrucción de reutilización:
+Cuando el usuario solicite el macro de portadas o el macro de cortar páginas por frase, recuperar esta versión guardada y tratarla como la versión funcional de referencia. No modificar la lógica ni sustituirla por otra versión salvo que el usuario lo solicite expresamente.
+
+Frase de referencia configurada en la versión de trabajo:
+otorgado por la junta de gerentes de Midland Funding, LLC, mediante la cual autorizan

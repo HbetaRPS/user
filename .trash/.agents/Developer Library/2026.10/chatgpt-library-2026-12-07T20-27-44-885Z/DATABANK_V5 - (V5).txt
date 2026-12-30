@@ -1,0 +1,1072 @@
+# ============================================================
+# DATABANK V5
+# ------------------------------------------------------------
+# INTELLIGENT / FORMAT-NEUTRAL SKIP TXT PROCESSOR
+#
+# PRINCIPLES:
+#   1. SKIP TXT formats may vary.
+#   2. Fields are identified using multiple contextual signals.
+#   3. LEXID, name, address and phone candidates are separated.
+#   4. Address numbering such as "1." / "2." is removed only
+#      from address values.
+#   5. Existing Excel data is NEVER cleared.
+#   6. New records are appended after the last used row.
+#   7. A FECHA AGREGADO column records the insertion date/time.
+#   8. Existing workbook is reused if already open; otherwise
+#      Excel opens it automatically.
+#
+# REQUIREMENTS:
+#     py -m pip install xlwings
+#
+# RUN:
+#     py DATABANK_V5.py
+# ============================================================
+
+import re
+from datetime import datetime
+from pathlib import Path
+from tkinter import Tk, filedialog, messagebox
+
+import xlwings as xw
+
+
+# ============================================================
+# CONFIGURATION
+# ============================================================
+
+SHEET_NAME = "input - databank"
+DATE_COLUMN = "FECHA AGREGADO"
+NA = "#N/A"
+
+COLUMNAS = [
+    "CASO ID",
+    "LEXID",
+    "NOMBRE SKIP",
+    "DIRECCION SKIP 1",
+    "DIRECCION SKIP 2",
+    "NUMEROS DE TELEFONO SKIP",
+    "LINEAS FUENTE",
+    "LINEAS DESCARTADAS",
+    DATE_COLUMN,
+]
+
+
+# ============================================================
+# UI / STATUS
+# ============================================================
+
+def mostrar_etapa(root, titulo, mensaje):
+    """Show a clear stage indicator before a major operation."""
+    ventana = None
+    try:
+        ventana = __import__("tkinter").Toplevel(root)
+        ventana.title(titulo)
+        ventana.geometry("620x180")
+        ventana.resizable(False, False)
+        ventana.transient(root)
+        ventana.grab_set()
+
+        import tkinter as tk
+
+        tk.Label(
+            ventana,
+            text=mensaje,
+            font=("Segoe UI", 13, "bold"),
+            wraplength=560,
+            justify="center",
+        ).pack(expand=True, padx=20, pady=(25, 10))
+
+        tk.Label(
+            ventana,
+            text="DATABANK V5",
+            font=("Segoe UI", 9),
+        ).pack(pady=(0, 15))
+
+        ventana.update_idletasks()
+        ventana.update()
+        return ventana
+    except Exception:
+        return None
+
+
+def cerrar_etapa(ventana):
+    if ventana is not None:
+        try:
+            ventana.grab_release()
+            ventana.destroy()
+        except Exception:
+            pass
+
+
+# ============================================================
+# TEXT NORMALIZATION
+# ============================================================
+
+def limpiar_texto(texto):
+    if texto is None:
+        return ""
+
+    texto = str(texto)
+    texto = texto.replace("\r", " ")
+    texto = texto.replace("\n", " ")
+    texto = re.sub(r"\s+", " ", texto)
+    return texto.strip()
+
+
+def limpiar_mayusculas(texto):
+    return limpiar_texto(texto).upper()
+
+
+def limpiar_zip(texto):
+    return re.sub(r"\b(\d{5})-0000\b", r"\1", texto)
+
+
+def eliminar_numeracion_inicio(texto):
+    """
+    Removes enumeration ONLY when it is a prefix:
+        1.
+        2)
+        10.
+        1. ADDRESS
+        2) ADDRESS
+
+    It does NOT remove a normal street number such as:
+        123 MAIN STREET
+    """
+    texto = limpiar_texto(texto)
+    return re.sub(r"^\s*\d+\s*[\.\)]\s*", "", texto).strip()
+
+
+def normalizar_valor(texto):
+    texto = limpiar_texto(texto)
+    if not texto:
+        return NA
+
+    if texto.upper() in {"#N/A", "N/A", "NA", "NONE", "NULL"}:
+        return NA
+
+    return texto
+
+
+# ============================================================
+# LINE CLASSIFICATION
+# ============================================================
+
+LEXID_RE = re.compile(
+    r"\bLEXID(?:®)?\s*[:#=\-]?\s*([A-Z0-9][A-Z0-9\-]{4,})\b",
+    re.IGNORECASE,
+)
+
+PHONE_RE = re.compile(
+    r"(?:\+?1[\s\-.]?)?"
+    r"(?:\(\d{3}\)|\d{3})"
+    r"[\s\-.]?\d{3}"
+    r"[\s\-.]?\d{4}"
+)
+
+CITY_STATE_ZIP_RE = re.compile(
+    r"\b[A-Z][A-Z .'\-&/]{1,}"
+    r",\s*[A-Z]{2}\s+\d{5}"
+    r"(?:-\d{4})?\b",
+    re.IGNORECASE,
+)
+
+STATE_ZIP_RE = re.compile(
+    r"\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b",
+    re.IGNORECASE,
+)
+
+ADDRESS_KEYWORDS = {
+    "ST", "STREET", "AVE", "AVENUE", "RD", "ROAD", "LN", "LANE",
+    "DR", "DRIVE", "BLVD", "BOULEVARD", "HWY", "HIGHWAY", "PKWY",
+    "PARKWAY", "CT", "COURT", "CIR", "CIRCLE", "WAY", "PL", "PLACE",
+    "TER", "TERRACE", "TRL", "TRAIL", "LOOP", "PLZ", "PLAZA",
+    "APT", "APARTMENT", "UNIT", "STE", "SUITE", "FL", "FLOOR",
+    "BOX", "HC", "RR", "ROUTE",
+}
+
+SECTION_WORDS = (
+    "FULL NAME",
+    "DATE OF BIRTH",
+    "DOB",
+    "GENDER",
+    "SOCIAL SECURITY",
+    "SSN",
+    "RECENT ADDRESSES",
+    "ADDRESS",
+    "PHONE",
+    "TELEPHONE",
+    "LEXID",
+    "PERSON INFORMATION",
+    "PERSONAL INFORMATION",
+    "KNOWN ADDRESSES",
+    "CONTACT INFORMATION",
+)
+
+
+def es_linea_vacia(linea):
+    return not limpiar_texto(linea)
+
+
+def es_linea_encabezado(linea):
+    u = limpiar_mayusculas(linea)
+    return any(palabra in u for palabra in SECTION_WORDS)
+
+
+def es_numeracion_sola(linea):
+    return bool(re.fullmatch(r"\s*\d+\s*[\.\)]\s*", linea))
+
+
+def parece_separador(linea):
+    return bool(re.fullmatch(r"[-_=*#\s]+", linea.strip()))
+
+
+def extraer_lexid(texto):
+    # Prefer an explicitly labeled LexID.
+    for linea in texto.splitlines():
+        m = LEXID_RE.search(linea)
+        if m:
+            return limpiar_texto(m.group(1))
+
+    # Fallback: a conservative standalone LexID-like value.
+    for linea in texto.splitlines():
+        u = limpiar_texto(linea)
+        if re.fullmatch(r"[A-Z0-9]{2,}(?:-[A-Z0-9]+)+", u, re.IGNORECASE):
+            if any(c.isdigit() for c in u) and len(u) <= 40:
+                return u
+
+    return NA
+
+
+def parece_telefono(linea):
+    return bool(PHONE_RE.search(linea))
+
+
+def parece_ciudad_estado_zip(linea):
+    return bool(CITY_STATE_ZIP_RE.search(limpiar_mayusculas(linea)))
+
+
+def parece_calle(linea):
+    """
+    Street-line heuristic. Multiple signals are used so a random line
+    is not automatically accepted as an address.
+    """
+    u = limpiar_mayusculas(eliminar_numeracion_inicio(linea))
+
+    if not u or len(u) > 120:
+        return False
+
+    if es_linea_encabezado(u) or parece_separador(u):
+        return False
+
+    if parece_ciudad_estado_zip(u):
+        return False
+
+    # Common street number at beginning.
+    if re.match(r"^\d{1,6}\s+[A-Z]", u):
+        return True
+
+    # Puerto Rico / route-style addresses such as HC1 CALLE 217.
+    if re.match(r"^(?:HC|RR|PO BOX|P\.O\. BOX|ROUTE|RT)\b", u):
+        return True
+
+    # Street keyword anywhere in a reasonably short line.
+    tokens = re.findall(r"[A-Z]+", u)
+    if any(token in ADDRESS_KEYWORDS for token in tokens):
+        return True
+
+    return False
+
+
+def parece_candidato_nombre(linea):
+    """
+    Conservative name scoring. The line must look like a person's name
+    and must not look like an ID, address, phone, header or boilerplate.
+    """
+    s = limpiar_texto(linea)
+    u = s.upper()
+
+    if not s or len(s) < 4 or len(s) > 90:
+        return False
+
+    if es_linea_encabezado(s) or parece_separador(s):
+        return False
+
+    if LEXID_RE.search(s):
+        return False
+
+    if parece_telefono(s) or parece_ciudad_estado_zip(s):
+        return False
+
+    # Strong exclusion of obvious report/footer/administrative text.
+    bad_phrases = (
+        "LEXISNEXIS",
+        "REPORT",
+        "SEARCH",
+        "DATABASE",
+        "CONFIDENTIAL",
+        "PREPARED",
+        "SUBSCRIBER",
+        "INFORMATION",
+        "RECORD",
+        "PUBLIC RECORD",
+        "DISCLAIMER",
+        "COPYRIGHT",
+    )
+    if any(p in u for p in bad_phrases):
+        return False
+
+    # A name should not contain long runs of digits.
+    if re.search(r"\d{2,}", s):
+        return False
+
+    # Avoid sentence-like lines.
+    if s.endswith((".", ":", ";")) and not re.search(r",\s*[A-Z]", s):
+        return False
+
+    words = re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'’\-]*", s)
+    if not 2 <= len(words) <= 7:
+        return False
+
+    # Require a plausible name structure.
+    if "," in s:
+        left, right = [p.strip() for p in s.split(",", 1)]
+        if len(left) >= 2 and len(right) >= 1:
+            return True
+
+    # Without comma, at least two alphabetic words.
+    alpha_words = [w for w in words if len(w) >= 2]
+    return len(alpha_words) >= 2
+
+
+def puntaje_nombre(linea, indice, lineas):
+    """
+    Returns a contextual score rather than relying on one fixed template.
+    """
+    s = limpiar_texto(linea)
+    u = s.upper()
+    score = 0
+
+    if parece_candidato_nombre(s):
+        score += 5
+    else:
+        return -999
+
+    if "," in s:
+        score += 3
+
+    words = s.split()
+    if 2 <= len(words) <= 5:
+        score += 2
+
+    # Context around the candidate.
+    inicio = max(0, indice - 3)
+    fin = min(len(lineas), indice + 4)
+    contexto = " ".join(limpiar_mayusculas(x) for x in lineas[inicio:fin])
+
+    if "FULL NAME" in contexto:
+        score += 8
+
+    if "NAME" in contexto:
+        score += 2
+
+    if "LEXID" in u:
+        score -= 20
+
+    return score
+
+
+# ============================================================
+# NAME EXTRACTION
+# ============================================================
+
+def extraer_nombre_skip(texto):
+    lineas = texto.splitlines()
+    candidatos = []
+
+    for i, linea in enumerate(lineas):
+        limpio = limpiar_texto(linea)
+
+        if not limpio:
+            continue
+
+        score = puntaje_nombre(limpio, i, lineas)
+
+        if score >= 5:
+            candidatos.append((score, i, limpio))
+
+    if not candidatos:
+        return NA
+
+    # Prefer the strongest contextual candidate.
+    candidatos.sort(key=lambda x: (-x[0], x[1]))
+
+    mejor = candidatos[0][2]
+
+    # Remove only enumeration prefixes from the candidate if present.
+    mejor = eliminar_numeracion_inicio(mejor)
+
+    # Never permit LEXID to contaminate the name.
+    mejor = re.sub(
+        r"\bLEXID(?:®)?\s*[:#=\-]?\s*[A-Z0-9\-]+\b",
+        "",
+        mejor,
+        flags=re.IGNORECASE,
+    )
+    mejor = limpiar_texto(mejor)
+
+    return mejor if mejor else NA
+
+
+# ============================================================
+# ADDRESS EXTRACTION
+# ============================================================
+
+def normalizar_direccion(direccion):
+    direccion = eliminar_numeracion_inicio(direccion)
+    direccion = limpiar_mayusculas(direccion)
+
+    # Remove accidental duplicated separators.
+    direccion = re.sub(r"\s*,\s*", ", ", direccion)
+    direccion = re.sub(r",\s*,+", ", ", direccion)
+    direccion = re.sub(r"\s+", " ", direccion).strip(" ,")
+
+    direccion = limpiar_zip(direccion)
+    return direccion
+
+
+def extraer_direcciones(texto):
+    lineas = texto.splitlines()
+    direcciones = []
+
+    for i, original in enumerate(lineas):
+        linea = limpiar_texto(original)
+        if not linea:
+            continue
+
+        linea_sin_num = eliminar_numeracion_inicio(linea)
+
+        # A city/state/ZIP line is strong address evidence.
+        if parece_ciudad_estado_zip(linea_sin_num):
+            ciudad = normalizar_direccion(linea_sin_num)
+
+            calle = ""
+
+            # Search backwards for the nearest plausible street line.
+            for j in range(i - 1, max(-1, i - 5), -1):
+                candidata = limpiar_texto(lineas[j])
+
+                if not candidata:
+                    continue
+
+                candidata_sin_num = eliminar_numeracion_inicio(candidata)
+
+                if es_numeracion_sola(candidata):
+                    continue
+
+                if es_linea_encabezado(candidata):
+                    break
+
+                if parece_ciudad_estado_zip(candidata):
+                    break
+
+                if parece_telefono(candidata):
+                    continue
+
+                if len(candidata_sin_num) > 120:
+                    break
+
+                if parece_calle(candidata_sin_num):
+                    calle = normalizar_direccion(candidata_sin_num)
+                    break
+
+            direccion = f"{calle}, {ciudad}" if calle else ciudad
+            direccion = normalizar_direccion(direccion)
+
+            if direccion and direccion not in direcciones:
+                direcciones.append(direccion)
+
+    # Fallback for street-only lines when no complete city/state/ZIP
+    # address was found. This is intentionally conservative.
+    if not direcciones:
+        for linea in lineas:
+            candidata = eliminar_numeracion_inicio(linea)
+            if parece_calle(candidata):
+                candidato = normalizar_direccion(candidata)
+                if candidato and candidato not in direcciones:
+                    direcciones.append(candidato)
+                if len(direcciones) >= 2:
+                    break
+
+    direccion1 = direcciones[0] if len(direcciones) >= 1 else NA
+    direccion2 = direcciones[1] if len(direcciones) >= 2 else NA
+
+    return direccion1, direccion2
+
+
+# ============================================================
+# PHONE EXTRACTION
+# ============================================================
+
+def normalizar_telefono(telefono):
+    digitos = re.sub(r"\D", "", telefono)
+
+    if len(digitos) == 11 and digitos.startswith("1"):
+        digitos = digitos[1:]
+
+    if len(digitos) == 10:
+        return (
+            f"{digitos[0:3]}-"
+            f"{digitos[3:6]}-"
+            f"{digitos[6:10]}"
+        )
+
+    return limpiar_texto(telefono)
+
+
+def extraer_telefonos(texto):
+    candidatos = []
+
+    for linea in texto.splitlines():
+        # Phone labels increase confidence, but the phone pattern itself
+        # is required.
+        if not parece_telefono(linea):
+            continue
+
+        for encontrado in PHONE_RE.findall(linea):
+            telefono = normalizar_telefono(encontrado)
+
+            if re.fullmatch(r"\d{3}-\d{3}-\d{4}", telefono):
+                if telefono not in candidatos:
+                    candidatos.append(telefono)
+
+    return " / ".join(candidatos) if candidatos else NA
+
+
+# ============================================================
+# DISCARDED LINES
+# ============================================================
+
+def obtener_lineas_descartadas(texto):
+    """
+    Keeps control information such as:
+        1. | 2. | 3. | 4.
+
+    These prefixes are intentionally NOT removed here because this
+    column describes the source lines that were discarded.
+    """
+    descartadas = []
+
+    for linea in texto.splitlines():
+        original = linea.strip()
+
+        if not original:
+            continue
+
+        if re.fullmatch(r"[-_=*# ]+", original):
+            descartadas.append(original)
+            continue
+
+        if es_numeracion_sola(original):
+            descartadas.append(original)
+
+    return " | ".join(descartadas) if descartadas else NA
+
+
+# ============================================================
+# CASE ID
+# ============================================================
+
+def extraer_caso_id(nombre_archivo):
+    nombre = Path(nombre_archivo).name
+    m = re.match(r"(\d+)", nombre)
+    return m.group(1) if m else NA
+
+
+# ============================================================
+# PROCESS TXT
+# ============================================================
+
+def procesar_txt(ruta_archivo):
+    with open(
+        ruta_archivo,
+        "r",
+        encoding="utf-8",
+        errors="ignore",
+    ) as archivo:
+        texto = archivo.read()
+
+    direccion1, direccion2 = extraer_direcciones(texto)
+
+    return {
+        "CASO ID": extraer_caso_id(ruta_archivo.name),
+        "LEXID": normalizar_valor(extraer_lexid(texto)),
+        "NOMBRE SKIP": normalizar_valor(extraer_nombre_skip(texto)),
+        "DIRECCION SKIP 1": normalizar_valor(direccion1),
+        "DIRECCION SKIP 2": normalizar_valor(direccion2),
+        "NUMEROS DE TELEFONO SKIP": normalizar_valor(
+            extraer_telefonos(texto)
+        ),
+        "LINEAS FUENTE": ruta_archivo.name.upper(),
+        "LINEAS DESCARTADAS": obtener_lineas_descartadas(texto),
+    }
+
+
+# ============================================================
+# FIND OR OPEN WORKBOOK
+# ============================================================
+
+def obtener_libro_excel(ruta_excel):
+    ruta_excel = Path(ruta_excel).resolve()
+
+    # Attach to the workbook if it is already open.
+    for app in xw.apps:
+        for libro in app.books:
+            try:
+                ruta_libro = Path(libro.fullname).resolve()
+                if ruta_libro == ruta_excel:
+                    return app, libro, True
+            except Exception:
+                pass
+
+    # Otherwise open it.
+    app = xw.App(visible=True, add_book=False)
+    libro = app.books.open(str(ruta_excel))
+
+    return app, libro, False
+
+
+# ============================================================
+# GET OR CREATE SHEET
+# ============================================================
+
+def obtener_hoja(libro):
+    for hoja in libro.sheets:
+        if hoja.name.strip().lower() == SHEET_NAME.lower():
+            return hoja, True
+
+    return libro.sheets.add(SHEET_NAME), False
+
+
+# ============================================================
+# HEADER MANAGEMENT
+# ============================================================
+
+def leer_encabezados(hoja):
+    """
+    Reads row 1 and returns:
+        {normalized_header: column_number}
+    """
+    mapa = {}
+
+    try:
+        ultima_col = hoja.range("1:1").end("right").column
+    except Exception:
+        ultima_col = len(COLUMNAS)
+
+    if ultima_col < 1:
+        ultima_col = len(COLUMNAS)
+
+    for col in range(1, ultima_col + 1):
+        valor = hoja.cells(1, col).value
+        if valor is None:
+            continue
+
+        nombre = limpiar_mayusculas(valor)
+        if nombre:
+            mapa[nombre] = col
+
+    return mapa
+
+
+def asegurar_encabezados(hoja):
+    """
+    Never clears existing data.
+
+    Existing headers are retained. Missing required headers are appended
+    to the right.
+    """
+    mapa = leer_encabezados(hoja)
+
+    if not mapa:
+        hoja.range("A1").value = [COLUMNAS]
+        return {
+            limpiar_mayusculas(nombre): i + 1
+            for i, nombre in enumerate(COLUMNAS)
+        }
+
+    siguiente_columna = max(mapa.values()) + 1 if mapa else 1
+
+    for nombre in COLUMNAS:
+        clave = limpiar_mayusculas(nombre)
+
+        if clave not in mapa:
+            hoja.cells(1, siguiente_columna).value = nombre
+            mapa[clave] = siguiente_columna
+            siguiente_columna += 1
+
+    return mapa
+
+
+# ============================================================
+# LAST ROW
+# ============================================================
+
+def obtener_ultima_fila(hoja, mapa_headers):
+    """
+    Finds the last used row based on the existing sheet.
+
+    Header row alone => next data row is 2.
+    """
+    if not mapa_headers:
+        return 1
+
+    columnas = list(mapa_headers.values())
+    ultima = 1
+
+    for col in columnas:
+        try:
+            fila = hoja.cells(hoja.rows.count, col).end("up").row
+            if fila > ultima:
+                ultima = fila
+        except Exception:
+            pass
+
+    return max(1, ultima)
+
+
+# ============================================================
+# WRITE DATA - APPEND ONLY
+# ============================================================
+
+def escribir_databank(libro, filas, fecha_agregado):
+    hoja, hoja_existia = obtener_hoja(libro)
+
+    mapa = asegurar_encabezados(hoja)
+
+    ultima_fila = obtener_ultima_fila(hoja, mapa)
+    fila_inicio = 2 if ultima_fila < 2 else ultima_fila + 1
+
+    # Preserve the requested column order by writing into the actual
+    # header columns, even if an existing sheet has a different order.
+    matriz = []
+
+    for fila in filas:
+        registro = []
+
+        for nombre in COLUMNAS:
+            if nombre == DATE_COLUMN:
+                registro.append(fecha_agregado)
+            else:
+                registro.append(fila.get(nombre, NA))
+
+        matriz.append(registro)
+
+    if matriz:
+        # Write each required column separately so existing sheet layouts
+        # remain intact.
+        for indice, nombre in enumerate(COLUMNAS):
+            col = mapa[limpiar_mayusculas(nombre)]
+            valores = [[fila[indice]] for fila in matriz]
+
+            rango = hoja.range(
+                (fila_inicio, col),
+                (fila_inicio + len(matriz) - 1, col),
+            )
+
+            # Text fields must stay text. Date column is handled separately.
+            if nombre != DATE_COLUMN:
+                rango.number_format = "@"
+
+            rango.value = valores
+
+    # Header formatting without clearing the sheet.
+    for nombre in COLUMNAS:
+        col = mapa[limpiar_mayusculas(nombre)]
+        celda = hoja.cells(1, col)
+        celda.api.Font.Bold = True
+        celda.api.HorizontalAlignment = -4108
+        celda.api.VerticalAlignment = -4108
+        celda.api.WrapText = True
+
+    # Date column: real Excel datetime values.
+    date_col = mapa[limpiar_mayusculas(DATE_COLUMN)]
+    if matriz:
+        fecha_rango = hoja.range(
+            (fila_inicio, date_col),
+            (fila_inicio + len(matriz) - 1, date_col),
+        )
+        fecha_rango.number_format = "mm/dd/yyyy hh:mm"
+
+    # Formatting for newly appended rows only.
+    if matriz:
+        ultima_nueva = fila_inicio + len(matriz) - 1
+        for nombre in COLUMNAS:
+            col = mapa[limpiar_mayusculas(nombre)]
+            rango = hoja.range(
+                (fila_inicio, col),
+                (ultima_nueva, col),
+            )
+            rango.api.WrapText = True
+            rango.api.VerticalAlignment = -4160
+
+    # Reasonable widths without destroying existing formatting.
+    widths = {
+        "CASO ID": 15,
+        "LEXID": 22,
+        "NOMBRE SKIP": 40,
+        "DIRECCION SKIP 1": 50,
+        "DIRECCION SKIP 2": 50,
+        "NUMEROS DE TELEFONO SKIP": 30,
+        "LINEAS FUENTE": 40,
+        "LINEAS DESCARTADAS": 35,
+        DATE_COLUMN: 22,
+    }
+
+    for nombre, ancho in widths.items():
+        col = mapa[limpiar_mayusculas(nombre)]
+        try:
+            actual = hoja.cells(1, col).column_width
+            if actual is None or actual < 5:
+                hoja.cells(1, col).column_width = ancho
+            else:
+                hoja.cells(1, col).column_width = min(max(actual, ancho), 60)
+        except Exception:
+            pass
+
+    # Freeze header row only if the sheet is activated.
+    try:
+        hoja.activate()
+        hoja.api.Application.ActiveWindow.SplitRow = 1
+        hoja.api.Application.ActiveWindow.FreezePanes = True
+    except Exception:
+        pass
+
+    return hoja, hoja_existia, fila_inicio
+
+
+# ============================================================
+# FIND SKIP TXT FILES
+# ============================================================
+
+def buscar_archivos_skip(carpeta):
+    archivos = []
+
+    for archivo in carpeta.iterdir():
+        if not archivo.is_file():
+            continue
+
+        if archivo.suffix.lower() != ".txt":
+            continue
+
+        if "skip" not in archivo.stem.lower():
+            continue
+
+        archivos.append(archivo)
+
+    # Stable deterministic order; processing does not depend on Excel order.
+    return sorted(archivos, key=lambda x: x.name.lower())
+
+
+# ============================================================
+# MAIN
+# ============================================================
+
+def main():
+    root = Tk()
+    root.withdraw()
+
+    app_excel = None
+    etapa = None
+
+    try:
+        # --------------------------------------------------------
+        # STEP 1 - SELECT TXT FOLDER
+        # --------------------------------------------------------
+        etapa = mostrar_etapa(
+            root,
+            "DATABANK V5 - ETAPA 1",
+            "ETAPA 1 DE 4\n\n"
+            "Seleccione la carpeta que contiene los archivos SKIP TXT.",
+        )
+
+        carpeta = filedialog.askdirectory(
+            parent=root,
+            title="DATABANK V5 - ETAPA 1 - SELECT SKIP TXT FOLDER",
+        )
+
+        cerrar_etapa(etapa)
+        etapa = None
+
+        if not carpeta:
+            return
+
+        carpeta = Path(carpeta)
+
+        # --------------------------------------------------------
+        # STEP 2 - FIND TXT
+        # --------------------------------------------------------
+        etapa = mostrar_etapa(
+            root,
+            "DATABANK V5 - ETAPA 2",
+            "ETAPA 2 DE 4\n\n"
+            "Buscando y preparando los archivos SKIP TXT.\n\n"
+            "El lector analizará cada archivo por contenido y contexto.",
+        )
+
+        archivos = buscar_archivos_skip(carpeta)
+
+        cerrar_etapa(etapa)
+        etapa = None
+
+        if not archivos:
+            messagebox.showwarning(
+                "DATABANK V5",
+                "NO SE ENCONTRARON ARCHIVOS .TXT QUE CONTENGAN 'SKIP'.",
+                parent=root,
+            )
+            return
+
+        # --------------------------------------------------------
+        # STEP 3 - SELECT EXCEL
+        # --------------------------------------------------------
+        etapa = mostrar_etapa(
+            root,
+            "DATABANK V5 - ETAPA 3",
+            "ETAPA 3 DE 4\n\n"
+            "Seleccione el workbook Excel existente donde se agregarán "
+            "los nuevos datos.\n\n"
+            "Los datos existentes NO serán borrados.",
+        )
+
+        ruta_excel = filedialog.askopenfilename(
+            parent=root,
+            title="DATABANK V5 - ETAPA 3 - SELECT EXISTING EXCEL WORKBOOK",
+            filetypes=[
+                ("Excel Files", "*.xlsx *.xlsm *.xlsb"),
+                ("All Files", "*.*"),
+            ],
+        )
+
+        cerrar_etapa(etapa)
+        etapa = None
+
+        if not ruta_excel:
+            return
+
+        ruta_excel = Path(ruta_excel)
+
+        # --------------------------------------------------------
+        # STEP 4 - PROCESS / WRITE
+        # --------------------------------------------------------
+        etapa = mostrar_etapa(
+            root,
+            "DATABANK V5 - ETAPA 4",
+            f"ETAPA 4 DE 4\n\n"
+            f"Procesando {len(archivos)} archivo(s) SKIP TXT.\n\n"
+            "Después, los registros serán AGREGADOS al final de "
+            "'input - databank'.\n\n"
+            "No se borrarán registros anteriores.",
+        )
+
+        filas = []
+        errores = []
+
+        for archivo in archivos:
+            try:
+                filas.append(procesar_txt(archivo))
+            except Exception as e:
+                errores.append(f"{archivo.name}: {str(e)}")
+                filas.append({
+                    "CASO ID": extraer_caso_id(archivo.name),
+                    "LEXID": NA,
+                    "NOMBRE SKIP": f"ERROR: {str(e)}",
+                    "DIRECCION SKIP 1": NA,
+                    "DIRECCION SKIP 2": NA,
+                    "NUMEROS DE TELEFONO SKIP": NA,
+                    "LINEAS FUENTE": archivo.name.upper(),
+                    "LINEAS DESCARTADAS": "ERROR",
+                })
+
+        cerrar_etapa(etapa)
+        etapa = None
+
+        # Open / attach to workbook.
+        app_excel, libro, ya_estaba_abierto = obtener_libro_excel(
+            ruta_excel
+        )
+
+        fecha_agregado = datetime.now()
+
+        hoja, hoja_existia, fila_inicio = escribir_databank(
+            libro,
+            filas,
+            fecha_agregado,
+        )
+
+        libro.save()
+
+        estado_excel = (
+            "EL WORKBOOK YA ESTABA ABIERTO."
+            if ya_estaba_abierto
+            else "EL WORKBOOK FUE ABIERTO AUTOMÁTICAMENTE."
+        )
+
+        estado_hoja = (
+            "La hoja 'input - databank' ya existía; "
+            "los registros fueron agregados al final."
+            if hoja_existia
+            else "La hoja 'input - databank' no existía y fue creada."
+        )
+
+        mensaje = (
+            f"ARCHIVOS TXT ENCONTRADOS: {len(archivos)}\n\n"
+            f"REGISTROS AGREGADOS: {len(filas)}\n\n"
+            f"PRIMERA FILA NUEVA: {fila_inicio}\n\n"
+            f"ERRORES: {len(errores)}\n\n"
+            f"{estado_excel}\n\n"
+            f"{estado_hoja}\n\n"
+            f"FECHA AGREGADO:\n"
+            f"{fecha_agregado.strftime('%m/%d/%Y %H:%M:%S')}\n\n"
+            f"WORKBOOK:\n{ruta_excel}\n\n"
+            f"SHEET:\n{SHEET_NAME}"
+        )
+
+        if errores:
+            mensaje += (
+                "\n\nARCHIVOS CON ERROR:\n"
+                + "\n".join(errores[:10])
+            )
+
+            if len(errores) > 10:
+                mensaje += (
+                    f"\n... Y {len(errores) - 10} MÁS."
+                )
+
+        messagebox.showinfo(
+            "DATABANK V5 - COMPLETE",
+            mensaje,
+            parent=root,
+        )
+
+    except Exception as e:
+        messagebox.showerror(
+            "DATABANK V5 - ERROR",
+            f"ERROR GENERAL:\n\n{str(e)}",
+            parent=root,
+        )
+
+    finally:
+        cerrar_etapa(etapa)
+        try:
+            root.destroy()
+        except Exception:
+            pass
+
+
+# ============================================================
+# RUN
+# ============================================================
+
+if __name__ == "__main__":
+    main()

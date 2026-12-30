@@ -1,0 +1,5 @@
+Get-ChildItem -File | ForEach-Object {
+    if ($_.Name -match '\d{9}') {
+        $matches[0]
+    }
+}

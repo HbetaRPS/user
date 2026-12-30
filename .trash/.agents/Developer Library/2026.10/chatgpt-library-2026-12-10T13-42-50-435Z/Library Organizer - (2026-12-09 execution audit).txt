@@ -1,0 +1,69 @@
+LIBRARY ORGANIZER — EXECUTION AUDIT
+DATE: 2026-12-09
+SCOPE: Recursive ChatGPT Library inspection and evidence-based organization.
+SAFETY: No deletion, overwrite, archive extraction, or source-content edits.
+
+NEW PROGRAM FOLDERS CREATED
+- /Programs/GASPAR Theme Editor
+- /Programs/Email Extractor HTML MHTML to Excel
+- /Programs/GASPAR PDF Link Attachment Downloader
+- /Programs/RUA Load Diagnostics
+- /Programs/DATABANK SKIP TXT Processor
+- /Programs/GASPAR Research Note Generator
+
+FILES MOVED (11)
+- /PY/email-to-excel-rosetta.py -> /Programs/Email Extractor HTML MHTML to Excel/email-to-excel-rosetta.py
+  Evidence: script identifies EMAIL EXTRACTOR V1.3.0; parses HTML/MHTML; writes six-sheet Excel output; no Outlook connection.
+- /PY/excel-link-attachment-downloader.py -> /Programs/GASPAR PDF Link Attachment Downloader/excel-link-attachment-downloader.py
+  Evidence: header identifies GASPAR OS; downloads original PDF attachments from URLs in Excel HYPERLINKS sheet; Playwright/customtkinter dependencies.
+- /PY/gaspar_theme.py -> /Programs/GASPAR Theme Editor/gaspar_theme.py
+  Evidence: header identifies GASPAR OS Theme Editor 1.0.0; standalone GUI; writes gaspar-theme.json beside script.
+- /PY/RUA_PASS_THROUGH_WORKER.py -> /Programs/RUA Load Diagnostics/RUA_PASS_THROUGH_WORKER.py
+- /PY/RUA_LOAD_PROBE_UPDATED.py -> /Programs/RUA Load Diagnostics/RUA_LOAD_PROBE_UPDATED.py
+  Evidence: second imports advance_after_read and get_pagination_state from first; shared RUA portal pagination/table loading diagnostic workflow.
+- /PY/scan_folder_tree_master.py -> /Programs/C-ROOT Master/scan_folder_tree_master.py
+- /PY/_scan_folder_tree.py -> /Programs/C-ROOT Master/_scan_folder_tree.py
+  Evidence: both write folder-tree logs into _C-ROOT ARCHIVE; first explicitly says designed to be launched by MASTER. They are separate scripts, not assumed to import one another.
+- /PY/DATABANK(1).py -> /Programs/DATABANK SKIP TXT Processor/DATABANK(1).py
+- /PY/DATABANK.py -> /Programs/DATABANK SKIP TXT Processor/DATABANK.py
+  Evidence: headers identify DATABANK V5.2.1 and V4; both process SKIP TXT records and write to the input - databank Excel sheet. Kept as distinct version files.
+- /PY/OCR_SCANNER_PARTE_DEMANDANTE.py -> /Programs/C-ROOT Master/OCR_SCANNER_PARTE_DEMANDANTE.py
+  Evidence: script explicitly states compatibility with C-ROOT MASTER, uses its current working directory, and stores outputs under _C-ROOT ARCHIVE. This is a MASTER-launched utility, not a claim that it is an import dependency.
+- /PYW/generar_notas_investigacion.pyw -> /Programs/GASPAR Research Note Generator/generar_notas_investigacion.pyw
+  Evidence: standalone research-note generator; reads case/investigation Excel sources and generates investigation notes. Kept .pyw extension.
+
+GENERIC IMAGE RENAMES (4)
+- /PNG/chart-1.png -> /PNG/RESUMEN SENTENCIA - (Balance actual y desglose).png
+  Evidence: visible image is a sentence summary with principal, interest, costs, fees and current balance.
+- /PNG/chart-2.png -> /PNG/ESTADO DE CUENTA - (Resumen de sentencia y datos generales).png
+  Evidence: visible image is an account statement with general case/creditor information and sentence summary.
+- /PNG/chart-3.png -> /PNG/WORD MAIL MERGE - (Conditional IF field configuration).png
+  Evidence: visible Word field dialog shows IF field-code configuration over a legal document.
+- /PNG/chart-4.png -> /PNG/WORD MAIL MERGE - (MERGEFIELD conditional formatting).png
+  Evidence: visible Word document shows a conditional MERGEFIELD expression.
+- Correction: the list above contains FOUR renamed images, each destination was confirmed by Library mutation response.
+
+PENDING / LEFT IN PLACE
+- /PY/DATABANK.py and DATABANK(1).py are now grouped as two versions of one SKIP TXT processor family; no claim of binary identity.
+- OCR_SCANNER_PARTE_DEMANDANTE.py is grouped with C-ROOT Master because its own header declares MASTER launch compatibility; runtime import relationship was not tested.
+- No evidence yet to assign any remaining unrelated modules to a program. Files not moved solely by generic filename or thematic guess.
+- Other chart-N image variants remain untouched; only four individually inspected images were renamed. Their content may differ.
+- ZIP files were used only as contextual evidence in prior organization; no ZIP was extracted in this run.
+- No hash-based duplicate audit performed.
+- No Python import/runtime tests performed.
+
+VERIFICATION
+- All 11 file moves returned status=succeeded with exact destination paths.
+- All 4 image renames returned status=succeeded with exact final paths.
+- All 6 folder creation operations returned status=succeeded.
+- /PY was re-listed after moves and contained only OCR_SCANNER_PARTE_DEMANDANTE.py before that final move; no files remained there after the move was confirmed.
+- /PYW contained only generar_notas_investigacion.pyw before its move; it was moved successfully.
+- No files deleted or overwritten. Existing names and file extensions were preserved except the four descriptive PNG basename changes.
+- No new package files were synthesized; no empty __init__.py was created.
+
+TOTAL OPERATIONS
+- 6 folders created
+- 11 files moved
+- 4 files renamed
+- 0 deletions
+- 0 overwrites

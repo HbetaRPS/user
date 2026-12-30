@@ -1,0 +1,70 @@
+gaspar os es un proyecto en desarollo
+
+no es un true os porque no tiene kernel
+
+es "conceptual" 
+
+la idea es un software de batch operator
+
+especificamente diseñado para legal and tech uses cases, 
+
+te permite entonces, mantener workers simples, mantener controladores simples, mantener buscadores simples, y mantener bases de datos fixed, con uno o dos layers above it
+
+porque? 
+
+
+Quiero que el deep database sea el maestro, esos datos no se cambian para nadie, 
+
+luego tenemos el middle layer database, ese middle layer puedes editarlo todo lo que tu quieras, pero nunca va a afectar el deep layer, 
+
+
+so se ve asi
+
+
+windows dir/ 
+deep layer
+middle layer
+custom file explorer
+
+el custom file explorer visualiza el middle layer atraves de un custom probe/filtering layer
+
+asi que queda
+
+windows dir/
+deep layer
+middle layer
+filtering layer
+custom file explorer
+
+asi el filtering layer puede guardar "lite" custom presets sin alterar el middle layer, el "middle layer" es donde vive el os, y esa es una vista rediseñada del db, mientras que el db es un filepath resolver, su trabajo no es mantener los archivos vivos, es poder resolver los broken paths del middle layer con un scan
+
+
+POR LO QUE CADA archivo que el db lee
+
+Debe ser registrado con su path y un codigo, la logica del filepath resolver no la tengo muy definida, no pienso que eso sea de suma importancia ahora, pienso que es mas importante tener un "ghost" path para construir el middle layer, y que el middle layer nunca edite el windows dir/ , asi si alguien le cambia el nombre a un archivo en el middle layer, el db no tiene porque saber eso, y el windows dir/ nunca se ve afectado. es basicamente un sistema de lectura y escritura virtualizado, pero eso solo funciona para file name, file path, file properties, y cosas que no editen el file como tal. de tal form que el file sigue siendo launchable desde el mismo middle layer. (ahi es donde entra el path resolver db) 
+
+el filtering layer viene con el objetivo de poder filtrar el middle layer, porque si, puedes cambiar el nombre, editar, y hasta hide de view, pero que controla eso? el middle layer se puede editar si, pero debe haber un filtro, para los estados de cambio sencillos versus los complejos del middle layer. 
+
+
+Mover un archivo y cambiarle el nombre no debe ser del middle layer, eso del filtro. 
+
+Pedirle que agregue metada, que resuelve los paths para missing files, eso si es trabajo del middle layer, el db esta ahi para scannear dir/ y traducir filepath, filename a - MFILENUMBER (el mfile number si un numero arbitrario asignado por el middle layer) 
+
+De esa forma, middle layer no hace 100,0000 request para su database, hace 5 en batches de 1,000
+
+edita el metada
+
+y mantiene un registro con el path resolver
+
+filtering layer toma esos rows y decide que hacer con ellos
+
+Explorer visualiza el filtering layer
+
+en esa
+
+
+abro el explorer
+
+le digo al launcher, guarda estos py en mi lista de favorites, y los tengo ahi, un dia le digo remove py from favorites, no edita el middle layer o el db, el py sigue existiendo y resolving
+
+si le digo al explorer "borra" este, no lo borro, sigue existiendo, yo solo lo quite de mi vista en ese filtro porque la funcionalidad no resolvia lo que necesitaba

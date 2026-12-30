@@ -1,0 +1,489 @@
+Option Explicit
+
+'==================================================================
+' FindMyFilesv7_copilot
+' Adds support for scanning MULTIPLE search folders in one run.
+'
+' Key changes vs v5:
+'   1. Asks how many search folders to scan (1-5). Blank or 0
+'      defaults to 1. Values above 5 are capped at 5.
+'   2. Shows the folder picker that many times (once per folder)
+'      and combines the results of all of them into a single file
+'      list before matching runs - the matching logic itself is
+'      unchanged.
+'   3. Explorer windows are closed for every selected search folder
+'      plus the save folder, same protection as v5.
+'
+' Carried over from v5/v4:
+'   - "dir /s /b" shelled enumeration per folder (fast vs FSO).
+'   - BaseName-first candidate filtering per row.
+'   - Calculation/Events suspended during the run.
+'
+' Confirmed by testing: saving to a local (non-OneDrive) folder
+' resolves the Explorer crash, since OneDrive no longer has to
+' download/reupload during the copy step. Point SaveFolder at a
+' local drive (e.g. C:\) when running this.
+'==================================================================
+
+Sub FindMyFilesv8_Codex()
+
+    Dim ws As Worksheet
+    Dim SearchFolders() As String
+    Dim NumFolders As Long
+    Dim CountInput As String
+    Dim fIdx As Long
+    Dim SaveFolder As String
+    Dim AllFiles() As String
+    Dim FileCount As Long
+    Dim FilesCap As Long
+    Dim Chunk() As String
+    Dim ChunkCount As Long
+    Dim j As Long
+    Dim lastRow As Long
+    Dim LastCol As Long
+    Dim r As Long, c As Long, i As Long, k As Long
+    Dim BaseName As String
+    Dim NormBase As String
+    Dim HeaderText As String
+    Dim MissingList As String
+    Dim TxtFile As Integer
+    Dim StartTime As Double
+    Dim OriginalCalc As XlCalculation
+    Dim CandIdx() As Long
+    Dim CandCount As Long
+    Dim Found As Boolean
+    Dim MatchCounter As Long
+    Dim NumList As String
+    Dim fullPath As String
+    Dim fileOnly As String
+    Dim NumFound As Long
+    Dim NewFileName As String
+
+    Set ws = ActiveSheet
+
+    ' --- Ask how many search folders to scan (1-5, default 1) ---
+    CountInput = InputBox("¿En cuántas carpetas quieres buscar? (1-5)", "Cantidad de carpetas", "1")
+
+    If Trim(CountInput) = "" Then
+        NumFolders = 1
+    ElseIf Not IsNumeric(CountInput) Then
+        NumFolders = 1
+    Else
+        NumFolders = CLng(Val(CountInput))
+        If NumFolders <= 0 Then NumFolders = 1
+        If NumFolders > 5 Then NumFolders = 5
+    End If
+
+    ReDim SearchFolders(0 To NumFolders - 1)
+
+    For fIdx = 0 To NumFolders - 1
+        With Application.FileDialog(msoFileDialogFolderPicker)
+            .Title = "?? CARPETA DE BÚSQUEDA " & (fIdx + 1) & " de " & NumFolders
+            If .Show <> -1 Then Exit Sub
+            SearchFolders(fIdx) = .SelectedItems(1)
+        End With
+    Next fIdx
+
+    MsgBox "?? Ahora vas a seleccionar la CARPETA DE DESTINO" & vbCrLf & _
+           "(donde se van a guardar los archivos encontrados)", vbInformation, "Carpeta de Destino"
+
+    With Application.FileDialog(msoFileDialogFolderPicker)
+        .Title = "?? ¿DÓNDE QUIERES GUARDAR? / WHERE DO YOU WANT TO SAVE?"
+        If .Show <> -1 Then Exit Sub
+        SaveFolder = .SelectedItems(1)
+    End With
+
+    If Right(SaveFolder, 1) <> "\" Then SaveFolder = SaveFolder & "\"
+
+    ' Close any open Explorer windows pointed at these folders so they
+    ' don't accumulate a backlog of file-system notifications while the
+    ' macro runs.
+    For fIdx = 0 To NumFolders - 1
+        CloseExplorerWindowsForPath SearchFolders(fIdx)
+    Next fIdx
+    CloseExplorerWindowsForPath SaveFolder
+
+    OriginalCalc = Application.Calculation
+    StartTime = Timer
+
+    On Error GoTo CleanFail
+
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+
+    ' --- Enumerate each search folder and combine into one list ---
+    FileCount = 0
+    FilesCap = 10000
+    ReDim AllFiles(0 To FilesCap - 1)
+
+    For fIdx = 0 To NumFolders - 1
+
+        GetAllFilesFast SearchFolders(fIdx), Chunk, ChunkCount
+
+        For j = 0 To ChunkCount - 1
+            If FileCount > UBound(AllFiles) Then
+                FilesCap = FilesCap * 2
+                ReDim Preserve AllFiles(0 To FilesCap - 1)
+            End If
+            AllFiles(FileCount) = Chunk(j)
+            FileCount = FileCount + 1
+        Next j
+
+    Next fIdx
+
+    If FileCount > 0 Then
+        ReDim Preserve AllFiles(0 To FileCount - 1)
+    Else
+        ReDim AllFiles(0 To 0)
+    End If
+
+    lastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+    LastCol = ws.Cells(1, ws.COLUMNS.Count).End(xlToLeft).Column
+
+    MissingList = ""
+
+    ws.Range(ws.Cells(2, 3), ws.Cells(lastRow, LastCol)).Interior.Pattern = xlNone
+
+    For r = 2 To lastRow
+
+        BaseName = Trim(CStr(ws.Cells(r, 1).value))
+        If BaseName = "" Then GoTo NextRow
+
+        NormBase = NormalizeText(BaseName)
+
+        ' Build this row's candidate file list ONCE (not once per column)
+        CandCount = 0
+        If FileCount > 0 Then
+            ReDim CandIdx(0 To FileCount - 1)
+            For i = 0 To FileCount - 1
+                If InStr(1, NormalizeText(GetFileOnly(AllFiles(i))), NormBase, vbTextCompare) > 0 Then
+                    CandIdx(CandCount) = i
+                    CandCount = CandCount + 1
+                End If
+            Next i
+        End If
+
+        If CandCount > 0 Then ReDim Preserve CandIdx(0 To CandCount - 1)
+
+        For c = 3 To LastCol
+
+            If UCase(Trim(CStr(ws.Cells(r, c).value))) <> "X" Then GoTo NextColumn
+
+            HeaderText = UCase(Trim(CStr(ws.Cells(1, c).value)))
+            Found = False
+            MatchCounter = 0
+            NumList = ""
+
+            For k = 0 To CandCount - 1
+
+                fullPath = AllFiles(CandIdx(k))
+                fileOnly = GetFileOnly(fullPath)
+
+                If HeaderText = "NUM" Then
+
+                    NumFound = ExtractNumber1To25(fileOnly)
+
+                    If NumFound >= 1 And NumFound <= 25 Then
+                        Found = True
+
+                        If InStr("," & NumList & ",", "," & NumFound & ",") = 0 Then
+                            If Len(NumList) > 0 Then NumList = NumList & ","
+                            NumList = NumList & NumFound
+                        End If
+
+                        NewFileName = Format(r - 1, "00") & "_" & BaseName & "_" & _
+                                      Format(c - 2, "00") & "_NUM_" & NumFound & "." & GetExtension(fileOnly)
+
+                        SafeCopy fullPath, SaveFolder & NewFileName
+                    End If
+
+                Else
+
+                    If InStr(1, NormalizeText(fileOnly), NormBase & NormalizeText(HeaderText), vbTextCompare) > 0 Then
+                        Found = True
+                        MatchCounter = MatchCounter + 1
+                        NewFileName = BuildFileName(r, c, BaseName, HeaderText, MatchCounter, fileOnly)
+                        SafeCopy fullPath, SaveFolder & NewFileName
+                    End If
+
+                End If
+
+            Next k
+
+            If Found Then
+                If HeaderText = "NUM" Then ws.Cells(r, c).value = NumList
+                ws.Cells(r, c).Interior.Color = RGB(146, 208, 80)
+            Else
+                ws.Cells(r, c).Interior.Color = RGB(255, 0, 0)
+                MissingList = MissingList & BaseName & " - " & HeaderText & vbCrLf
+            End If
+
+NextColumn:
+        Next c
+
+        If r Mod 5 = 0 Then DoEvents
+
+NextRow:
+    Next r
+
+    If MissingList <> "" Then
+        TxtFile = FreeFile
+        Open SaveFolder & "MissingFiles.txt" For Output As #TxtFile
+        Print #TxtFile, "FILES NOT FOUND"
+        Print #TxtFile, String(50, "=")
+        Print #TxtFile, MissingList
+        Close #TxtFile
+    End If
+
+CleanExit:
+
+    Application.ScreenUpdating = True
+    Application.Calculation = OriginalCalc
+    Application.EnableEvents = True
+
+    MsgBox "Completed in " & Format(Timer - StartTime, "0.0") & " seconds" & vbCrLf & _
+           "Folders searched: " & NumFolders & vbCrLf & _
+           "Files scanned: " & FileCount, vbInformation
+
+    ' Abrir File Explorer en la carpeta de destino
+    CreateObject("WScript.Shell").Run "explorer.exe """ & SaveFolder & """"
+
+    ' Abrir MissingFiles.txt si existe
+    If Dir(SaveFolder & "MissingFiles.txt") <> "" Then
+        CreateObject("WScript.Shell").Run _
+            "notepad.exe """ & SaveFolder & "MissingFiles.txt"""
+    End If
+
+    Exit Sub
+
+CleanFail:
+    Application.ScreenUpdating = True
+    Application.Calculation = OriginalCalc
+    Application.EnableEvents = True
+    MsgBox "Error " & Err.Number & ": " & Err.Description, vbExclamation
+End Sub
+
+'------------------------------------------------------------------
+' Fast enumeration via shelled-out "dir /s /b" instead of recursive
+' FileSystemObject calls. Writes listing to a temp file, reads it
+' back, filters to allowed extensions.
+'------------------------------------------------------------------
+Sub GetAllFilesFast(ByVal folderPath As String, ByRef AllFiles() As String, ByRef FileCount As Long)
+
+    Dim WSh As Object
+    Dim TempFile As String
+    Dim sCmd As String
+    Dim Ff As Integer
+    Dim sLine As String
+    Dim Temp() As String
+    Dim Cap As Long
+
+    Set WSh = CreateObject("WScript.Shell")
+    TempFile = Environ("TEMP") & "\filelist_" & Format(Now, "yyyymmddhhnnss") & ".txt"
+
+    sCmd = "cmd /c dir " & Chr(34) & folderPath & Chr(34) & " /b /s /a-d > " & Chr(34) & TempFile & Chr(34)
+
+    WSh.Run sCmd, 0, True   ' 0 = hidden window, True = wait for completion
+
+    FileCount = 0
+    Cap = 10000
+    ReDim Temp(0 To Cap - 1)
+
+    If Dir(TempFile) <> "" Then
+
+        Ff = FreeFile
+        Open TempFile For Input As #Ff
+
+        Do While Not EOF(Ff)
+            Line Input #Ff, sLine
+            If Len(sLine) > 0 Then
+                If IsAllowedFile(sLine) Then
+                    If FileCount > UBound(Temp) Then
+                        Cap = Cap * 2
+                        ReDim Preserve Temp(0 To Cap - 1)
+                    End If
+                    Temp(FileCount) = sLine
+                    FileCount = FileCount + 1
+                End If
+            End If
+        Loop
+
+        Close #Ff
+
+        On Error Resume Next
+        Kill TempFile
+        On Error GoTo 0
+
+    End If
+
+    If FileCount > 0 Then
+        ReDim Preserve Temp(0 To FileCount - 1)
+    Else
+        ReDim Temp(0 To 0)
+    End If
+
+    AllFiles = Temp
+
+End Sub
+
+'------------------------------------------------------------------
+' Closes any open File Explorer windows currently browsing TargetPath
+' or a subfolder of it. Does NOT kill explorer.exe / the taskbar -
+' only closes matching folder-browser windows.
+'------------------------------------------------------------------
+Sub CloseExplorerWindowsForPath(ByVal TargetPath As String)
+
+    Dim ShellApp As Object
+    Dim Wnds As Object
+    Dim w As Object
+    Dim i As Long
+    Dim WinPath As String
+    Dim CleanTarget As String
+
+    CleanTarget = TargetPath
+    If Right(CleanTarget, 1) = "\" Then CleanTarget = Left(CleanTarget, Len(CleanTarget) - 1)
+
+    On Error Resume Next
+
+    Set ShellApp = CreateObject("Shell.Application")
+    Set Wnds = ShellApp.Windows
+
+    If Not Wnds Is Nothing Then
+
+        For i = Wnds.Count - 1 To 0 Step -1
+
+            Set w = Nothing
+            Set w = Wnds.item(i)
+
+            If Not w Is Nothing Then
+
+                WinPath = ""
+                WinPath = w.Document.Folder.Self.Path
+
+                If Len(WinPath) > 0 Then
+                    If LCase(Left(WinPath, Len(CleanTarget))) = LCase(CleanTarget) Then
+                        w.Quit
+                    End If
+                End If
+
+            End If
+
+        Next i
+
+    End If
+
+    On Error GoTo 0
+
+    ' brief pause so Explorer settles before the macro starts touching files
+    Application.Wait Now + TimeSerial(0, 0, 1)
+
+End Sub
+
+Sub SafeCopy(ByVal SourcePath As String, ByVal DestPath As String)
+    On Error Resume Next
+    FileCopy SourcePath, DestPath
+    On Error GoTo 0
+End Sub
+
+Function GetFileOnly(ByVal fullPath As String) As String
+    GetFileOnly = Mid(fullPath, InStrRev(fullPath, "\") + 1)
+End Function
+
+Function BuildFileName( _
+    ByVal RowNum As Long, _
+    ByVal colNum As Long, _
+    ByVal BaseName As String, _
+    ByVal HeaderText As String, _
+    ByVal MatchNo As Long, _
+    ByVal OriginalFile As String) As String
+
+    Dim Ext As String
+    Ext = GetExtension(OriginalFile)
+
+    If MatchNo = 1 Then
+        BuildFileName = Format(RowNum - 1, "00") & "_" & BaseName & "_" & _
+                         Format(colNum - 2, "00") & "_" & HeaderText & "." & Ext
+    Else
+        BuildFileName = Format(RowNum - 1, "00") & "_" & BaseName & "_" & _
+                         Format(colNum - 2, "00") & "_" & HeaderText & "_" & MatchNo & "." & Ext
+    End If
+
+End Function
+
+Function GetExtension(ByVal fileName As String) As String
+    GetExtension = Mid(fileName, InStrRev(fileName, ".") + 1)
+End Function
+
+Function NormalizeText(ByVal txt As String) As String
+    txt = UCase(txt)
+    txt = Replace(txt, " ", "")
+    txt = Replace(txt, "-", "")
+    txt = Replace(txt, "_", "")
+    txt = Replace(txt, ".", "")
+    txt = Replace(txt, "(", "")
+    txt = Replace(txt, ")", "")
+    NormalizeText = txt
+End Function
+
+Function ExtractNumber1To25(ByVal fileName As String) As Long
+
+    Dim RE As Object
+    Dim Matches As Object
+    Dim i As Long
+    Dim N As Long
+    Dim CleanName As String
+
+    CleanName = UCase(fileName)
+
+    Set RE = CreateObject("VBScript.RegExp")
+    RE.Global = True
+    RE.IgnoreCase = True
+
+    ' Eliminar cualquier FDP-xxxxx
+    RE.Pattern = "FDP-\d+"
+    CleanName = RE.Replace(CleanName, "")
+
+    ' Buscar los numeros restantes
+    RE.Pattern = "\d+"
+
+    If RE.Test(CleanName) Then
+
+        Set Matches = RE.Execute(CleanName)
+
+        For i = 0 To Matches.Count - 1
+
+            N = CLng(Matches(i).value)
+
+            If N >= 1 And N <= 25 Then
+                ExtractNumber1To25 = N
+                Exit Function
+            End If
+
+        Next i
+
+    End If
+
+    ExtractNumber1To25 = 0
+
+End Function
+
+Function IsAllowedFile(ByVal fileName As String) As Boolean
+
+    Dim Ext As String
+    Ext = LCase(GetExtension(fileName))
+
+    Select Case Ext
+        Case "doc", "docx", "xls", "xlsx", "xlsm", "txt", "csv"
+            IsAllowedFile = False
+        Case Else
+            IsAllowedFile = True
+    End Select
+
+End Function
+
+
+
+
+
+

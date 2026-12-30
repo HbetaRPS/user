@@ -1,0 +1,160 @@
+
+/* ============================================================
+   GASPAR OS | CUSTOM NEW TAB BUTTONS
+   FILE: styles.css
+   VERSION: 1.0.0
+   AUTHOR: Hamilton R. Betancourt
+   AGENT: ChatGPT OpenAI
+   ============================================================ */
+
+/* -- BUTTON GROUP -- */
+
+.cntb-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 360px;
+    margin: 18px auto 0;
+    gap: 10px;
+}
+
+.cntb-divider {
+    width: 100%;
+    height: 1px;
+    background: var(--background-modifier-border);
+    margin: 8px 0;
+}
+
+.cntb-buttons {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    gap: 8px;
+}
+
+/* -- CUSTOM BUTTON -- */
+
+.cntb-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 36px;
+    padding: 8px 14px;
+
+    color: var(--text-normal);
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--button-radius, 6px);
+
+    font-size: var(--font-ui-small);
+    font-weight: var(--font-medium);
+
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+}
+
+.cntb-button:hover {
+    background: var(--background-modifier-hover);
+    border-color: var(--interactive-accent);
+}
+
+.cntb-button:active {
+    background: var(--background-modifier-active-hover);
+}
+
+.cntb-button:focus-visible {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: 3px;
+}
+
+.cntb-button:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+.cntb-button svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+/* -- SETTINGS -- */
+
+.cntb-settings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.cntb-settings-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-m);
+    background: var(--background-secondary);
+}
+
+.cntb-settings-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.cntb-settings-name {
+    font-weight: var(--font-medium);
+    color: var(--text-normal);
+}
+
+.cntb-settings-folder {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+    overflow-wrap: anywhere;
+}
+
+.cntb-settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.cntb-settings-actions button {
+    min-width: 32px;
+}
+
+/* -- EDITOR MODAL -- */
+
+.cntb-modal .setting-item {
+    border-top: none;
+}
+
+.cntb-modal .modal-button-container {
+    margin-top: 20px;
+}
+
+/* -- RESPONSIVE -- */
+
+@media (max-width: 480px) {
+    .cntb-container {
+        max-width: 100%;
+        padding: 0 12px;
+    }
+
+    .cntb-settings-item {
+        flex-wrap: wrap;
+    }
+}
+
+/* -- ACCESSIBILITY -- */
+
+@media (prefers-reduced-motion: reduce) {
+    .cntb-button {
+        transition: none;
+    }
+}

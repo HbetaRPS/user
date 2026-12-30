@@ -1,0 +1,7 @@
+things to do 
+
+
+NOTIFICACION DE SALDO PATRONO ELIZABETH FRIAS
+
+CARTA DE COBRO RODULFO
+Hablar con jorge sobre el jueves

@@ -1,0 +1,973 @@
+
+# =============================================================================
+# SCRIPT: Outlook_Grupos_Contactos.py
+# VERSION: 2.0.0
+# INSTALACIÓN: py -m pip install pywin32
+# EJECUCIÓN:   py Outlook_Grupos_Contactos.py
+#
+# Requisitos: Windows, Python 3.10+ y Outlook clásico configurado.
+# El nuevo Outlook no admite automatización COM.
+#
+# FUNCIONES:
+#   - Exportar integrantes y campos de contactos a CSV.
+#   - Actualizar contactos existentes mediante EntryID/StoreID o correo.
+#   - Crear contactos faltantes cuando sea necesario.
+#   - Sincronizar integrantes o solamente sumar.
+#   - Simulación, respaldos y registro de resultados.
+# =============================================================================
+
+import csv
+import queue
+import threading
+import traceback
+from datetime import datetime
+from pathlib import Path
+import tkinter as tk
+from tkinter import ttk, filedialog, simpledialog, messagebox
+
+import pythoncom
+import win32com.client
+
+
+# =============================================================================
+# -- CONFIGURACIÓN --
+# =============================================================================
+
+TITULO = "Outlook clásico — Editor de contactos por grupos"
+CARPETA_RESPALDOS = Path(__file__).resolve().parent / "respaldos"
+CONTACTS_FOLDER = 10
+CLASS_CONTACT = 40
+CLASS_DISTLIST = 69
+OL_DISTRIBUTION_LIST = 7
+CSV_ENCODING = "utf-8-sig"
+
+CSV_FIELDS = [
+    "Nombre",
+    "Correo",
+    "Empresa",
+    "Departamento",
+    "Cargo",
+    "TelefonoTrabajo",
+    "TelefonoMovil",
+    "Oficina",
+    "ContactEntryID",
+    "ContactStoreID",
+]
+
+# Propiedades del ContactItem de Outlook.
+CONTACT_PROPERTIES = {
+    "Empresa": "CompanyName",
+    "Departamento": "Department",
+    "Cargo": "JobTitle",
+    "TelefonoTrabajo": "BusinessTelephoneNumber",
+    "TelefonoMovil": "MobileTelephoneNumber",
+    "Oficina": "OfficeLocation",
+}
+
+
+# =============================================================================
+# -- UTILIDADES --
+# =============================================================================
+
+def conectar_outlook():
+    app = win32com.client.Dispatch("Outlook.Application")
+    ns = app.GetNamespace("MAPI")
+    carpeta = ns.GetDefaultFolder(CONTACTS_FOLDER)
+    return app, ns, carpeta
+
+
+def texto(objeto, propiedad, predeterminado=""):
+    try:
+        valor = getattr(objeto, propiedad)
+        return str(valor or "").strip()
+    except Exception:
+        return predeterminado
+
+
+def normalizar_correo(correo):
+    return str(correo or "").strip().casefold()
+
+
+def correo_contacto(contacto):
+    # Email1Address es el correo principal del ContactItem.
+    return texto(contacto, "Email1Address")
+
+
+def correo_recipient(rec):
+    """Obtiene SMTP cuando sea posible; utiliza Address como alternativa."""
+    try:
+        entrada = rec.AddressEntry
+        try:
+            usuario = entrada.GetExchangeUser()
+            if usuario:
+                smtp = texto(usuario, "PrimarySmtpAddress")
+                if smtp:
+                    return smtp
+        except Exception:
+            pass
+
+        try:
+            contacto = entrada.GetContact()
+            if contacto:
+                smtp = correo_contacto(contacto)
+                if smtp:
+                    return smtp
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+    return texto(rec, "Address")
+
+
+def nombre_recipient(rec):
+    """Evita usar una dirección como nombre si existe un nombre descriptivo."""
+    try:
+        entrada = rec.AddressEntry
+        try:
+            contacto = entrada.GetContact()
+            if contacto:
+                nombre = texto(contacto, "FullName")
+                if nombre:
+                    return nombre
+        except Exception:
+            pass
+
+        nombre = texto(entrada, "Name")
+        if nombre and "@" not in nombre:
+            return nombre
+    except Exception:
+        pass
+
+    nombre = texto(rec, "Name")
+    correo = correo_recipient(rec)
+    return nombre if nombre and "@" not in nombre else correo
+
+
+def leer_datos_contacto(contacto):
+    fila = {
+        "Nombre": texto(contacto, "FullName"),
+        "Correo": correo_contacto(contacto),
+        "Empresa": texto(contacto, "CompanyName"),
+        "Departamento": texto(contacto, "Department"),
+        "Cargo": texto(contacto, "JobTitle"),
+        "TelefonoTrabajo": texto(contacto, "BusinessTelephoneNumber"),
+        "TelefonoMovil": texto(contacto, "MobileTelephoneNumber"),
+        "Oficina": texto(contacto, "OfficeLocation"),
+        "ContactEntryID": texto(contacto, "EntryID"),
+        "ContactStoreID": "",
+    }
+
+    try:
+        fila["ContactStoreID"] = texto(contacto.Parent, "StoreID")
+    except Exception:
+        pass
+
+    return fila
+
+
+def escribir_csv(ruta, filas):
+    with open(ruta, "w", newline="", encoding=CSV_ENCODING) as archivo:
+        escritor = csv.DictWriter(archivo, fieldnames=CSV_FIELDS)
+        escritor.writeheader()
+        for fila in filas:
+            escritor.writerow({
+                campo: fila.get(campo, "")
+                for campo in CSV_FIELDS
+            })
+
+
+def leer_csv(ruta):
+    filas = []
+    vistos = set()
+
+    with open(ruta, "r", newline="", encoding=CSV_ENCODING) as archivo:
+        lector = csv.DictReader(archivo)
+        columnas = {
+            str(c or "").strip() for c in (lector.fieldnames or [])
+        }
+
+        if "Correo" not in columnas:
+            raise ValueError('Falta la columna obligatoria "Correo".')
+
+        if "Nombre" not in columnas:
+            raise ValueError('Falta la columna obligatoria "Nombre".')
+
+        for numero, fila in enumerate(lector, start=2):
+            fila = {
+                str(k or "").strip(): str(v or "").strip()
+                for k, v in fila.items() if k is not None
+            }
+
+            correo = normalizar_correo(fila.get("Correo"))
+            if not correo or correo in vistos:
+                continue
+
+            vistos.add(correo)
+            fila["Correo"] = correo
+            fila["_fila"] = numero
+            filas.append(fila)
+
+    return filas
+
+
+def obtener_grupos(carpeta):
+    grupos = []
+    items = carpeta.Items
+
+    for i in range(1, items.Count + 1):
+        try:
+            item = items.Item(i)
+            if int(item.Class) == CLASS_DISTLIST:
+                grupos.append({
+                    "nombre": texto(item, "DLName") or "(Sin nombre)",
+                    "entry_id": texto(item, "EntryID"),
+                    "store_id": texto(carpeta, "StoreID"),
+                })
+        except Exception:
+            continue
+
+    grupos.sort(key=lambda g: g["nombre"].casefold())
+    return grupos
+
+
+def buscar_grupo(carpeta, referencia):
+    for i in range(1, carpeta.Items.Count + 1):
+        try:
+            item = carpeta.Items.Item(i)
+            if texto(item, "EntryID") == referencia["entry_id"]:
+                if int(item.Class) == CLASS_DISTLIST:
+                    return item
+        except Exception:
+            continue
+
+    raise LookupError("No se encontró el grupo seleccionado.")
+
+
+def obtener_miembros(grupo):
+    """Devuelve miembros indexados por correo normalizado."""
+    resultado = {}
+
+    for i in range(1, int(grupo.MemberCount) + 1):
+        try:
+            rec = grupo.GetMember(i)
+            correo = normalizar_correo(correo_recipient(rec))
+            if not correo:
+                continue
+
+            resultado.setdefault(correo, {
+                "Nombre": nombre_recipient(rec),
+                "Correo": correo,
+                "ContactEntryID": "",
+                "ContactStoreID": "",
+            })
+        except Exception:
+            continue
+
+    return resultado
+
+
+def contacto_por_identificador(ns, entry_id, store_id):
+    if not entry_id or not store_id:
+        return None
+
+    try:
+        contacto = ns.GetItemFromID(entry_id, store_id)
+        if int(contacto.Class) == CLASS_CONTACT:
+            return contacto
+    except Exception:
+        return None
+
+    return None
+
+
+def buscar_contacto_por_correo(carpeta, correo):
+    """Busca solo en la carpeta predeterminada de Contactos."""
+    coincidencias = []
+
+    for i in range(1, carpeta.Items.Count + 1):
+        try:
+            item = carpeta.Items.Item(i)
+            if int(item.Class) != CLASS_CONTACT:
+                continue
+
+            if normalizar_correo(correo_contacto(item)) == correo:
+                coincidencias.append(item)
+        except Exception:
+            continue
+
+    if len(coincidencias) > 1:
+        raise RuntimeError(
+            f"Hay varios contactos con el correo {correo}. "
+            "Se necesita resolver el duplicado manualmente."
+        )
+
+    return coincidencias[0] if coincidencias else None
+
+
+def localizar_contacto(ns, carpeta, fila):
+    contacto = contacto_por_identificador(
+        ns,
+        fila.get("ContactEntryID", ""),
+        fila.get("ContactStoreID", ""),
+    )
+
+    if contacto:
+        correo_actual = normalizar_correo(correo_contacto(contacto))
+        correo_csv = normalizar_correo(fila.get("Correo"))
+
+        # No actualizar un contacto por ID si su correo cambió en el CSV
+        # y el registro ya no coincide con la identidad indicada.
+        if not correo_csv or correo_actual == correo_csv:
+            return contacto
+
+    return buscar_contacto_por_correo(
+        carpeta, normalizar_correo(fila.get("Correo"))
+    )
+
+
+def actualizar_contacto(contacto, fila):
+    """Actualiza únicamente los campos presentes en el CSV."""
+    nombre = fila.get("Nombre", "").strip()
+    if nombre:
+        contacto.FullName = nombre
+
+    correo = normalizar_correo(fila.get("Correo"))
+    if correo:
+        contacto.Email1Address = correo
+
+    for campo_csv, propiedad in CONTACT_PROPERTIES.items():
+        if campo_csv in fila:
+            setattr(contacto, propiedad, fila[campo_csv].strip())
+
+    contacto.Save()
+
+
+def fila_desde_miembro(ns, carpeta, miembro):
+    """Recupera los campos personales cuando el miembro es un contacto."""
+    fila = dict(miembro)
+    contacto = None
+
+    try:
+        contacto = buscar_contacto_por_correo(
+            carpeta, normalizar_correo(miembro["Correo"])
+        )
+    except Exception:
+        raise
+
+    if contacto:
+        fila.update(leer_datos_contacto(contacto))
+
+    # Un miembro de Exchange o una dirección sin ContactItem puede no
+    # tener campos personales editables en la carpeta local.
+    return fila
+
+
+# =============================================================================
+# -- INTERFAZ --
+# =============================================================================
+
+class EditorContactos:
+    def __init__(self, root):
+        self.root = root
+        self.root.title(TITULO)
+        self.root.geometry("1050x730")
+        self.root.minsize(800, 580)
+
+        self.cola = queue.Queue()
+        self.ocupado = False
+        self.grupos = []
+        self.por_etiqueta = {}
+        self.controles = []
+
+        self.modo = tk.StringVar(value="SINCRONIZAR")
+        self.dry_run = tk.BooleanVar(value=False)
+        self.crear_faltantes = tk.BooleanVar(value=True)
+        self.actualizar_contactos = tk.BooleanVar(value=True)
+        self.estado = tk.StringVar(value="Listo.")
+
+        self._construir_ui()
+        self.root.after(100, self._procesar_cola)
+        self.refrescar()
+
+    def _construir_ui(self):
+        principal = ttk.Frame(self.root, padding=12)
+        principal.pack(fill="both", expand=True)
+
+        ttk.Label(
+            principal,
+            text="Editor de contactos por grupos",
+            font=("Segoe UI", 15, "bold"),
+        ).pack(anchor="w", pady=(0, 10))
+
+        marco = ttk.LabelFrame(principal, text="Grupo de contactos", padding=8)
+        marco.pack(fill="x", pady=(0, 8))
+
+        self.combo = ttk.Combobox(marco, state="readonly", width=55)
+        self.combo.pack(side="left", fill="x", expand=True, padx=(0, 8))
+
+        self.btn_refrescar = ttk.Button(
+            marco, text="Refrescar lista", command=self.refrescar
+        )
+        self.btn_refrescar.pack(side="left")
+
+        fila = ttk.Frame(principal)
+        fila.pack(fill="x", pady=(0, 8))
+
+        self.btn_crear = ttk.Button(
+            fila, text="Crear grupo nuevo", command=self.crear_grupo
+        )
+        self.btn_crear.pack(side="left", padx=(0, 8))
+
+        self.btn_exportar = ttk.Button(
+            fila, text="Exportar grupo a CSV", command=self.exportar
+        )
+        self.btn_exportar.pack(side="left", padx=(0, 8))
+
+        self.btn_importar = ttk.Button(
+            fila, text="Importar / actualizar", command=self.importar
+        )
+        self.btn_importar.pack(side="left")
+
+        opciones = ttk.LabelFrame(
+            principal, text="Importación", padding=8
+        )
+        opciones.pack(fill="x", pady=(0, 8))
+
+        ttk.Radiobutton(
+            opciones, text="SINCRONIZAR integrantes",
+            variable=self.modo, value="SINCRONIZAR",
+        ).grid(row=0, column=0, sticky="w", padx=(0, 14))
+
+        ttk.Radiobutton(
+            opciones, text="SUMAR integrantes",
+            variable=self.modo, value="SUMAR",
+        ).grid(row=0, column=1, sticky="w", padx=(0, 14))
+
+        ttk.Checkbutton(
+            opciones,
+            text="Simulación (no modificar Outlook)",
+            variable=self.dry_run,
+        ).grid(row=1, column=0, sticky="w", pady=(8, 0))
+
+        ttk.Checkbutton(
+            opciones,
+            text="Actualizar campos de contactos existentes",
+            variable=self.actualizar_contactos,
+        ).grid(row=1, column=1, sticky="w", pady=(8, 0))
+
+        ttk.Checkbutton(
+            opciones,
+            text="Crear contactos que no existan",
+            variable=self.crear_faltantes,
+        ).grid(row=2, column=0, sticky="w", pady=(8, 0))
+
+        ttk.Label(
+            opciones,
+            text="Los campos vacíos del CSV se aplican como valores vacíos "
+                 "cuando se actualiza un contacto.",
+            wraplength=900,
+        ).grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
+
+        self.progreso = ttk.Progressbar(
+            principal, mode="determinate", maximum=100
+        )
+        self.progreso.pack(fill="x", pady=(0, 4))
+
+        ttk.Label(principal, textvariable=self.estado).pack(anchor="w")
+
+        marco_log = ttk.LabelFrame(
+            principal, text="Registro de operaciones", padding=6
+        )
+        marco_log.pack(fill="both", expand=True, pady=(8, 0))
+
+        self.log = tk.Text(
+            marco_log, wrap="word", height=18,
+            state="disabled", font=("Consolas", 9),
+        )
+        scroll = ttk.Scrollbar(
+            marco_log, orient="vertical", command=self.log.yview
+        )
+        self.log.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.log.pack(side="left", fill="both", expand=True)
+
+        self.controles = [
+            self.combo, self.btn_refrescar, self.btn_crear,
+            self.btn_exportar, self.btn_importar,
+        ]
+
+    def loguear(self, mensaje):
+        hora = datetime.now().strftime("%H:%M:%S")
+        self.log.configure(state="normal")
+        self.log.insert("end", f"[{hora}] {mensaje}\n")
+        self.log.see("end")
+        self.log.configure(state="disabled")
+
+    def seleccionar_grupo(self):
+        grupo = self.por_etiqueta.get(self.combo.get())
+        if not grupo:
+            messagebox.showwarning(
+                "Grupo requerido", "Selecciona un grupo.",
+                parent=self.root,
+            )
+            return None
+        return dict(grupo)
+
+    def iniciar(self, descripcion, funcion, *args):
+        if self.ocupado:
+            return
+
+        self.ocupado = True
+        self.progreso["value"] = 0
+        self.estado.set(descripcion)
+        for control in self.controles:
+            control.configure(state="disabled")
+        self.loguear(descripcion)
+
+        def trabajador():
+            pythoncom.CoInitialize()
+            try:
+                resultado = funcion(*args)
+                self.cola.put(("resultado", resultado))
+            except Exception as exc:
+                self.cola.put((
+                    "error",
+                    f"{exc}\n\n{traceback.format_exc()}",
+                ))
+            finally:
+                pythoncom.CoUninitialize()
+
+        threading.Thread(target=trabajador, daemon=True).start()
+
+    def _procesar_cola(self):
+        try:
+            while True:
+                tipo, datos = self.cola.get_nowait()
+
+                if tipo == "log":
+                    self.loguear(datos)
+
+                elif tipo == "progreso":
+                    actual, total, texto_estado = datos
+                    self.progreso["value"] = (
+                        int(actual * 100 / total) if total else 0
+                    )
+                    self.estado.set(texto_estado)
+
+                elif tipo == "confirmar":
+                    pregunta, evento, respuesta = datos
+                    respuesta["ok"] = messagebox.askyesno(
+                        "Confirmar operación", pregunta, parent=self.root
+                    )
+                    evento.set()
+
+                elif tipo == "lista":
+                    self.grupos = datos
+                    self.actualizar_combo()
+                    self._terminar()
+                    self.loguear(f"Grupos disponibles: {len(datos)}")
+
+                elif tipo == "resultado":
+                    self._terminar()
+                    for linea in datos.get("log", []):
+                        self.loguear(linea)
+                    if datos.get("refrescar"):
+                        self.refrescar()
+
+                elif tipo == "error":
+                    self._terminar()
+                    self.loguear("ERROR: " + datos)
+                    messagebox.showerror(
+                        "Error",
+                        datos.split("\n\n", 1)[0],
+                        parent=self.root,
+                    )
+        except queue.Empty:
+            pass
+
+        self.root.after(100, self._procesar_cola)
+
+    def _terminar(self):
+        self.ocupado = False
+        for control in self.controles:
+            control.configure(
+                state="readonly" if control is self.combo else "normal"
+            )
+        self.estado.set("Listo.")
+
+    def pedir_confirmacion(self, pregunta):
+        """Permite que el hilo COM espere sin bloquear la ventana."""
+        evento = threading.Event()
+        respuesta = {"ok": False}
+        self.cola.put(("confirmar", (pregunta, evento, respuesta)))
+        evento.wait()
+        return respuesta["ok"]
+
+    def actualizar_combo(self):
+        usados = {}
+        self.por_etiqueta = {}
+        etiquetas = []
+
+        for grupo in self.grupos:
+            nombre = grupo["nombre"]
+            usados[nombre] = usados.get(nombre, 0) + 1
+            etiqueta = (
+                nombre if usados[nombre] == 1
+                else f"{nombre} ({usados[nombre]})"
+            )
+            etiquetas.append(etiqueta)
+            self.por_etiqueta[etiqueta] = grupo
+
+        anterior = self.combo.get()
+        self.combo["values"] = etiquetas
+        if anterior in self.por_etiqueta:
+            self.combo.set(anterior)
+        elif etiquetas:
+            self.combo.current(0)
+        else:
+            self.combo.set("")
+
+    # -------------------------------------------------------------------------
+    # -- GRUPOS --
+    # -------------------------------------------------------------------------
+
+    def refrescar(self):
+        if self.ocupado:
+            return
+
+        def trabajo():
+            _, _, carpeta = conectar_outlook()
+            grupos = obtener_grupos(carpeta)
+            self.cola.put(("lista", grupos))
+            return {"log": []}
+
+        self.iniciar("Consultando grupos de Outlook...", trabajo)
+
+    def crear_grupo(self):
+        nombre = simpledialog.askstring(
+            "Nuevo grupo", "Nombre del grupo:", parent=self.root
+        )
+        if nombre is None:
+            return
+        nombre = nombre.strip()
+        if not nombre:
+            return
+
+        def trabajo():
+            app, _, carpeta = conectar_outlook()
+            if any(g["nombre"].casefold() == nombre.casefold()
+                   for g in obtener_grupos(carpeta)):
+                raise ValueError("Ya existe un grupo con ese nombre.")
+
+            grupo = app.CreateItem(OL_DISTRIBUTION_LIST)
+            grupo.DLName = nombre
+            grupo.Save()
+            return {
+                "log": [f"Grupo creado: {nombre}"],
+                "refrescar": True,
+            }
+
+        self.iniciar("Creando grupo...", trabajo)
+
+    # -------------------------------------------------------------------------
+    # -- EXPORTAR --
+    # -------------------------------------------------------------------------
+
+    def exportar(self):
+        referencia = self.seleccionar_grupo()
+        if not referencia:
+            return
+
+        ruta = filedialog.asksaveasfilename(
+            parent=self.root,
+            title="Exportar grupo",
+            initialfile=f"{referencia['nombre']}.csv",
+            defaultextension=".csv",
+            filetypes=[("CSV", "*.csv")],
+        )
+        if not ruta:
+            return
+
+        self.iniciar(
+            "Exportando grupo y contactos...",
+            self._exportar_worker,
+            referencia, ruta,
+        )
+
+    def _exportar_worker(self, referencia, ruta):
+        _, ns, carpeta = conectar_outlook()
+        grupo = buscar_grupo(carpeta, referencia)
+        miembros = obtener_miembros(grupo)
+        filas = []
+        total = len(miembros)
+
+        for i, miembro in enumerate(miembros.values(), start=1):
+            try:
+                fila = fila_desde_miembro(ns, carpeta, miembro)
+                filas.append(fila)
+            except Exception as exc:
+                self.cola.put((
+                    "log",
+                    f"No se pudieron recuperar datos de "
+                    f"{miembro['Correo']}: {exc}",
+                ))
+                filas.append(miembro)
+
+            self.cola.put((
+                "progreso",
+                (i, total, f"Exportando {i}/{total}"),
+            ))
+
+        escribir_csv(ruta, filas)
+        return {
+            "log": [
+                f"Grupo: {referencia['nombre']}",
+                f"Filas exportadas: {len(filas)}",
+                f"Archivo: {ruta}",
+            ]
+        }
+
+    # -------------------------------------------------------------------------
+    # -- IMPORTAR / ACTUALIZAR --
+    # -------------------------------------------------------------------------
+
+    def importar(self):
+        referencia = self.seleccionar_grupo()
+        if not referencia:
+            return
+
+        ruta = filedialog.askopenfilename(
+            parent=self.root,
+            title="Importar contactos desde CSV",
+            filetypes=[("CSV", "*.csv")],
+        )
+        if not ruta:
+            return
+
+        try:
+            filas = leer_csv(ruta)
+        except Exception as exc:
+            messagebox.showerror("CSV inválido", str(exc), parent=self.root)
+            return
+
+        if not filas:
+            messagebox.showerror(
+                "CSV vacío",
+                "No hay correos válidos. No se iniciará la importación.",
+                parent=self.root,
+            )
+            return
+
+        opciones = {
+            "modo": self.modo.get(),
+            "dry_run": self.dry_run.get(),
+            "actualizar": self.actualizar_contactos.get(),
+            "crear": self.crear_faltantes.get(),
+        }
+
+        self.iniciar(
+            "Analizando e importando contactos...",
+            self._importar_worker,
+            referencia, ruta, filas, opciones,
+        )
+
+    def _importar_worker(self, referencia, ruta, filas, opciones):
+        app, ns, carpeta = conectar_outlook()
+        grupo = buscar_grupo(carpeta, referencia)
+        miembros_antes = obtener_miembros(grupo)
+
+        deseados = {f["Correo"]: f for f in filas}
+        actuales = set(miembros_antes)
+        por_agregar = set(deseados) - actuales
+        por_quitar = (
+            actuales - set(deseados)
+            if opciones["modo"] == "SINCRONIZAR" else set()
+        )
+        comunes = actuales & set(deseados)
+
+        # Validar coincidencias y estimar altas/actualizaciones.
+        nuevos = []
+        existentes = []
+        ambiguos = []
+        for fila in filas:
+            try:
+                contacto = localizar_contacto(ns, carpeta, fila)
+                if contacto is None:
+                    nuevos.append(fila["Correo"])
+                else:
+                    existentes.append(fila["Correo"])
+            except Exception as exc:
+                ambiguos.append(f"{fila['Correo']}: {exc}")
+
+        resumen = (
+            f"Grupo: {referencia['nombre']}\n\n"
+            f"Correos válidos en CSV: {len(filas)}\n"
+            f"Contactos existentes: {len(existentes)}\n"
+            f"Contactos que no existen: {len(nuevos)}\n"
+            f"Coincidencias ambiguas: {len(ambiguos)}\n"
+            f"Miembros por agregar: {len(por_agregar)}\n"
+            f"Miembros por quitar: {len(por_quitar)}\n"
+            f"Miembros sin cambios: {len(comunes)}\n\n"
+            + ("SIMULACIÓN: no se guardarán cambios.\n\n"
+               if opciones["dry_run"] else "")
+            + "¿Continuar?"
+        )
+
+        if not self.pedir_confirmacion(resumen):
+            return {"log": ["Operación cancelada por el usuario."]}
+
+        if opciones["dry_run"]:
+            return {
+                "log": [
+                    "SIMULACIÓN: no se modificó Outlook.",
+                    f"Contactos existentes: {len(existentes)}",
+                    f"Contactos nuevos posibles: {len(nuevos)}",
+                    f"Coincidencias ambiguas: {len(ambiguos)}",
+                    *[f"AMBIGUO: {x}" for x in ambiguos],
+                    "Miembros que se agregarían:",
+                    *[f"  + {x}" for x in sorted(por_agregar)],
+                    "Miembros que se quitarían:",
+                    *[f"  - {x}" for x in sorted(por_quitar)],
+                ]
+            }
+
+        # Respaldo completo antes de modificar contactos o integrantes.
+        CARPETA_RESPALDOS.mkdir(parents=True, exist_ok=True)
+        marca = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+        nombre_seguro = "".join(
+            c if c not in '<>:"/\\|?*' else "_"
+            for c in referencia["nombre"]
+        )
+        ruta_respaldo = CARPETA_RESPALDOS / f"{nombre_seguro}_{marca}.csv"
+
+        respaldo = []
+        for miembro in miembros_antes.values():
+            try:
+                respaldo.append(fila_desde_miembro(ns, carpeta, miembro))
+            except Exception:
+                respaldo.append(miembro)
+        escribir_csv(ruta_respaldo, respaldo)
+
+        log = [f"Respaldo creado: {ruta_respaldo}"]
+        actualizados = []
+        creados = []
+        errores = list(ambiguos)
+        mapa_contactos = {}
+
+        # Actualizar contactos o crear los faltantes de forma controlada.
+        for indice, fila in enumerate(filas, start=1):
+            correo = fila["Correo"]
+            if any(x.startswith(correo + ":") for x in ambiguos):
+                continue
+
+            try:
+                contacto = localizar_contacto(ns, carpeta, fila)
+
+                if contacto is not None:
+                    if opciones["actualizar"]:
+                        actualizar_contacto(contacto, fila)
+                        actualizados.append(correo)
+                elif opciones["crear"]:
+                    contacto = app.CreateItem(2)  # olContactItem
+                    actualizar_contacto(contacto, fila)
+                    creados.append(correo)
+                else:
+                    log.append(
+                        f"Contacto no encontrado; creación desactivada: {correo}"
+                    )
+
+                if contacto is not None:
+                    mapa_contactos[correo] = contacto
+
+            except Exception as exc:
+                errores.append(f"{correo}: {exc}")
+
+            self.cola.put((
+                "progreso",
+                (indice, len(filas), f"Procesando contactos {indice}/{len(filas)}"),
+            ))
+
+        # Revalidar el grupo antes de alterar la pertenencia.
+        grupo = buscar_grupo(carpeta, referencia)
+        miembros_actuales = obtener_miembros(grupo)
+
+        # Si el grupo cambió externamente durante el análisis, detener.
+        if set(miembros_actuales) != actuales:
+            raise RuntimeError(
+                "El grupo cambió durante la importación. Se detuvo la "
+                "operación para evitar una sincronización sobre datos obsoletos. "
+                f"El respaldo se encuentra en: {ruta_respaldo}"
+            )
+
+        quitados = []
+        agregados = []
+        no_resueltos = []
+
+        # Quitar recorriendo los índices en orden inverso.
+        if opciones["modo"] == "SINCRONIZAR":
+            for i in range(int(grupo.MemberCount), 0, -1):
+                try:
+                    rec = grupo.GetMember(i)
+                    correo = normalizar_correo(correo_recipient(rec))
+                    if correo and correo not in deseados:
+                        grupo.RemoveMember(rec)
+                        quitados.append(correo)
+                except Exception as exc:
+                    errores.append(f"Error quitando miembro {i}: {exc}")
+
+        # Resolver e incorporar nuevos destinatarios.
+        for indice, correo in enumerate(sorted(por_agregar), start=1):
+            try:
+                destinatario = ns.CreateRecipient(correo)
+                destinatario.Resolve()
+
+                if not bool(destinatario.Resolved):
+                    no_resueltos.append(correo)
+                    continue
+
+                grupo.AddMember(destinatario)
+                agregados.append(correo)
+
+            except Exception as exc:
+                errores.append(f"No se pudo agregar {correo}: {exc}")
+
+            self.cola.put((
+                "progreso",
+                (indice, len(por_agregar),
+                 f"Actualizando miembros {indice}/{len(por_agregar)}"),
+            ))
+
+        grupo.Save()
+
+        log.extend([
+            f"Contactos actualizados: {len(actualizados)}",
+            *[f"  Actualizado: {x}" for x in actualizados],
+            f"Contactos creados: {len(creados)}",
+            *[f"  Creado: {x}" for x in creados],
+            f"Miembros agregados: {len(agregados)}",
+            *[f"  + {x}" for x in agregados],
+            f"Miembros quitados: {len(quitados)}",
+            *[f"  - {x}" for x in quitados],
+            f"Miembros sin cambios: {len(comunes)}",
+            f"Destinatarios no resueltos: {len(no_resueltos)}",
+            *[f"  NO RESUELTO: {x}" for x in no_resueltos],
+            f"Errores: {len(errores)}",
+            *[f"  ERROR: {x}" for x in errores],
+        ])
+
+        return {"log": log, "refrescar": True}
+
+
+# =============================================================================
+# -- INICIO --
+# =============================================================================
+
+def main():
+    root = tk.Tk()
+    EditorContactos(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

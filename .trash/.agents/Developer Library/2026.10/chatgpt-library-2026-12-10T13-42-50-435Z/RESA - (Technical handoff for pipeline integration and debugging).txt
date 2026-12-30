@@ -1,0 +1,661 @@
+# HANDOFF TÉCNICO — RESA PIPELINE
+## Auditoría integral, depuración e integración de todos los módulos
+
+**PROYECTO:** RESA — Automated Email Processing Pipeline  
+**OBJETIVO:** Reparación integral de comunicación, integración y ejecución de todos los scripts.  
+**DESTINATARIO:** Claude — Software Engineering / Debugging Agent  
+**ENTREGABLE:** ZIP completo con todos los scripts corregidos, integrados y documentados.
+
+---
+
+# 1. MISIÓN PRINCIPAL
+
+Necesito que trabajes sobre el archivo ZIP que contiene todos los scripts del proyecto RESA.
+
+Tu responsabilidad es realizar una auditoría técnica completa del sistema, identificar y corregir TODOS los errores que impidan que los componentes se comuniquen correctamente.
+
+No quiero que revises cada script de manera aislada.
+
+Quiero que reconstruyas el funcionamiento del sistema completo y compruebes que todos los módulos utilizan los mismos contratos, argumentos, nombres de métodos, estructuras de datos, rutas, configuraciones y estados.
+
+**La prioridad es la CONSISTENCIA DEL SISTEMA, no simplemente corregir errores individuales.**
+
+Debes entregar una versión completa y coherente del proyecto, no una colección de instrucciones para que yo aplique modificaciones manualmente.
+
+# 2. CONTEXTO DEL PROYECTO
+
+RESA es un pipeline automatizado de procesamiento de notificaciones y documentos recibidos por correo electrónico.
+
+Su propósito es funcionar continuamente, 24/7, sin necesidad de intervención manual después de su inicialización.
+
+El sistema utiliza:
+
+- Python.
+- Outlook Classic mediante COM.
+- SQLite para persistencia y coordinación.
+- Excel para registrar información extraída.
+- HTML/MHTML para conservar los correos.
+- Chrome para descargar documentos.
+- CustomTkinter para la interfaz gráfica.
+- Threads coordinados por un Supervisor.
+
+## Flujo esperado
+
+GUI → SUPERVISOR → EMAIL LISTENER → OUTLOOK PROVIDER → SQLITE → HTML WORKER → ROSETTA WORKER → DOCUMENT WORKER.
+
+El procesamiento debe ser independiente por etapas, con colas persistentes, recuperación de errores y control de ejecución.
+
+# 3. ENTORNO Y CONFIGURACIÓN REAL
+
+Sistema operativo: Windows.
+
+Python instalado mediante el launcher `py`.
+
+Directorio principal del proyecto:
+
+`C:\Users\Hamilton Betancourt\Documents\Database\RESA\x-Installation-x\documentos-digitales-y-notificaciones\licenciado-mailman-documentos-digitales`
+
+Archivos centrales:
+
+- `resa_pipeline.db`
+- `RESA_ROSETTA.xlsx`
+
+Configuración de Outlook previamente verificada:
+
+- Store: `hbetancourt@rushparalegals.com`
+- Folder: `\\hbetancourt@rushparalegals.com\Inbox`
+- Cantidad observada durante las pruebas: aproximadamente 1,465 correos.
+
+IMPORTANTE: estos valores son referencias del entorno de prueba. Deben permanecer configurables desde el GUI y no quedar codificados permanentemente en los scripts.
+
+# 4. ARQUITECTURA QUE DEBES AUDITAR
+
+Los nombres y versiones siguientes representan las versiones conocidas del proyecto. Verifica las versiones reales dentro del ZIP antes de realizar cambios.
+
+| Script | Versión conocida | Responsabilidad |
+|---|---:|---|
+| RESA_GUI.py | 1.2.0 solicitada | Interfaz y configuración |
+| RESA_SUPERVISOR.py | 1.2.0 | Coordinación de componentes |
+| RESA_CONFIG.py | 1.0.0 | Configuración central |
+| RESA_EMAIL_LISTENER.py | 1.2.0 | Detección de nuevos correos |
+| RESA_OUTLOOK_PROVIDER.py | 1.1.0 | Comunicación con Outlook |
+| RESA_PIPELINE_CORE.py | 1.1.0 | SQLite, estados y colas |
+| RESA_HTML_WORKER.py | 1.0.0 | Exportación HTML/MHTML |
+| RESA_ROSETTA_WORKER.py | 1.1.0 | Extracción y Excel |
+| RESA_DOCUMENT_WORKER.py | 1.0.0 | Descarga de documentos |
+
+Si el ZIP contiene otros módulos, archivos de configuración, utilidades o dependencias, también debes auditarlos.
+
+No elimines módulos simplemente porque no aparecen en esta tabla.
+
+# 5. AUDITORÍA OBLIGATORIA DE COMUNICACIÓN
+
+Debes construir primero un mapa de dependencias.
+
+Para cada componente identifica:
+
+1. Quién lo instancia.
+2. Quién lo inicia.
+3. Qué argumentos recibe.
+4. Qué métodos expone.
+5. Qué métodos invoca de otros componentes.
+6. Qué estructuras devuelve.
+7. Qué estados modifica.
+8. Qué excepciones puede producir.
+9. Cómo informa errores al Supervisor.
+10. Cómo se detiene.
+
+Después compara todos los contratos.
+
+Presta especial atención a los siguientes problemas.
+
+## 5.1 GUI ↔ SUPERVISOR
+
+Comprueba:
+
+- Que el botón START realmente inicia el Supervisor.
+- Que STOP detiene todos los componentes.
+- Que el Supervisor recibe correctamente la configuración guardada.
+- Que los argumentos del constructor coinciden.
+- Que no existen incompatibilidades de nombres entre métodos.
+- Que no se crean instancias duplicadas.
+- Que el GUI recibe estados reales y actualizados.
+- Que un componente detenido no aparezca como RUNNING.
+
+Estados esperados:
+
+- STOPPED
+- STARTING
+- RUNNING
+- DEGRADED
+- ERROR
+- STOPPING
+
+El GUI no debe mostrar RUNNING simplemente porque se haya creado un thread.
+
+Debe comprobar que los componentes realmente arrancaron.
+
+## 5.2 SUPERVISOR ↔ WORKERS
+
+Verifica todos los argumentos de construcción e inicialización.
+
+Comprueba:
+
+- Identificadores de workers.
+- Intervalos de polling.
+- Configuración de SQLite.
+- Rutas de salida.
+- Logger compartido.
+- Métodos start(), stop(), wait() y get_status().
+- Control de threads.
+- Reinicio controlado.
+- Shutdown coordinado.
+
+Debe existir una sola instancia de cada componente.
+
+Reglas:
+
+- HTML Worker: procesamiento independiente.
+- Rosetta Worker: ejecución secuencial.
+- Document Worker: ejecución secuencial.
+- Email Listener: detección continua.
+
+No deben existir dos sesiones simultáneas de Excel COM ni dos sesiones simultáneas de Chrome para procesar documentos.
+
+## 5.3 GUI ↔ OUTLOOK PROVIDER
+
+Esta es una de las áreas prioritarias.
+
+Ya se presentó un problema en el que el GUI podía verificar una carpeta de Outlook, pero el Provider no conseguía resolver esa misma carpeta.
+
+Debes investigar la causa real.
+
+No aceptes soluciones basadas únicamente en buscar una carpeta llamada Inbox.
+
+El sistema debe preservar la identidad del Store seleccionado.
+
+Requisitos:
+
+- Utilizar el StoreID real.
+- Utilizar la ruta completa de la carpeta.
+- Resolver la carpeta dentro del Store seleccionado.
+- Verificar que la carpeta pertenece al Store correcto.
+- Normalizar correctamente las rutas.
+- Evitar confusiones entre carpetas con nombres iguales.
+- Evitar depender del Store predeterminado de Outlook.
+- Evitar recorrer todos los Stores innecesariamente.
+
+El GUI y el Provider deben compartir el mismo mecanismo de resolución de Store y Folder.
+
+## 5.4 EMAIL LISTENER ↔ PROVIDER ↔ CORE
+
+Verifica:
+
+- Contrato de EmailRecord.
+- Identificador único de cada correo.
+- StoreID.
+- EntryID.
+- Internet Message ID.
+- ReceivedTime.
+- Metadata.
+- Cursor incremental.
+- Registro atómico de lotes.
+- Prevención de duplicados.
+
+La detección de correos debe ser idempotente.
+
+Un correo no debe registrarse nuevamente cada vez que se reinicie el pipeline.
+
+La actualización del cursor y el registro del lote deben ser transaccionales.
+
+Si el registro falla, el cursor no debe avanzar.
+
+Un lote incompleto nunca debe producir un avance de cursor que provoque pérdida de correos.
+
+## 5.5 CORE ↔ TODOS LOS WORKERS
+
+Audita todas las llamadas al Core.
+
+Especial atención a:
+
+- register_email()
+- register_provider_batch()
+- get_provider_cursor()
+- set_provider_cursor()
+- claim_next()
+- renew_lease()
+- complete_html()
+- complete_rosetta()
+- complete_document()
+- fail_job()
+- retry_failed()
+- get_email()
+- get_queue_counts()
+- get_stage_counts()
+
+Los argumentos deben coincidir exactamente.
+
+Verifica también:
+
+- Serialización JSON.
+- Deserialización JSON.
+- Listas de hyperlinks.
+- Diccionarios de metadata.
+- Paths.
+- Datetimes.
+- Estados de emails.
+- Estados de jobs.
+
+Ya existió un error de SQLite:
+
+`type 'list' is not supported`
+
+Investiga todas las llamadas donde se puedan pasar listas o diccionarios directamente a SQLite.
+
+La serialización debe ocurrir antes de escribir datos en SQLite.
+
+No basta con corregir solamente complete_rosetta().
+
+Audita todos los métodos que escriben datos.
+
+## 5.6 HTML WORKER ↔ ROSETTA WORKER
+
+Comprueba:
+
+- Que HTML Worker entrega correctamente la ubicación del MHTML.
+- Que Core guarda esa ubicación.
+- Que Rosetta consulta el registro correcto.
+- Que el MHTML existe antes de procesarlo.
+- Que el formato MHTML es compatible con el extractor.
+- Que los nombres de los campos coinciden.
+- Que los errores de extracción se reportan al Core.
+
+### REGLA DE ORGANIZACIÓN DE HTML
+
+Los correos deben guardarse utilizando su ReceivedTime original.
+
+NO deben organizarse por la fecha en que el programa detectó o procesó el correo.
+
+Ejemplo:
+
+Un correo recibido el 12 de octubre, detectado el 9 de noviembre, debe guardarse bajo la fecha correspondiente al 12 de octubre.
+
+La fecha de recepción del correo es la referencia.
+
+## 5.7 ROSETTA WORKER ↔ EXCEL ↔ CORE
+
+Verifica:
+
+- Compatibilidad de EmailRecord.
+- Ubicación de MHTML.
+- Extracción del Subject.
+- Received Time.
+- Hyperlinks.
+- Retention Filter.
+- Contrato de complete_rosetta().
+- Registro de documentos.
+- Idempotencia de filas.
+- Escritura secuencial.
+
+La información que debe conservarse en el reporte principal es:
+
+1. Subject.
+2. Received Time.
+3. Hyperlink.
+
+Los campos internos de identificación pueden mantenerse ocultos en Excel.
+
+Los hyperlinks deben conservarse como enlaces funcionales.
+
+La repetición de un trabajo no debe generar filas duplicadas.
+
+La escritura debe proteger el archivo original mediante reemplazo atómico y manejo adecuado de archivos bloqueados.
+
+## 5.8 DOCUMENT WORKER ↔ CORE
+
+Comprueba:
+
+- Recepción de documentos.
+- Extracción de URLs.
+- Registro de jobs.
+- Idempotencia.
+- Descarga.
+- Verificación de archivos.
+- Registro de resultados.
+- Retry.
+- Recuperación después de un cierre inesperado.
+
+Debe ejecutarse una sola sesión de Chrome para el procesamiento secuencial.
+
+No debe marcarse un documento como DONE si el archivo no existe o está vacío.
+
+# 6. OUTLOOK: ESCANEO INCREMENTAL Y GRANDES BUZONES
+
+Este requisito es especialmente importante.
+
+El sistema debe soportar Inbox con 15,000 correos o más.
+
+No quiero que el sistema vuelva a comenzar desde el correo más reciente cada vez que arranca.
+
+El escaneo inicial debe procesar el histórico desde el más antiguo hasta el más reciente, utilizando ReceivedTime.
+
+Después debe continuar incrementalmente.
+
+Requisitos:
+
+- Orden cronológico ascendente.
+- Procesamiento del histórico sin saltos.
+- Cursor persistente.
+- Overlap configurable.
+- Deduplicación mediante identidad estable.
+- Recuperación después de interrupciones.
+- Lotes controlados.
+- No cargar miles de objetos innecesariamente en memoria.
+- No bloquear el pipeline mientras se realiza una búsqueda extensa.
+
+Investiga el comportamiento real de Outlook COM con Items.Sort, Restrict y paginación.
+
+No implementes una optimización que altere el orden cronológico o pierda mensajes.
+
+# 7. SQLITE Y RECUPERACIÓN
+
+El Core debe ser la autoridad sobre el estado del pipeline.
+
+Comprueba:
+
+- SQLite WAL.
+- Foreign keys.
+- Busy timeout.
+- Transacciones.
+- Integridad referencial.
+- Recuperación de leases vencidos.
+- Backoff exponencial.
+- Max attempts.
+- Reintentos manuales.
+- Estados terminales.
+- Idempotencia.
+- Atomicidad entre registro de emails y cursor.
+
+Investiga especialmente los siguientes escenarios:
+
+A. El programa se cierra mientras HTML está trabajando.
+
+B. El programa se cierra mientras Rosetta escribe Excel.
+
+C. El programa se cierra mientras Chrome descarga un documento.
+
+D. Un worker pierde su lease mientras sigue ejecutándose.
+
+E. Un worker termina un trabajo, pero no consigue registrar su finalización en SQLite.
+
+F. SQLite se encuentra temporalmente bloqueado.
+
+G. Se reinicia Windows.
+
+El sistema debe poder recuperarse sin duplicar resultados ni perder trabajos.
+
+No elimines la base de datos existente ni recrees las tablas destructivamente.
+
+Si necesitas modificar el esquema, desarrolla migraciones compatibles con la base de datos existente.
+
+# 8. SUPERVISIÓN Y EJECUCIÓN 24/7
+
+El Supervisor debe detectar fallos reales.
+
+No debe limitarse a comprobar si un thread existe.
+
+Debe supervisar:
+
+- Estado del Listener.
+- Estado del HTML Worker.
+- Estado de Rosetta.
+- Estado del Document Worker.
+- Último heartbeat.
+- Última actividad.
+- Excepciones.
+- Jobs pendientes.
+- Jobs fallidos.
+- Leases vencidos.
+
+Si un componente falla, el sistema debe reflejar DEGRADED o ERROR.
+
+No debe anunciar RUNNING cuando uno de los componentes esenciales está muerto.
+
+El reinicio automático debe ser controlado y no generar instancias duplicadas.
+
+El shutdown debe detener los componentes en un orden seguro.
+
+# 9. REGLAS DE DESARROLLO
+
+Quiero que trabajes con las siguientes reglas:
+
+1. No hagas correcciones aisladas sin comprobar sus efectos sobre los demás módulos.
+2. No inventes métodos o contratos.
+3. No cambies nombres de métodos sin actualizar todos sus consumidores.
+4. No elimines funcionalidades existentes sin justificación.
+5. No elimines configuraciones existentes.
+6. No sustituyas componentes funcionales por implementaciones simplificadas.
+7. No utilices valores de Outlook codificados permanentemente.
+8. No introduzcas dependencias innecesarias.
+9. No generes dos versiones incompatibles del mismo contrato.
+10. No entregues pseudocódigo.
+11. No entregues métodos sueltos para reemplazar manualmente.
+12. No afirmes que una prueba pasó si no fue ejecutada.
+
+Cada script debe conservar:
+
+- Nombre del archivo.
+- Número de versión.
+- Identificación del proyecto.
+- Identificación del componente.
+- Header descriptivo.
+- Logging.
+- Manejo de errores.
+- Compatibilidad con los demás módulos.
+
+Mantén una arquitectura modular, con responsabilidades claramente separadas.
+
+# 10. PLAN DE TRABAJO OBLIGATORIO
+
+Trabaja en estas fases.
+
+### FASE 1 — INVENTARIO
+
+Extrae el ZIP.
+
+Identifica todos los archivos.
+
+Clasifica:
+
+- Scripts Python.
+- Configuraciones JSON.
+- Bases de datos.
+- Archivos Excel.
+- Recursos.
+- Dependencias.
+- Archivos auxiliares.
+
+No modifiques todavía el proyecto original.
+
+### FASE 2 — MAPA DE DEPENDENCIAS
+
+Construye un mapa de comunicación entre todos los componentes.
+
+Identifica:
+
+- Constructores.
+- Firmas de métodos.
+- Imports.
+- Clases.
+- Dataclasses.
+- Contratos.
+- Estados.
+- Rutas.
+- Argumentos.
+
+Prepara una matriz de compatibilidad.
+
+### FASE 3 — AUDITORÍA DE ERRORES
+
+Identifica:
+
+- Errores de imports.
+- Métodos inexistentes.
+- Argumentos incompatibles.
+- Incompatibilidades de versiones.
+- Errores de tipos.
+- Problemas de SQLite.
+- Problemas de Outlook COM.
+- Problemas de threads.
+- Problemas de rutas.
+- Problemas de configuración.
+- Problemas de shutdown.
+- Problemas de recuperación.
+
+Clasifica los errores por gravedad y dependencia.
+
+### FASE 4 — CORRECCIÓN INTEGRAL
+
+Corrige los problemas desde la base de la arquitectura.
+
+Primero Core y contratos compartidos.
+
+Después Provider y Listener.
+
+Luego Workers.
+
+Después Supervisor.
+
+Finalmente GUI.
+
+No entregues correcciones parciales como resultado final.
+
+### FASE 5 — VALIDACIÓN
+
+Ejecuta pruebas de integración.
+
+Como mínimo:
+
+1. Importar todos los módulos.
+2. Verificar constructores.
+3. Verificar compatibilidad de métodos.
+4. Crear una base SQLite de prueba.
+5. Registrar correos.
+6. Registrar lotes.
+7. Verificar deduplicación.
+8. Reclamar jobs.
+9. Completar jobs.
+10. Probar retries.
+11. Probar leases vencidos.
+12. Probar serialización de listas y diccionarios.
+13. Probar el ciclo HTML → ROSETTA → DOCUMENT.
+14. Probar shutdown.
+15. Probar reinicio.
+16. Probar que el GUI comunica correctamente los estados.
+
+Si Outlook o Chrome no están disponibles en el entorno de pruebas, crea pruebas controladas mediante mocks para validar los contratos y documenta qué pruebas reales quedan pendientes.
+
+No confundas una prueba simulada con una prueba de integración real.
+
+### FASE 6 — ENTREGA
+
+Genera un ZIP final con todos los archivos corregidos.
+
+No entregues solamente los archivos modificados.
+
+El ZIP debe contener el proyecto completo y coherente.
+
+# 11. ENTREGABLES OBLIGATORIOS
+
+Quiero recibir:
+
+**A. RESA_PIPELINE_FIXED.zip**
+
+El proyecto completo, con todos los scripts actualizados.
+
+**B. RESA_AUDIT_REPORT.md**
+
+Informe técnico que incluya:
+
+- Problemas encontrados.
+- Causa raíz.
+- Archivos afectados.
+- Correcciones implementadas.
+- Cambios de arquitectura.
+- Compatibilidad entre módulos.
+- Problemas que no pudieron reproducirse.
+
+**C. RESA_DEPENDENCY_MAP.md**
+
+Mapa de comunicación y dependencias.
+
+**D. RESA_TEST_REPORT.md**
+
+Pruebas ejecutadas, resultados y pruebas pendientes.
+
+**E. requirements.txt**
+
+Dependencias necesarias, con versiones compatibles.
+
+**F. README.md**
+
+Instrucciones completas para instalar, configurar, iniciar, detener y verificar el pipeline.
+
+**G. CHANGELOG.md**
+
+Historial de cambios y versiones de los componentes.
+
+# 12. CRITERIOS DE ACEPTACIÓN
+
+El trabajo no se considera terminado simplemente porque los scripts compilen.
+
+Debe cumplirse lo siguiente:
+
+- [ ] Todos los imports funcionan.
+- [ ] Todos los constructores son compatibles.
+- [ ] Todos los métodos invocados existen.
+- [ ] Los argumentos coinciden entre consumidores y proveedores.
+- [ ] Las estructuras de datos son compatibles.
+- [ ] SQLite recibe tipos serializables.
+- [ ] Los estados de los emails son coherentes.
+- [ ] Los estados de los jobs son coherentes.
+- [ ] No se pierden correos por avance prematuro del cursor.
+- [ ] No se duplican emails ni documentos.
+- [ ] Outlook utiliza el Store seleccionado.
+- [ ] Outlook resuelve correctamente la carpeta seleccionada.
+- [ ] Los correos se ordenan por ReceivedTime.
+- [ ] HTML se organiza por fecha de recepción.
+- [ ] Rosetta escribe Excel secuencialmente.
+- [ ] Document Worker trabaja secuencialmente.
+- [ ] Los leases y retries funcionan.
+- [ ] Los workers informan correctamente sus estados.
+- [ ] El Supervisor detecta fallos reales.
+- [ ] El GUI inicia y detiene el sistema correctamente.
+- [ ] El sistema se recupera después de interrupciones.
+- [ ] El proyecto completo puede instalarse y ejecutarse.
+
+# 13. INSTRUCCIÓN FINAL
+
+Quiero que actúes como un ingeniero de software responsable de la integridad de todo el sistema RESA.
+
+No quiero que asumas que los scripts están correctos porque individualmente parecen funcionar.
+
+Un módulo puede funcionar perfectamente de forma aislada y, aun así, romper el sistema porque entrega un argumento diferente al que espera el siguiente módulo.
+
+Tu trabajo es encontrar esas incompatibilidades.
+
+**La unidad de trabajo es el PIPELINE COMPLETO, no cada archivo individual.**
+
+Analiza primero, identifica las dependencias, determina las causas raíz, corrige integralmente, prueba y entrega.
+
+Prioriza la estabilidad, consistencia, recuperación y trazabilidad por encima de la velocidad de implementación.
+
+No cambies el objetivo funcional de RESA.
+
+No elimines funcionalidades para conseguir que las pruebas pasen.
+
+No marques como terminado ningún componente que no haya sido validado.
+
+El resultado esperado es un RESA PIPELINE coherente, integrado, recuperable y preparado para funcionar 24/7 en Windows.
+
+**ENTREGA FINAL: un ZIP completo, corregido y acompañado de los informes técnicos.**

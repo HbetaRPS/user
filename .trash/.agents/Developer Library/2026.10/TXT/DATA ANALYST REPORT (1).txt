@@ -1,0 +1,654 @@
+# GASPAR FILE FINDER — Reporte técnico consolidado
+
+Versión de diseño: v0.0.1 · Estado: evaluación de arquitectura y especificación funcional · Fecha: 15 de octubre de 2026
+
+## 1. Resumen ejecutivo
+
+GASPAR FILE FINDER es una aplicación de escritorio para Windows diseñada para localizar archivos mediante identificadores de casos y términos de búsqueda, utilizando un índice persistente de rutas. Su objetivo es resolver búsquedas individuales y por lotes sin tener que recorrer físicamente todo el sistema de archivos en cada consulta.
+
+La aplicación tendrá tres paneles redimensionables:
+
+- LEFT — Input Table: entrada de Caso ID y términos adicionales.
+- CENTER — Indexed File Explorer: representación visual del árbol de carpetas y archivos registrado en el índice.
+- RIGHT — Match Engine Relay, Filters & Output Viewer: recuperación de candidatos, filtrado, ranking y gestión de resultados.
+
+La arquitectura separa la recuperación de candidatos, el filtrado de términos, la presentación de resultados y las operaciones físicas sobre los archivos.
+
+La decisión arquitectónica central es que SQLite será el Match Engine Relay y la caché de resultados; LMDB o DuckDB será el almacén principal del índice de archivos. La elección definitiva del motor del índice sigue pendiente.
+
+El último patch establece una regla esencial: la búsqueda normal utiliza las rutas registradas en el índice; la verificación física se ejecuta solamente cuando el usuario solicita localizar o copiar archivos.
+
+No se genera código en esta etapa. El propósito del reporte es consolidar los requisitos, identificar decisiones pendientes y preparar una especificación que pueda revisarse antes de implementar.
+
+## 2. Objetivos y alcance
+
+### Objetivo principal
+
+Permitir que el usuario introduzca uno o muchos Caso ID, aplique términos adicionales para filtrar archivos candidatos y obtenga resultados organizados según las filas originales de entrada.
+
+### Capacidades requeridas
+
+1. Buscar por Caso ID o término principal.
+2. Procesar múltiples solicitudes por lotes.
+3. Reutilizar resultados previamente recuperados.
+4. Filtrar candidatos por términos secundarios sin repetir la recuperación del índice.
+5. Mostrar rutas y jerarquías de carpetas indexadas.
+6. Identificar coincidencias completas, parciales, múltiples y ausentes.
+7. Expandir los resultados para examinar archivos individuales.
+8. Localizar un archivo individual en Windows Explorer mediante doble clic.
+9. Copiar archivos seleccionados a una carpeta de destino, después de verificar que existan físicamente.
+10. Detectar rutas desactualizadas y mostrar advertencias explícitas.
+11. Mantener separados el proceso de indexación y el motor de búsqueda.
+
+### Fuera del alcance de la búsqueda normal
+
+- Recorrer físicamente todas las carpetas por cada solicitud.
+- Descargar archivos para determinar coincidencias.
+- Copiar archivos automáticamente como parte del matching.
+- Suponer que un archivo existe físicamente solo porque figura en el índice.
+- Escoger arbitrariamente un resultado cuando hay múltiples candidatos.
+
+## 3. Arquitectura general
+
+## LEFT — Input Table
+
+Caso ID · Términos A–E · SIMPLE / COMPLEX
+
+Solicitudes base A, procesadas en lotes
+
+## SQLite — Match Engine Relay
+
+Quick Cache
+
+Objetivo: 3,000 requests
+
+Deep Cache
+
+Objetivo: 15,000 requests
+
+Reutiliza resultados o recupera los faltantes por lotes.
+
+Solo cuando el request no tiene resultados reutilizables
+
+## Índice principal de archivos
+
+LMDB o DuckDB — decisión pendiente
+
+Rutas · términos indexados · relaciones de carpetas · metadatos
+
+## Output File Filter
+
+Filtros B–E · coincidencias completas y parciales · ranking
+
+## RIGHT — Output Viewer
+
+Resultados compactos · expansión · archivos múltiples · NOT FOUND
+
+### Acciones físicas bajo demanda
+
+Doble clic → localizar archivo · COPY → verificar, confirmar y copiar
+
+El proceso de actualización del índice es independiente del Match Engine. La frecuencia estimada de actualización es cada dos o tres meses. El motor de matching no debe iniciar una reindexación por cuenta propia.
+
+## 4. Responsabilidades de cada componente
+
+| Componente            | Responsabilidad                                                                  |
+| --------------------- | -------------------------------------------------------------------------------- |
+| Input Table           | Capturar filas, Caso ID y términos de búsqueda.                                  |
+| Match Engine Relay    | Resolver solicitudes base, consultar cachés y coordinar consultas por lotes.     |
+| Quick Cache           | Retener en memoria solicitudes recientes y sus resultados.                       |
+| Deep Cache            | Persistir resultados reutilizables en SQLite.                                    |
+| Índice principal      | Almacenar las rutas indexadas y los datos necesarios para recuperar candidatos.  |
+| Output File Filter    | Aplicar los términos secundarios a los candidatos ya recuperados.                |
+| Output Viewer         | Presentar resultados, contadores, rankings y archivos expandibles.               |
+| Indexed File Explorer | Mostrar la jerarquía registrada en el índice.                                    |
+| Physical File Handler | Verificar rutas reales cuando se abre o copia un archivo.                        |
+| Copy Controller       | Confirmar selección, gestionar ausencias, solicitar destino y ejecutar la copia. |
+| Index Updater         | Actualizar el catálogo de manera independiente del matching.                     |
+
+### Regla de separación
+
+Los filtros B, C, D y E no forman parte de la identidad del request base A. Si cambian los filtros, pero A sigue siendo el mismo y los candidatos ya están cargados, el sistema debe reutilizar esos candidatos.
+
+Esto evita repetir la consulta al índice por cada combinación de términos.
+
+## 5. Input Table — panel LEFT
+
+### 5.1. Estructura y capacidad
+
+| Propiedad            | Requisito                                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Columnas             | Entre 2 y 5; el usuario puede añadir o eliminar columnas.                                                                                              |
+| Filas de interfaz    | Capacidad seleccionable de 50 o 300 filas, según el modo de trabajo.                                                                                   |
+| Capacidad del motor  | Diseñada para procesamiento por lotes de miles de solicitudes, con una meta de escalabilidad de hasta 100,000 Caso ID por evaluar mediante benchmarks. |
+| Orden                | Conservar exactamente el orden de las filas originales.                                                                                                |
+| Término principal    | A: Caso ID o término principal de recuperación.                                                                                                        |
+| Términos secundarios | B, C, D y E: filtros opcionales.                                                                                                                       |
+| Modos                | SIMPLE y COMPLEX.                                                                                                                                      |
+| Correspondencia      | Cada resultado debe conservar el vínculo con su fila de entrada y la combinación que lo generó.                                                        |
+
+Importante: el límite visual de 50 o 300 filas no debe convertirse automáticamente en un límite interno del motor. La interfaz y el procesamiento por lotes son componentes separados.
+
+### 5.2. Definición de términos
+
+El usuario debe poder establecer los términos mediante los encabezados o mediante celdas individuales, según la configuración de la tabla.
+
+Ejemplo conceptual:
+
+| Caso ID (A) | Término B | Término C | Término D | Término E |
+| ----------- | --------- | --------- | --------- | --------- |
+| CASO123     | ORDEN     | TRIBUNAL  | MIDLAND   | —         |
+| CASO456     | SENTENCIA | CIVIL     | —         | —         |
+
+La aplicación debe admitir términos vacíos sin inventar condiciones de búsqueda. Los filtros disponibles dependerán de las columnas que el usuario haya definido.
+
+## 6. Request e identidad de búsqueda
+
+La identidad del request base se define de manera deliberadamente sencilla:
+
+Request A = Caso ID o término principal.
+
+Los términos secundarios no deben provocar una nueva recuperación del catálogo cuando los candidatos de A ya estén disponibles.
+
+Ejemplo:
+
+1. Se solicita `CASO123`.
+2. El Relay busca si dispone de resultados reutilizables para `CASO123`.
+3. Si los tiene, los recupera de la caché.
+4. Si no los tiene, consulta el índice principal.
+5. El resultado recuperado se conserva para que los filtros posteriores puedan utilizarlo.
+
+Si después se cambia el filtro de `ORDEN` a `TRIBUNAL`, el sistema vuelve a filtrar el conjunto de candidatos de `CASO123`, no a recuperar el catálogo desde cero.
+
+### Condición de reutilización
+
+La identidad A por sí sola no basta para garantizar que una caché siga vigente. Los resultados también deben corresponder a la generación o versión correcta del índice. Si el índice se actualiza, el Relay debe invalidar o separar los resultados de la generación anterior.
+
+## 7. SQLite Relay y estrategia de caché
+
+### 7.1. Distribución propuesta
+
+| Capa               | Tecnología         | Capacidad objetivo | Función                                                   |
+| ------------------ | ------------------ | ------------------ | --------------------------------------------------------- |
+| Quick Cache        | RAM                | 3,000 requests     | Acceso inmediato a solicitudes recientes.                 |
+| Deep Cache         | SQLite persistente | 15,000 requests    | Retención de solicitudes para evitar consultas repetidas. |
+| Catálogo principal | LMDB o DuckDB      | Índice completo    | Fuente de los candidatos y rutas indexadas.               |
+
+Esta distribución es una propuesta de diseño, no una decisión definitiva sobre implementación.
+
+### 7.2. Qué significa «request almacenado»
+
+Un request almacenado debe tener asociado el conjunto de candidatos recuperado, sus metadatos necesarios y la versión del índice a la que pertenece.
+
+Los límites de 3,000 y 15,000 representan objetivos de cantidad de requests únicos, no de archivos encontrados ni de copias. La cantidad de candidatos por request puede variar enormemente.
+
+Por ello, el sistema también debe vigilar el consumo real de memoria y almacenamiento. No es suficiente establecer un límite numérico fijo de requests.
+
+### 7.3. Consultas por lotes
+
+Cuando existen solicitudes ausentes de las cachés:
+
+- Agrupar las solicitudes pendientes.
+- Eliminar requests duplicados dentro del lote.
+- Consultar el índice principal en lotes, en vez de hacer una consulta individual por cada fila.
+- Guardar los resultados recuperados en las capas de caché correspondientes.
+- Reutilizar los resultados si varias filas comparten el mismo A.
+- Evitar que solicitudes concurrentes idénticas provoquen recuperaciones redundantes.
+
+Los resultados deben precargarse lo suficiente para que expandir una fila o consultar sus archivos hijos no vuelva a consultar SQLite ni repita el matching.
+
+### 7.4. Invalidación
+
+Cuando se publique una nueva generación del índice:
+
+1. Registrar la nueva versión o generación.
+2. Evitar reutilizar resultados de la versión anterior como si fueran actuales.
+3. Invalidar, separar o reconstruir las entradas afectadas.
+4. Permitir que el proceso de actualización del índice se ejecute independientemente del Relay.
+
+El mecanismo exacto de coordinación entre actualizador, índice y cachés está pendiente de especificación.
+
+## 8. Evaluación del motor del índice
+
+La elección entre LMDB y DuckDB sigue abierta. El motor debe evaluarse usando el patrón de trabajo real, no únicamente pruebas genéricas de velocidad.
+
+| Criterio                            | LMDB                                                                               | DuckDB                                                                                                                     |
+| ----------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Modelo principal                    | Almacén clave-valor embebido.                                                      | Base analítica columnar embebida.                                                                                          |
+| Acceso a claves y registros         | Muy apropiado para búsquedas mediante claves e índices diseñados para ello.        | Posible mediante tablas e índices disponibles, pero su fortaleza principal es diferente.                                   |
+| Consultas analíticas y agregaciones | Requiere diseñar estructuras adicionales para este tipo de operación.              | Una de sus principales fortalezas.                                                                                         |
+| Búsqueda por términos               | Requiere estructuras auxiliares o índices invertidos apropiados.                   | También requiere diseñar el método de búsqueda; no debe suponerse que resuelve automáticamente cualquier búsqueda textual. |
+| Árbol de carpetas y rutas           | Puede representar relaciones y recuperar datos mediante claves estructuradas.      | Puede representar las relaciones mediante tablas y consultas.                                                              |
+| Actualización periódica             | Requiere diseñar un proceso de actualización y publicación de la nueva generación. | Requiere diseñar el proceso de actualización, transacciones y publicación.                                                 |
+| Riesgo principal                    | Complejidad de las estructuras que se deben implementar para filtros y ranking.    | Que el patrón operacional de búsqueda repetitiva no aproveche plenamente su orientación analítica.                         |
+
+### Cómo decidir
+
+Antes de elegir, conviene ejecutar un benchmark con datos representativos y medir:
+
+- Tiempo para recuperar un lote de requests.
+- Rendimiento de consultas repetidas frente a consultas nuevas.
+- Búsquedas por Caso ID y por términos.
+- Recuperación de cientos o miles de candidatos para un mismo A.
+- Filtrado de B–E sin volver a consultar el índice.
+- Tiempo y coste de reconstruir el índice.
+- Tamaño del catálogo en disco.
+- Memoria máxima utilizada.
+- Rendimiento con varios requests concurrentes.
+- Coste de actualizar el índice y cambiar de generación.
+
+Criterio de decisión: si domina el acceso operacional por claves, LMDB merece prioridad en las pruebas. Si predominan las consultas relacionales, agregaciones y análisis de conjuntos, DuckDB merece mayor consideración. El resultado debe basarse en el benchmark.
+
+No se recomienda añadir ambos motores por anticipado. Su coexistencia solo se justificaría si cada uno aporta una ventaja demostrable que compense la duplicación de estructuras y el coste de sincronización.
+
+## 9. Indexed File Explorer — panel CENTER
+
+El panel central debe representar el árbol de carpetas y archivos que conoce el índice, utilizando las rutas almacenadas desde `C:\` o desde las unidades que se hayan indexado.
+
+### Comportamiento requerido
+
+- Mostrar unidades, directorios y archivos registrados.
+- Reflejar la jerarquía de rutas del catálogo.
+- Permitir navegar por el árbol representado en la base de datos.
+- Mantener una distinción visual entre la información indexada y el estado físico actual.
+- Evitar que cada navegación o búsqueda provoque un escaneo completo del sistema de archivos.
+
+### Limitación importante
+
+El árbol representa el estado conocido por el índice, no una garantía de que todos los archivos sigan existiendo físicamente.
+
+Si una ruta registrada apunta a un archivo eliminado, movido o inaccesible, el catálogo puede seguir mostrándolo hasta que se actualice. Esa situación se detectará durante una acción física, como abrir o copiar el archivo.
+
+## 10. SIMPLE — modo de búsqueda por parejas
+
+SIMPLE genera combinaciones entre el término principal A y cada término secundario disponible. No debe generar todas las permutaciones.
+
+Ejemplo: A = `CASO123`; B = `ORDEN`; C = `TRIBUNAL`; D = `MIDLAND`.
+
+Las combinaciones son:
+
+- A + B
+- A + C
+- A + D
+
+### 10.1. Presentación
+
+La vista utiliza una estructura fija, con una fila por combinación, vinculada a la fila original de entrada.
+
+| Fila de entrada | Combinación        | Archivos encontrados | Estado    |
+| --------------- | ------------------ | -------------------- | --------- |
+| 1               | CASO123 + ORDEN    | 2                    | FOUND     |
+| 1               | CASO123 + TRIBUNAL | 0                    | NOT FOUND |
+| 1               | CASO123 + MIDLAND  | 1                    | FOUND     |
+
+Este ejemplo ilustra el comportamiento esperado; no representa resultados de una búsqueda real.
+
+### 10.2. Orden
+
+- Mantener el orden de las filas de entrada.
+- Dentro de cada fila, ordenar las combinaciones según el orden de las columnas: A+B, A+C, A+D, etc.
+- Situar las combinaciones sin coincidencias al final de su grupo, conservando la referencia a la combinación solicitada.
+- No eliminar las filas `NOT FOUND`, porque representan solicitudes que deben quedar documentadas.
+
+### 10.3. Convención de nombre visual
+
+La convención propuesta para identificar cada combinación en el Output Viewer es:
+
+`{PREFIX}_*{TERM_A}_{COLUMN_NUMBER}_*{TERM_FROM_COLUMN}`
+
+Ejemplos:
+
+- `01_*CASO123_2_*ORDEN`
+- `01_*CASO123_3_*TRIBUNAL`
+
+Estos identificadores son etiquetas de presentación y trazabilidad. No implican renombrar los archivos originales.
+
+Si se requiere un sufijo para distinguir múltiples candidatos, puede añadirse un identificador visual de duplicado, pero no debe confundirse con el nombre físico del archivo.
+
+### 10.4. Expansión de resultados
+
+Al expandir una combinación, la interfaz muestra los archivos candidatos y sus rutas. Los resultados deben proceder de los datos ya precargados.
+
+La expansión no debe generar otra consulta a SQLite, repetir el matching ni reconstruir la combinación.
+
+## 11. COMPLEX — modo de búsqueda por 3 a 5 términos
+
+COMPLEX está diseñado para encontrar archivos que contengan varios términos, aunque el orden de esos términos sea diferente.
+
+Por ejemplo, para la combinación A+B+C, un archivo que contenga C+A+B debe considerarse una coincidencia de los mismos tres términos. No se deben generar registros duplicados para cada permutación.
+
+### 11.1. Coincidencias completas y parciales
+
+| Combinación solicitada | Términos identificados en el archivo | Clasificación    | Términos faltantes |
+| ---------------------- | ------------------------------------ | ---------------- | ------------------ |
+| A+B+C                  | A+B+C                                | Completa         | Ninguno            |
+| A+B+C                  | A+B                                  | Parcial          | C                  |
+| A+B+C+D                | A+B+D                                | Parcial          | C                  |
+| A+B+C                  | A                                    | Parcial débil    | B, C               |
+| A+B+C                  | Ninguno                              | Sin coincidencia | A, B, C            |
+
+Los ejemplos representan la clasificación lógica prevista; la comparación concreta dependerá de cómo se normalicen e indexen los términos.
+
+### 11.2. Vista de resultados
+
+A diferencia de SIMPLE, COMPLEX no debe depender de una tabla rígida de combinaciones. Debe usar una vista compacta y expandible con:
+
+- Combinación solicitada.
+- Archivos candidatos.
+- Términos identificados.
+- Términos faltantes.
+- Grado o fuerza de coincidencia.
+- Ruta del archivo.
+- Indicador de coincidencia completa o parcial.
+
+### 11.3. Ranking pendiente
+
+La prioridad visual debe favorecer las coincidencias más fuertes:
+
+1. Coincidencias completas.
+2. Coincidencias parciales con mayor cobertura de términos.
+3. Coincidencias parciales más débiles.
+4. Candidatos sin términos coincidentes, al final si se decide conservarlos en la vista.
+
+La fórmula exacta de puntuación no está aprobada. Antes de implementarla hay que definir si cada término tiene el mismo peso, si ciertos términos son obligatorios y cómo se tratan coincidencias ambiguas, nombres de archivos frente a rutas y duplicados.
+
+El motor no debe seleccionar silenciosamente un único archivo cuando existen varios candidatos razonables.
+
+## 12. Output Viewer — resultados y contadores
+
+El panel derecho presentará resultados compactos que puedan expandirse para revelar archivos individuales.
+
+Una fila conceptual puede incluir:
+
+- Identificador del request A.
+- Combinación o filtro aplicado.
+- Estado `FOUND`, `NOT FOUND` o parcial.
+- Número de archivos candidatos.
+- Indicador de coincidencia.
+- Control de expansión.
+- Selección del archivo o archivos.
+- Control de doble clic para localizar un archivo individual.
+
+### 12.1. Los contadores deben distinguir conceptos
+
+Esta es una regla funcional importante. El sistema no debe confundir la cantidad de combinaciones solicitadas con la cantidad de archivos encontrados.
+
+Considérese el siguiente ejemplo:
+
+| Combinación | Resultado                      | Archivos encontrados |
+| ----------- | ------------------------------ | -------------------- |
+| A+B         | FOUND                          | 2                    |
+| A+C         | NOT FOUND                      | 0                    |
+| A+D         | FOUND                          | 1                    |
+| Total       | 2 combinaciones con resultados | 3                    |
+
+En este ejemplo existen:
+
+- 3 combinaciones solicitadas.
+- 2 combinaciones con resultados.
+- 1 combinación sin coincidencias.
+- 3 archivos candidatos encontrados.
+
+La interfaz puede mostrar «2 archivos» para A+B, «NOT FOUND» para A+C y «1 archivo» para A+D.
+
+«Copias» o «archivos encontrados» no significa que los archivos ya hayan sido copiados. La copia solo se contabiliza después de ejecutar correctamente la operación de copia.
+
+### 12.2. Precarga y expansión
+
+La interfaz debe mantener accesible el conjunto de resultados recuperados. Al expandir una fila, ver los candidatos hijos o volver a contraerla, no se debe:
+
+- Repetir la consulta al índice principal.
+- Volver a ejecutar el matching de A.
+- Hacer una consulta adicional a SQLite únicamente para revelar información ya recuperada.
+
+El diseño puede usar datos en memoria para responder inmediatamente a las acciones de expansión. La implementación debe vigilar el volumen de candidatos para no consumir memoria excesiva.
+
+## 13. Patch confirmado: acciones físicas sobre archivos
+
+Esta sección incorpora la última corrección funcional y reemplaza cualquier interpretación anterior que sugiriera verificar físicamente todos los resultados durante la búsqueda normal.
+
+### 13.1. Seleccionar archivos
+
+La selección se realiza desde el Output Viewer. El usuario puede seleccionar un archivo individual o varios archivos para una operación conjunta.
+
+La selección no verifica por sí sola la existencia física del archivo, no ejecuta una copia y no modifica el índice.
+
+### 13.2. Doble clic: acción individual
+
+El doble clic constituye una acción independiente del control de copia.
+
+Doble clic en un archivo
+
+Verificar si la ruta existe físicamente
+
+Si existe
+
+Localizar el archivo en Windows Explorer.
+
+Si no existe
+
+Marcar `!Missing! outdated database`.
+
+Esta operación es individual: el sistema verifica el archivo sobre el que se hizo doble clic. No debe iniciar un escaneo de todas las rutas de la fila ni de todo el índice.
+
+La acción de Windows Explorer debe intentar mostrar la ubicación del archivo concreto. Si la ruta ya no existe, la aplicación informa de la ausencia en lugar de presentar el archivo como disponible.
+
+### 13.3. COPY ON/OFF
+
+El control de copia debe tener dos estados claros:
+
+- `COPY = ON`: habilita el flujo de copia explícita.
+- `COPY = OFF`: no se inicia ninguna copia.
+
+Activar COPY no debe iniciar inmediatamente una copia automática. La operación requiere una solicitud del usuario y las confirmaciones correspondientes.
+
+### 13.4. Copy request: verificación por lote
+
+Cuando el usuario emite una solicitud de copia, el sistema comprueba físicamente las rutas de los archivos seleccionados para separar los que están disponibles de los que no se encuentran.
+
+COPY = ON + solicitud de copia
+
+Verificar todas las rutas seleccionadas
+
+Disponibles
+
+Mantener en la lista de archivos que se pueden copiar.
+
+Ausentes
+
+Marcar `!Missing! outdated database` y excluir de la copia.
+
+Si hay archivos ausentes
+
+Mostrar el listado de ausencias y preguntar:
+
+"These files were not found: . Do you want to copy found files?"
+
+- Si el usuario acepta, continuar solo con los archivos encontrados.
+- Si el usuario rechaza, cancelar la copia.
+
+Confirmar los archivos encontrados
+
+Mostrar la selección exacta que se propone copiar.
+
+Solicitar la carpeta de destino
+
+Copiar los archivos disponibles e informar el resultado real.
+
+### 13.5. Comportamiento cuando no faltan archivos
+
+Si todas las rutas seleccionadas existen físicamente, no es necesario mostrar la advertencia de archivos ausentes. El flujo pasa a la confirmación de los archivos encontrados y a la selección de la carpeta de destino.
+
+Si no se encuentra ningún archivo disponible, no se debe abrir un flujo de copia vacío. La aplicación debe informar que no hay archivos para copiar.
+
+### 13.6. Advertencias sobre archivos cloud-only
+
+Un archivo que figura como existente puede residir en un servicio de almacenamiento en la nube y requerir descarga bajo demanda.
+
+Por tanto:
+
+- La comprobación de existencia no garantiza que el contenido esté descargado localmente.
+- El sistema operativo o el proveedor cloud puede iniciar una descarga al intentar acceder o copiar.
+- La aplicación debe advertir sobre esta posibilidad y no prometer que todos los archivos estarán disponibles inmediatamente.
+- El estado de la copia debe reflejar el resultado real de la operación.
+
+### 13.7. Espaciado entre copias
+
+Se mantiene como requisito propuesto un intervalo inicial de 0.2 segundos entre archivos, configurable.
+
+Este intervalo controla el ritmo con el que la aplicación inicia las operaciones. No garantiza el tiempo que tardará cada archivo, especialmente si depende de una descarga cloud, permisos, bloqueos o disponibilidad de red.
+
+### 13.8. Contabilidad de la copia
+
+La aplicación debe distinguir entre:
+
+- Archivos seleccionados.
+- Archivos encontrados físicamente.
+- Archivos ausentes.
+- Archivos cuya copia se intentó.
+- Archivos copiados correctamente.
+- Archivos cuya copia falló.
+
+La diferencia es importante: un archivo puede existir y, aun así, fallar al copiarse.
+
+Regla final del patch: verificar por demanda, informar las ausencias, pedir autorización para continuar con los archivos encontrados y solicitar el destino antes de copiar.
+
+## 14. Interfaz gráfica propuesta
+
+La distribución debe permitir trabajar con los tres paneles simultáneamente y ajustar su tamaño según la tarea.
+
+### LEFT
+
+Input Table
+
+Caso ID · Términos A–E
+
+Añadir/eliminar filas y columnas
+
+Modo SIMPLE / COMPLEX
+
+Ejecutar búsqueda
+
+### CENTER
+
+Indexed File Explorer
+
+Árbol de unidades, carpetas y archivos indexados
+
+Navegación visual sin escaneo físico por request
+
+### RIGHT
+
+Relay & Output
+
+Estado del Relay y controles de filtrado
+
+Resultados compactos, ranking y expansión
+
+Selección de archivos y COPY ON/OFF
+
+Esquema conceptual, no una representación de la interfaz final.
+
+### Requisitos de usabilidad
+
+- Separadores redimensionables entre paneles.
+- Controles y resultados que se adapten al tamaño de cada panel.
+- Selección de filas y archivos claramente distinguible.
+- Resultados compactos que no ocupen innecesariamente toda la pantalla.
+- Expansión bajo demanda de grupos con múltiples candidatos.
+- Estados visibles para `FOUND`, `NOT FOUND`, coincidencia parcial y `!Missing! outdated database`.
+- Indicadores de progreso para las búsquedas por lotes y para las operaciones de copia.
+- Errores de búsqueda, ausencia física y fallo de copia diferenciados.
+
+## 15. Rendimiento, consistencia y recuperación
+
+La meta de escalabilidad no debe basarse exclusivamente en el número de filas. Debe medirse también la cantidad de candidatos que devuelve cada solicitud.
+
+### Principios técnicos
+
+1. Recuperación por lotes: agrupar requests ausentes de la caché.
+2. Deduplicación: una misma solicitud A no debe recuperarse repetidamente solo porque aparece en varias filas.
+3. Filtrado local: aplicar B–E sobre candidatos precargados.
+4. Expansión sin consultas redundantes: revelar resultados existentes sin repetir el matching.
+5. Caché versionada: evitar mezclar resultados de generaciones distintas del índice.
+6. Separación de procesos: indexación y matching tienen ciclos de vida independientes.
+7. Consistencia de la copia: comprobar las rutas al ejecutar la acción física y reportar los resultados reales.
+8. Consumo controlado: establecer límites de memoria y estrategias de expulsión para conjuntos grandes de candidatos.
+9. Cancelación: permitir cancelar trabajos largos sin dejar el estado de la interfaz ambiguo.
+10. Diagnóstico: registrar errores y tiempos para poder medir el rendimiento real.
+
+### Pruebas mínimas de aceptación
+
+| Prueba                                 | Resultado esperado                                                          |
+| -------------------------------------- | --------------------------------------------------------------------------- |
+| Request A repetido                     | Reutiliza resultados cuando la caché es válida.                             |
+| A compartido por varias filas          | Evita recuperaciones redundantes.                                           |
+| Cambio de filtro B–E                   | Filtra los candidatos ya recuperados.                                       |
+| Lote con requests nuevos y existentes  | Recupera solo los que faltan.                                               |
+| Expansión de una fila                  | No repite consultas ni matching.                                            |
+| Índice actualizado                     | Evita usar silenciosamente resultados obsoletos.                            |
+| Ruta ausente durante doble clic        | Marca `!Missing! outdated database`.                                        |
+| Una ruta ausente en un lote de copia   | La excluye y permite decidir si se copian las demás.                        |
+| Todos los archivos ausentes            | Informa que no hay archivos disponibles para copiar.                        |
+| Copia con errores parciales            | Distingue los archivos copiados de los fallidos.                            |
+| Archivo cloud-only                     | Informa que puede requerir descarga bajo demanda.                           |
+| Filas repetidas o candidatos múltiples | Conserva las correspondencias y no escoge arbitrariamente un único archivo. |
+
+## 16. Decisiones confirmadas y pendientes
+
+## Confirmado en el diseño
+
+- Aplicación Windows con tres paneles redimensionables.
+- SQLite funciona como Match Engine Relay y caché; no sustituye al índice principal.
+- El índice principal se implementará con LMDB o DuckDB, sujeto a evaluación.
+- Request base A separado de los filtros B–E.
+- Consultas por lotes, deduplicación y reutilización de resultados.
+- Quick Cache con objetivo de 3,000 requests y Deep Cache con objetivo de 15,000 requests.
+- Modos SIMPLE y COMPLEX con comportamientos distintos.
+- Conservación del orden de entrada y de la relación entre cada fila y sus resultados.
+- Árbol central basado en el índice, sin escaneo físico por búsqueda normal.
+- Doble clic: comprobación individual y localización en Windows Explorer.
+- COPY ON/OFF, comprobación física por lote, aviso de ausencias, confirmación y selección del destino.
+- La expansión de resultados usa datos precargados y no repite el matching.
+
+## Pendiente de definir
+
+- Selección definitiva entre LMDB y DuckDB mediante benchmarks.
+- Esquema físico del índice: tablas, claves, normalización, términos indexados y relaciones de directorios.
+- Formato de las entradas de caché, política de expulsión y límites de memoria.
+- Diseño de la actualización del índice y publicación de nuevas generaciones.
+- Fórmula de ranking para COMPLEX, pesos de términos y tratamiento de coincidencias ambiguas.
+- Tratamiento exacto de nombres de archivo frente a términos presentes únicamente en la ruta.
+- Si los candidatos sin términos coincidentes se muestran siempre o se ocultan por defecto.
+- Comportamiento cuando la carpeta de destino contiene archivos con el mismo nombre.
+- Formato final de las etiquetas de duplicados y de los contadores.
+- Capacidad real para procesar 100,000 requests y volumen máximo de candidatos por lote.
+
+## 17. Plan recomendado para la siguiente etapa
+
+La siguiente fase debe ser una especificación funcional y técnica revisable, no todavía el código de la aplicación.
+
+1. Cerrar el diseño del índice
+
+   Comparar LMDB y DuckDB utilizando una estructura de datos representativa, consultas por lote, búsquedas por términos y recuperación del árbol de rutas.
+2. Definir el contrato del Relay
+
+   Especificar identidad de A, formato de los resultados, cachés, consultas por lotes, invalidación y comportamiento concurrente.
+3. Formalizar SIMPLE y COMPLEX
+
+   Definir combinaciones, clasificación, ranking, candidatos múltiples, términos faltantes y contadores.
+4. Cerrar las interacciones de la interfaz
+
+   Especificar controles, selección, expansión, doble clic, COPY ON/OFF, confirmaciones, mensajes de ausencia y resultados de copia.
+5. Establecer benchmarks y criterios de aceptación
+
+   Medir latencia, rendimiento por lotes, memoria, almacenamiento, actualización e invalidación de caché.
+6. Preparar el prompt de desarrollo
+
+   Convertir las decisiones aprobadas en instrucciones completas para construir la aplicación, con requisitos verificables y sin implementar características pendientes por suposición.
+
+## Conclusión
+
+GASPAR FILE FINDER ya tiene una separación funcional coherente entre entrada, recuperación de candidatos, filtrado, presentación y operaciones físicas. El último patch también elimina una ambigüedad importante: localizar un archivo mediante doble clic es una acción individual, mientras que COPY realiza una comprobación física conjunta de los archivos seleccionados y requiere confirmación antes de copiar.
+
+Los riesgos principales que quedan por resolver son la elección del índice principal, el diseño de las cachés y la definición objetiva del ranking COMPLEX. Una vez cerrados esos puntos, se podrá preparar una especificación suficientemente precisa para revisar antes de escribir código.

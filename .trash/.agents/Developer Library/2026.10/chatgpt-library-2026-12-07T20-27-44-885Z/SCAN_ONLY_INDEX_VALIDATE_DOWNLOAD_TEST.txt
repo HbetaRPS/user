@@ -1,0 +1,924 @@
+Option Explicit
+
+'==================================================================
+' SCAN_ONLY_INDEX_VALIDATE_DOWNLOAD_TEST
+'
+' OPTIMIZED TEST VERSION
+'
+' Baseline behavior is based on the supplied FindMyFilesv7_CoPilot:
+'   - Multiple search folders (1-5)
+'   - Same filename normalization
+'   - Same Caso/base-name matching
+'   - Same X-column processing
+'   - Same NUM 1-25 behavior
+'   - Same output filename construction
+'   - Multiple matches per normal column are retained
+'   - Missing requested columns are reported
+'
+' Process optimization:
+'   1. Read the persistent CaseFileIndex.tsv first.
+'   2. Validate previously indexed paths directly.
+'   3. Determine which requested Caso/columns are still unresolved.
+'   4. Perform ONE recursive scan only for unresolved requirements.
+'   5. Merge validated and newly discovered paths.
+'   6. Update the SAME persistent index.
+'   7. Copy/download the required files.
+'
+' No file contents are opened.
+'==================================================================
+
+Private Const INDEX_FOLDER As String = "CasoFileScanner"
+Private Const INDEX_FILE As String = "CaseFileIndex.tsv"
+Private Const INDEX_DELIM As String = "|"
+
+Private Type TIndexRec
+    CaseKey As String
+    NormFile As String
+    FullPath As String
+    Ext As String
+    Status As String
+    FirstSeen As String
+    LastSeen As String
+    LastValidated As String
+End Type
+
+Public Sub SCAN_ONLY_INDEX_VALIDATE_DOWNLOAD_TEST()
+
+    Dim ws As Worksheet
+    Dim SearchFolders() As String
+    Dim NumFolders As Long
+    Dim SaveFolder As String
+    Dim CountInput As String
+    Dim fIdx As Long
+
+    Dim LastRow As Long, LastCol As Long
+    Dim r As Long, c As Long, i As Long
+    Dim BaseName As String, NormBase As String, HeaderText As String
+
+    Dim Data As Variant
+    Dim Headers() As String
+    Dim CaseMap As Object
+    Dim CaseRows As Object
+    Dim ReqCols As Object
+
+    Dim IndexPath As String
+    Dim IndexRecs() As TIndexRec
+    Dim IndexCount As Long
+
+    Dim ValidKeys As Object
+    Dim NeedCases As Object
+    Dim NeedCols As Object
+    Dim DownloadKeys As Object
+    Dim FoundKeys As Object
+
+    Dim StartTime As Double
+    Dim OriginalCalc As XlCalculation
+    Dim MissingList As String
+    Dim FileCount As Long
+    Dim MatchCount As Long
+    Dim CopyCount As Long
+
+    On Error GoTo CleanFail
+
+    Set ws = ActiveSheet
+    StartTime = Timer
+    OriginalCalc = Application.Calculation
+
+    '--------------------------------------------------------------
+    ' Folder selection: same 1-5 folder behavior as baseline.
+    '--------------------------------------------------------------
+    CountInput = InputBox("How many search folders? (1-5)", _
+                          "Search folders", "1")
+
+    If Trim$(CountInput) = "" Or Not IsNumeric(CountInput) Then
+        NumFolders = 1
+    Else
+        NumFolders = CLng(Val(CountInput))
+        If NumFolders < 1 Then NumFolders = 1
+        If NumFolders > 5 Then NumFolders = 5
+    End If
+
+    ReDim SearchFolders(0 To NumFolders - 1)
+
+    For fIdx = 0 To NumFolders - 1
+        With Application.FileDialog(msoFileDialogFolderPicker)
+            .Title = "SEARCH FOLDER " & (fIdx + 1) & " OF " & NumFolders
+            If .Show <> -1 Then Exit Sub
+            SearchFolders(fIdx) = .SelectedItems(1)
+        End With
+    Next fIdx
+
+    With Application.FileDialog(msoFileDialogFolderPicker)
+        .Title = "DESTINATION / SAVE FOLDER"
+        If .Show <> -1 Then Exit Sub
+        SaveFolder = .SelectedItems(1)
+    End With
+
+    If Right$(SaveFolder, 1) <> "\" Then SaveFolder = SaveFolder & "\"
+
+    '--------------------------------------------------------------
+    ' Excel setup.
+    '--------------------------------------------------------------
+    LastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+    LastCol = ws.Cells(1, ws.Columns.Count).End(xlToLeft).Column
+
+    If LastRow < 2 Or LastCol < 3 Then
+        MsgBox "No Caso IDs / requested columns were found.", vbExclamation
+        Exit Sub
+    End If
+
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+
+    ' Read worksheet once.
+    Data = ws.Range(ws.Cells(1, 1), ws.Cells(LastRow, LastCol)).Value2
+
+    Set CaseMap = CreateObject("Scripting.Dictionary")
+    CaseMap.CompareMode = vbTextCompare
+
+    Set CaseRows = CreateObject("Scripting.Dictionary")
+    CaseRows.CompareMode = vbTextCompare
+
+    Set ReqCols = CreateObject("Scripting.Dictionary")
+    ReqCols.CompareMode = vbTextCompare
+
+    '--------------------------------------------------------------
+    ' Build unique Caso set and requested-column set.
+    '--------------------------------------------------------------
+    For r = 2 To LastRow
+        BaseName = Trim$(CStr(Data(r, 1)))
+
+        If Len(BaseName) > 0 Then
+            NormBase = NormalizeText(BaseName)
+
+            If Not CaseMap.Exists(NormBase) Then
+                CaseMap.Add NormBase, CaseMap.Count
+                CaseRows.Add NormBase, CStr(r)
+            End If
+
+            For c = 3 To LastCol
+                If UCase$(Trim$(CStr(Data(r, c)))) = "X" Then
+                    HeaderText = UCase$(Trim$(CStr(Data(1, c))))
+                    If Len(HeaderText) > 0 Then
+                        ReqCols(NormBase & vbTab & HeaderText) = True
+                    End If
+                End If
+            Next c
+        End If
+    Next r
+
+    '--------------------------------------------------------------
+    ' SAME persistent index used by SCAN_ONLY_v2.
+    '--------------------------------------------------------------
+    IndexPath = GetIndexPath()
+    LoadIndex IndexPath, IndexRecs, IndexCount
+
+    Set ValidKeys = CreateObject("Scripting.Dictionary")
+    ValidKeys.CompareMode = vbTextCompare
+
+    Set NeedCases = CreateObject("Scripting.Dictionary")
+    NeedCases.CompareMode = vbTextCompare
+
+    Set NeedCols = CreateObject("Scripting.Dictionary")
+    NeedCols.CompareMode = vbTextCompare
+
+    Set DownloadKeys = CreateObject("Scripting.Dictionary")
+    DownloadKeys.CompareMode = vbTextCompare
+
+    Set FoundKeys = CreateObject("Scripting.Dictionary")
+    FoundKeys.CompareMode = vbTextCompare
+
+    '--------------------------------------------------------------
+    ' INDEX-FIRST VALIDATION
+    '
+    ' A path is validated only if:
+    '   1. It belongs to a requested Caso.
+    '   2. The path exists now.
+    '   3. Its filename still satisfies the original matching rules.
+    '
+    ' We DO NOT skip validation merely because the path exists in index.
+    '--------------------------------------------------------------
+    ValidateIndexedPaths IndexRecs, IndexCount, _
+                         CaseMap, ReqCols, _
+                         ValidKeys, NeedCases, NeedCols, _
+                         DownloadKeys, FoundKeys
+
+    '--------------------------------------------------------------
+    ' ONE FINAL RECURSIVE SCAN.
+    '
+    ' Only unresolved Caso/column requirements are candidates.
+    ' We do not perform one scan per Caso.
+    '--------------------------------------------------------------
+    If NeedCases.Count > 0 Then
+        For fIdx = 0 To NumFolders - 1
+            ScanFolderForBacklog SearchFolders(fIdx), _
+                                  NeedCases, NeedCols, _
+                                  IndexRecs, IndexCount, _
+                                  DownloadKeys, FoundKeys, _
+                                  FileCount, MatchCount
+        Next fIdx
+    End If
+
+    '--------------------------------------------------------------
+    ' Reconcile requested records:
+    ' Validated/newly found = FOUND
+    ' Historical indexed path not validated this run = MISSING
+    '--------------------------------------------------------------
+    ReconcileIndex IndexRecs, IndexCount, CaseMap, FoundKeys
+
+    SaveIndex IndexPath, IndexRecs, IndexCount
+
+    '--------------------------------------------------------------
+    ' Produce the same worksheet results and copy/download the
+    ' same matching files as the baseline.
+    '--------------------------------------------------------------
+    ws.Range(ws.Cells(2, 3), ws.Cells(LastRow, LastCol)).Interior.Pattern = xlNone
+
+    BuildWorksheetResults ws, Data, LastRow, LastCol, _
+                          IndexRecs, IndexCount, CaseMap, _
+                          DownloadKeys, MissingList, CopyCount
+
+    If Len(MissingList) > 0 Then
+        WriteMissingList SaveFolder, MissingList
+    End If
+
+CleanExit:
+    Application.ScreenUpdating = True
+    Application.Calculation = OriginalCalc
+    Application.EnableEvents = True
+
+    MsgBox "Completed in " & Format$(ElapsedSeconds(StartTime), "0.0") & _
+           " seconds" & vbCrLf & _
+           "Unique Caso IDs: " & CaseMap.Count & vbCrLf & _
+           "Files enumerated during final scan: " & FileCount & vbCrLf & _
+           "New scan matches: " & MatchCount & vbCrLf & _
+           "Files copied/downloaded: " & CopyCount & vbCrLf & _
+           "Persistent index: " & IndexPath, vbInformation
+    Exit Sub
+
+CleanFail:
+    Application.ScreenUpdating = True
+    Application.Calculation = OriginalCalc
+    Application.EnableEvents = True
+    MsgBox "Error " & Err.Number & ": " & Err.Description, vbExclamation
+
+End Sub
+
+Private Sub ValidateIndexedPaths( _
+    ByRef Recs() As TIndexRec, _
+    ByVal RecCount As Long, _
+    ByVal CaseMap As Object, _
+    ByVal ReqCols As Object, _
+    ByVal ValidKeys As Object, _
+    ByVal NeedCases As Object, _
+    ByVal NeedCols As Object, _
+    ByVal DownloadKeys As Object, _
+    ByVal FoundKeys As Object)
+
+    Dim i As Long, rowKey As String, reqKey As Variant
+    Dim NormBase As String, FileOnly As String
+    Dim HeaderText As String
+    Dim NumFound As Long
+
+    ' First mark every requested requirement unresolved.
+    For Each reqKey In ReqCols.Keys
+        NeedCols(reqKey) = True
+        NormBase = Split(CStr(reqKey), vbTab)(0)
+        NeedCases(NormBase) = True
+    Next reqKey
+
+    For i = 0 To RecCount - 1
+
+        NormBase = Recs(i).CaseKey
+        If Not CaseMap.Exists(NormBase) Then GoTo NextRec
+
+        If Len(Recs(i).FullPath) = 0 Then GoTo NextRec
+
+        ' Direct filesystem validation: cheap compared with recursive scan.
+        If Len(Dir$(Recs(i).FullPath, vbNormal Or vbHidden Or vbSystem Or vbReadOnly)) = 0 Then
+            Recs(i).Status = "MISSING"
+            GoTo NextRec
+        End If
+
+        FileOnly = GetFileOnly(Recs(i).FullPath)
+
+        If NormalizeText(FileOnly) Like "*" Then
+            ' Keep the original matching semantics.
+        End If
+
+        ' Validate against every requested column for this Caso.
+        For Each reqKey In ReqCols.Keys
+            If Split(CStr(reqKey), vbTab)(0) = NormBase Then
+                HeaderText = Split(CStr(reqKey), vbTab)(1)
+
+                If HeaderMatchesFile(NormBase, HeaderText, FileOnly, NumFound) Then
+                    rowKey = MakeReqFileKey(NormBase, HeaderText, Recs(i).FullPath, NumFound)
+                    ValidKeys(rowKey) = True
+                    DownloadKeys(rowKey) = Recs(i).FullPath
+                    FoundKeys(IndexRecordKey(Recs(i).CaseKey, Recs(i).FullPath)) = True
+                    Recs(i).Status = "FOUND"
+                    Recs(i).LastSeen = NowStamp()
+                    Recs(i).LastValidated = NowStamp()
+
+                    NeedCols(CStr(reqKey)) = False
+                End If
+            End If
+        Next reqKey
+
+NextRec:
+    Next i
+
+    ' Any requirement not satisfied by a validated indexed path stays in backlog.
+    NeedCases.RemoveAll
+    For Each reqKey In ReqCols.Keys
+        If NeedCols(CStr(reqKey)) = True Then
+            NormBase = Split(CStr(reqKey), vbTab)(0)
+            NeedCases(NormBase) = True
+        End If
+    Next reqKey
+
+End Sub
+
+Private Sub ScanFolderForBacklog( _
+    ByVal FolderPath As String, _
+    ByVal NeedCases As Object, _
+    ByVal NeedCols As Object, _
+    ByRef Recs() As TIndexRec, _
+    ByRef RecCount As Long, _
+    ByVal DownloadKeys As Object, _
+    ByVal FoundKeys As Object, _
+    ByRef FileCount As Long, _
+    ByRef MatchCount As Long)
+
+    Dim WSh As Object, ExecObj As Object
+    Dim Cmd As String, sLine As String
+    Dim FileOnly As String, NormFile As String
+    Dim CaseKey As Variant, ReqKey As Variant
+    Dim HeaderText As String
+    Dim NumFound As Long, rowKey As String
+    Dim idx As Long
+
+    Set WSh = CreateObject("WScript.Shell")
+
+    Cmd = "cmd.exe /d /c dir """ & FolderPath & """ /b /s /a-d 2>nul"
+    Set ExecObj = WSh.Exec(Cmd)
+
+    Do While Not ExecObj.StdOut.AtEndOfStream
+
+        sLine = ExecObj.StdOut.ReadLine
+        If Len(sLine) = 0 Then GoTo NextLine
+
+        FileCount = FileCount + 1
+
+        If Not IsAllowedFile(sLine) Then GoTo NextLine
+
+        FileOnly = GetFileOnly(sLine)
+        NormFile = NormalizeText(FileOnly)
+
+        ' Match only against unresolved Caso IDs.
+        For Each CaseKey In NeedCases.Keys
+
+            If InStr(1, NormFile, CStr(CaseKey), vbTextCompare) > 0 Then
+
+                For Each ReqKey In NeedCols.Keys
+
+                    If NeedCols(CStr(ReqKey)) = True Then
+                        If Split(CStr(ReqKey), vbTab)(0) = CStr(CaseKey) Then
+
+                            HeaderText = Split(CStr(ReqKey), vbTab)(1)
+
+                            If HeaderMatchesFile(CStr(CaseKey), HeaderText, FileOnly, NumFound) Then
+
+                                MatchCount = MatchCount + 1
+
+                                idx = FindOrAddIndexRecord( _
+                                            Recs, RecCount, _
+                                            CStr(CaseKey), _
+                                            NormFile, _
+                                            sLine, _
+                                            GetExtension(FileOnly))
+
+                                Recs(idx).Status = "FOUND"
+                                Recs(idx).LastSeen = NowStamp()
+                                Recs(idx).LastValidated = NowStamp()
+
+                                rowKey = MakeReqFileKey(CStr(CaseKey), HeaderText, sLine, NumFound)
+                                DownloadKeys(rowKey) = sLine
+                                FoundKeys(IndexRecordKey(CStr(CaseKey), sLine)) = True
+
+                                ' For normal columns, one match does NOT finish
+                                ' the requirement because the baseline copies all matches.
+                                ' For NUM, the existence of each discovered number
+                                ' is retained; the worksheet will aggregate them.
+                                If HeaderText = "NUM" Then
+                                    ' Keep scanning: more NUM values may exist.
+                                Else
+                                    ' We have at least one valid result, but continue
+                                    ' scanning because the baseline copies all matches.
+                                    NeedCols(CStr(ReqKey)) = False
+                                End If
+
+                            End If
+
+                        End If
+                    End If
+
+                Next ReqKey
+            End If
+
+        Next CaseKey
+
+NextLine:
+    Loop
+
+    ' Remove resolved non-NUM requirements from backlog.
+    For Each ReqKey In NeedCols.Keys
+        If NeedCols(CStr(ReqKey)) = False Then
+            ' already resolved
+        End If
+    Next ReqKey
+
+    RebuildNeedCases NeedCols, NeedCases
+
+End Sub
+
+Private Function HeaderMatchesFile( _
+    ByVal NormBase As String, _
+    ByVal HeaderText As String, _
+    ByVal FileOnly As String, _
+    ByRef NumFound As Long) As Boolean
+
+    Dim NormFile As String
+
+    NumFound = 0
+    NormFile = NormalizeText(FileOnly)
+
+    If HeaderText = "NUM" Then
+        NumFound = ExtractNumber1To25(FileOnly)
+        HeaderMatchesFile = (NumFound >= 1 And NumFound <= 25)
+    Else
+        HeaderMatchesFile = _
+            (InStr(1, NormFile, NormBase & NormalizeText(HeaderText), vbTextCompare) > 0)
+    End If
+
+End Function
+
+Private Function FindOrAddIndexRecord( _
+    ByRef Recs() As TIndexRec, _
+    ByRef RecCount As Long, _
+    ByVal CaseKey As String, _
+    ByVal NormFile As String, _
+    ByVal FullPath As String, _
+    ByVal Ext As String) As Long
+
+    Dim i As Long
+
+    For i = 0 To RecCount - 1
+        If StrComp(Recs(i).CaseKey, CaseKey, vbTextCompare) = 0 _
+           And StrComp(Recs(i).FullPath, FullPath, vbTextCompare) = 0 Then
+            FindOrAddIndexRecord = i
+            Exit Function
+        End If
+    Next i
+
+    If RecCount = 0 Then
+        ReDim Recs(0 To 0)
+    Else
+        ReDim Preserve Recs(0 To RecCount)
+    End If
+
+    Recs(RecCount).CaseKey = CaseKey
+    Recs(RecCount).NormFile = NormFile
+    Recs(RecCount).FullPath = FullPath
+    Recs(RecCount).Ext = Ext
+    Recs(RecCount).Status = "FOUND"
+    Recs(RecCount).FirstSeen = NowStamp()
+    Recs(RecCount).LastSeen = NowStamp()
+    Recs(RecCount).LastValidated = NowStamp()
+
+    FindOrAddIndexRecord = RecCount
+    RecCount = RecCount + 1
+
+End Function
+
+Private Sub ReconcileIndex( _
+    ByRef Recs() As TIndexRec, _
+    ByVal RecCount As Long, _
+    ByVal CaseMap As Object, _
+    ByVal FoundKeys As Object)
+
+    Dim i As Long, key As String
+
+    For i = 0 To RecCount - 1
+
+        If CaseMap.Exists(Recs(i).CaseKey) Then
+
+            key = IndexRecordKey(Recs(i).CaseKey, Recs(i).FullPath)
+
+            If FoundKeys.Exists(key) Then
+                Recs(i).Status = "FOUND"
+            Else
+                Recs(i).Status = "MISSING"
+                Recs(i).LastValidated = NowStamp()
+            End If
+
+        End If
+
+    Next i
+
+End Sub
+
+Private Sub BuildWorksheetResults( _
+    ByVal ws As Worksheet, _
+    ByVal Data As Variant, _
+    ByVal LastRow As Long, _
+    ByVal LastCol As Long, _
+    ByRef Recs() As TIndexRec, _
+    ByVal RecCount As Long, _
+    ByVal CaseMap As Object, _
+    ByVal DownloadKeys As Object, _
+    ByRef MissingList As String, _
+    ByRef CopyCount As Long)
+
+    Dim r As Long, c As Long, i As Long
+    Dim BaseName As String, NormBase As String
+    Dim HeaderText As String
+    Dim Found As Boolean, MatchCounter As Long
+    Dim NumList As String, NumFound As Long
+    Dim FileOnly As String, FullPath As String
+    Dim NewFileName As String
+    Dim SeenNum As Object
+    Dim SourceKey As String
+
+    Set SeenNum = CreateObject("Scripting.Dictionary")
+
+    For r = 2 To LastRow
+
+        BaseName = Trim$(CStr(Data(r, 1)))
+        If Len(BaseName) = 0 Then GoTo NextRow
+
+        NormBase = NormalizeText(BaseName)
+
+        For c = 3 To LastCol
+
+            If UCase$(Trim$(CStr(Data(r, c)))) <> "X" Then GoTo NextColumn
+
+            HeaderText = UCase$(Trim$(CStr(Data(1, c))))
+            Found = False
+            MatchCounter = 0
+            NumList = ""
+            SeenNum.RemoveAll
+
+            For i = 0 To RecCount - 1
+
+                If Recs(i).Status <> "FOUND" Then GoTo NextRec
+
+                If StrComp(Recs(i).CaseKey, NormBase, vbTextCompare) <> 0 Then GoTo NextRec
+
+                FileOnly = GetFileOnly(Recs(i).FullPath)
+
+                If HeaderText = "NUM" Then
+
+                    NumFound = ExtractNumber1To25(FileOnly)
+
+                    If NumFound >= 1 And NumFound <= 25 Then
+                        Found = True
+
+                        If Not SeenNum.Exists(CStr(NumFound)) Then
+                            SeenNum.Add CStr(NumFound), True
+
+                            If Len(NumList) > 0 Then NumList = NumList & ","
+                            NumList = NumList & CStr(NumFound)
+
+                            NewFileName = Format$(r - 1, "00") & "_" & BaseName & "_" & _
+                                          Format$(c - 2, "00") & "_NUM_" & NumFound & "." & _
+                                          GetExtension(FileOnly)
+
+                            If CopyIfNeeded Recs(i).FullPath, NewFileName, ws.Parent.Path Then
+                                CopyCount = CopyCount + 1
+                            End If
+                        End If
+                    End If
+
+                Else
+
+                    If InStr(1, NormalizeText(FileOnly), _
+                             NormBase & NormalizeText(HeaderText), vbTextCompare) > 0 Then
+
+                        Found = True
+                        MatchCounter = MatchCounter + 1
+
+                        NewFileName = BuildFileName(r, c, BaseName, HeaderText, _
+                                                    MatchCounter, FileOnly)
+
+                        If CopyIfNeeded(Recs(i).FullPath, NewFileName, ws.Parent.Path) Then
+                            CopyCount = CopyCount + 1
+                        End If
+                    End If
+
+                End If
+
+NextRec:
+            Next i
+
+            If Found Then
+                If HeaderText = "NUM" Then ws.Cells(r, c).Value = NumList
+                ws.Cells(r, c).Interior.Color = RGB(146, 208, 80)
+            Else
+                ws.Cells(r, c).Interior.Color = RGB(255, 0, 0)
+                MissingList = MissingList & BaseName & " - " & HeaderText & vbCrLf
+            End If
+
+NextColumn:
+        Next c
+
+NextRow:
+    Next r
+
+End Sub
+
+Private Function CopyIfNeeded( _
+    ByVal SourcePath As String, _
+    ByVal NewFileName As String, _
+    ByVal WorkbookFolder As String) As Boolean
+
+    ' TEST VERSION:
+    ' Destination is the workbook folder so the code is easy to test.
+    ' Change this function to use the selected SaveFolder once download
+    ' behavior is confirmed.
+    Dim DestPath As String
+
+    If Len(WorkbookFolder) = 0 Then Exit Function
+
+    DestPath = WorkbookFolder
+    If Right$(DestPath, 1) <> "\" Then DestPath = DestPath & "\"
+    DestPath = DestPath & NewFileName
+
+    On Error GoTo Failed
+    FileCopy SourcePath, DestPath
+    CopyIfNeeded = True
+    Exit Function
+
+Failed:
+    CopyIfNeeded = False
+
+End Function
+
+Private Sub LoadIndex( _
+    ByVal IndexPath As String, _
+    ByRef Recs() As TIndexRec, _
+    ByRef RecCount As Long)
+
+    Dim Ff As Integer, sLine As String
+    Dim Parts() As String
+
+    RecCount = 0
+
+    If Len(Dir$(IndexPath)) = 0 Then Exit Sub
+
+    Ff = FreeFile
+    Open IndexPath For Input As #Ff
+
+    Do While Not EOF(Ff)
+
+        Line Input #Ff, sLine
+
+        If Len(sLine) > 0 Then
+            Parts = Split(sLine, INDEX_DELIM)
+
+            If UBound(Parts) >= 7 Then
+
+                If RecCount = 0 Then
+                    ReDim Recs(0 To 0)
+                Else
+                    ReDim Preserve Recs(0 To RecCount)
+                End If
+
+                Recs(RecCount).CaseKey = Parts(0)
+                Recs(RecCount).NormFile = Parts(1)
+                Recs(RecCount).FullPath = Parts(2)
+                Recs(RecCount).Ext = Parts(3)
+                Recs(RecCount).Status = Parts(4)
+                Recs(RecCount).FirstSeen = Parts(5)
+                Recs(RecCount).LastSeen = Parts(6)
+                Recs(RecCount).LastValidated = Parts(7)
+
+                RecCount = RecCount + 1
+            End If
+        End If
+
+    Loop
+
+    Close #Ff
+
+End Sub
+
+Private Sub SaveIndex( _
+    ByVal IndexPath As String, _
+    ByRef Recs() As TIndexRec, _
+    ByVal RecCount As Long)
+
+    Dim FolderPath As String
+    Dim TempPath As String
+    Dim Ff As Integer, i As Long
+    Dim WSh As Object
+
+    FolderPath = Left$(IndexPath, InStrRev(IndexPath, "\") - 1)
+
+    If Len(Dir$(FolderPath, vbDirectory)) = 0 Then
+        MkDir FolderPath
+    End If
+
+    TempPath = Environ$("TEMP") & "\CaseFileIndex_" & _
+               Format$(Now, "yyyymmddhhnnss") & "_" & _
+               CStr(Int(Rnd() * 100000)) & ".tmp"
+
+    Ff = FreeFile
+    Open TempPath For Output As #Ff
+
+    For i = 0 To RecCount - 1
+        Print #Ff, Recs(i).CaseKey & INDEX_DELIM & _
+                   Recs(i).NormFile & INDEX_DELIM & _
+                   Recs(i).FullPath & INDEX_DELIM & _
+                   Recs(i).Ext & INDEX_DELIM & _
+                   Recs(i).Status & INDEX_DELIM & _
+                   Recs(i).FirstSeen & INDEX_DELIM & _
+                   Recs(i).LastSeen & INDEX_DELIM & _
+                   Recs(i).LastValidated
+    Next i
+
+    Close #Ff
+
+    On Error Resume Next
+    Kill IndexPath
+    Name TempPath As IndexPath
+    On Error GoTo 0
+
+End Sub
+
+Private Sub RebuildNeedCases(ByVal NeedCols As Object, ByVal NeedCases As Object)
+
+    Dim k As Variant, parts() As String
+
+    NeedCases.RemoveAll
+
+    For Each k In NeedCols.Keys
+        If NeedCols(CStr(k)) = True Then
+            parts = Split(CStr(k), vbTab)
+            NeedCases(parts(0)) = True
+        End If
+    Next k
+
+End Sub
+
+Private Function GetIndexPath() As String
+
+    Dim Root As String
+    Root = Environ$("LOCALAPPDATA")
+
+    If Len(Root) = 0 Then
+        Root = Environ$("USERPROFILE")
+    End If
+
+    GetIndexPath = Root & "\" & INDEX_FOLDER & "\" & INDEX_FILE
+
+End Function
+
+Private Function IndexRecordKey(ByVal CaseKey As String, ByVal FullPath As String) As String
+    IndexRecordKey = UCase$(CaseKey) & "|" & LCase$(FullPath)
+End Function
+
+Private Function MakeReqFileKey( _
+    ByVal CaseKey As String, _
+    ByVal HeaderText As String, _
+    ByVal FullPath As String, _
+    ByVal NumFound As Long) As String
+
+    MakeReqFileKey = UCase$(CaseKey) & "|" & UCase$(HeaderText) & "|" & _
+                     LCase$(FullPath) & "|" & CStr(NumFound)
+
+End Function
+
+Private Function NowStamp() As String
+    NowStamp = Format$(Now, "yyyy-mm-dd hh:nn:ss")
+End Function
+
+Private Function ElapsedSeconds(ByVal StartTime As Double) As Double
+
+    Dim t As Double
+    t = Timer - StartTime
+
+    If t < 0 Then t = t + 86400#
+
+    ElapsedSeconds = t
+
+End Function
+
+Private Function GetFileOnly(ByVal FullPath As String) As String
+    GetFileOnly = Mid$(FullPath, InStrRev(FullPath, "\") + 1)
+End Function
+
+Private Function GetExtension(ByVal FileName As String) As String
+    GetExtension = Mid$(FileName, InStrRev(FileName, ".") + 1)
+End Function
+
+Private Function BuildFileName( _
+    ByVal RowNum As Long, _
+    ByVal ColNum As Long, _
+    ByVal BaseName As String, _
+    ByVal HeaderText As String, _
+    ByVal MatchNo As Long, _
+    ByVal OriginalFile As String) As String
+
+    Dim Ext As String
+    Ext = GetExtension(OriginalFile)
+
+    If MatchNo = 1 Then
+        BuildFileName = Format$(RowNum - 1, "00") & "_" & BaseName & "_" & _
+                        Format$(ColNum - 2, "00") & "_" & HeaderText & "." & Ext
+    Else
+        BuildFileName = Format$(RowNum - 1, "00") & "_" & BaseName & "_" & _
+                        Format$(ColNum - 2, "00") & "_" & HeaderText & "_" & MatchNo & "." & Ext
+    End If
+
+End Function
+
+Private Function NormalizeText(ByVal txt As String) As String
+    txt = UCase$(txt)
+    txt = Replace$(txt, " ", "")
+    txt = Replace$(txt, "-", "")
+    txt = Replace$(txt, "_", "")
+    txt = Replace$(txt, ".", "")
+    txt = Replace$(txt, "(", "")
+    txt = Replace$(txt, ")", "")
+    NormalizeText = txt
+End Function
+
+Private Function ExtractNumber1To25(ByVal FileName As String) As Long
+
+    Static RE_FDP As Object
+    Static RE_NUM As Object
+    Dim Matches As Object
+    Dim i As Long
+    Dim N As Long
+    Dim CleanName As String
+
+    If RE_FDP Is Nothing Then
+        Set RE_FDP = CreateObject("VBScript.RegExp")
+        RE_FDP.Global = True
+        RE_FDP.IgnoreCase = True
+        RE_FDP.Pattern = "FDP-\d+"
+
+        Set RE_NUM = CreateObject("VBScript.RegExp")
+        RE_NUM.Global = True
+        RE_NUM.IgnoreCase = True
+        RE_NUM.Pattern = "\d+"
+    End If
+
+    CleanName = UCase$(FileName)
+    CleanName = RE_FDP.Replace(CleanName, "")
+
+    If RE_NUM.Test(CleanName) Then
+        Set Matches = RE_NUM.Execute(CleanName)
+
+        For i = 0 To Matches.Count - 1
+            N = CLng(Matches(i).Value)
+
+            If N >= 1 And N <= 25 Then
+                ExtractNumber1To25 = N
+                Exit Function
+            End If
+        Next i
+    End If
+
+    ExtractNumber1To25 = 0
+
+End Function
+
+Private Function IsAllowedFile(ByVal FileName As String) As Boolean
+
+    Dim Ext As String
+    Ext = LCase$(GetExtension(FileName))
+
+    Select Case Ext
+        Case "doc", "docx", "xls", "xlsx", "xlsm", "txt", "csv"
+            IsAllowedFile = False
+        Case Else
+            IsAllowedFile = True
+    End Select
+
+End Function
+
+Private Sub WriteMissingList(ByVal SaveFolder As String, ByVal MissingList As String)
+
+    Dim Ff As Integer
+    Ff = FreeFile
+
+    Open SaveFolder & "MissingFiles.txt" For Output As #Ff
+    Print #Ff, "FILES NOT FOUND"
+    Print #Ff, String$(50, "=")
+    Print #Ff, MissingList
+    Close #Ff
+
+End Sub

@@ -1,0 +1,684 @@
+
+
+# =============================================================================
+# WORKER HELPERS
+# =============================================================================
+
+def _log(services: Services, config: WorkerConfig, message: str) -> None:
+    important_markers = (
+        "[ERROR]", "[WARNING]", "[FATAL", "[SAVE ERROR]",
+        "[SORT ERROR]", "[STORE ERROR]", "[FOLDER ERROR]",
+        "[FOLDER ENUMERATION ERROR]", "[MESSAGE ERROR]",
+        "[ROLLBACK ERROR]",
+    )
+    if config.verbose or any(marker in message.upper() for marker in important_markers):
+        services.runtime.write(message)
+
+
+def _store_map_sheet(workbook: Any) -> Any:
+    """Create or return the hidden StoreID-to-worksheet registry."""
+
+    if STORE_MAP_SHEET in workbook.sheetnames:
+        sheet = workbook[STORE_MAP_SHEET]
+    else:
+        sheet = workbook.create_sheet(STORE_MAP_SHEET)
+        sheet.cell(row=1, column=1, value="StoreID")
+        sheet.cell(row=1, column=2, value="Worksheet")
+    sheet.sheet_state = "hidden"
+    return sheet
+
+
+def _lookup_store_sheet(
+    workbook: Any,
+    store_id: str,
+) -> str | None:
+    if not store_id or STORE_MAP_SHEET not in workbook.sheetnames:
+        return None
+
+    sheet = workbook[STORE_MAP_SHEET]
+    for row_number in range(2, sheet.max_row + 1):
+        saved_id = sheet.cell(row_number, 1).value
+        saved_name = sheet.cell(row_number, 2).value
+        if saved_id == store_id and saved_name in workbook.sheetnames:
+            return str(saved_name)
+    return None
+
+
+def _register_store_sheet(
+    workbook: Any,
+    store_id: str,
+    sheet_name: str,
+) -> None:
+    if not store_id:
+        return
+
+    sheet = _store_map_sheet(workbook)
+
+    for row_number in range(2, sheet.max_row + 1):
+        if sheet.cell(row_number, 1).value == store_id:
+            sheet.cell(row_number, 2, value=sheet_name)
+            return
+
+    row_number = sheet.max_row + 1
+    sheet.cell(row_number, 1, value=store_id)
+    sheet.cell(row_number, 2, value=sheet_name)
+
+
+def _prepare_sheet(
+    *,
+    services: Services,
+    workbook: Any,
+    store_name: str,
+    store_id: str,
+    config: WorkerConfig,
+) -> tuple[Any, set[str]]:
+    """Reuse or create a stable worksheet for one Outlook store."""
+
+    excel = services.excel
+    existing_names = tuple(excel.get_sheet_names(workbook))
+
+    # Prefer the persistent StoreID association.
+    mapped_name = _lookup_store_sheet(workbook, store_id)
+    if mapped_name is not None:
+        sheet = excel.get_sheet(workbook, mapped_name)
+    else:
+        base_name = safe_sheet_base_name(store_name)
+
+        # Reuse an existing same-name sheet when it is not the registry.
+        match = next(
+            (
+                name for name in existing_names
+                if name.casefold() == base_name.casefold()
+                and name.casefold() != STORE_MAP_SHEET.casefold()
+            ),
+            None,
+        )
+
+        if match is not None:
+            sheet = excel.get_sheet(workbook, match)
+        else:
+            unique_name = select_unique_sheet_name(
+                base_name, existing_names
+            )
+            sheet = excel.create_sheet(workbook, unique_name)
+
+        _register_store_sheet(workbook, store_id, sheet.title)
+
+    if config.remove_obsolete_columns:
+        headers = list(excel.get_headers(sheet))
+        indexes = [
+            index for index, header in enumerate(headers, start=1)
+            if is_obsolete_header(header)
+        ]
+        for index in reversed(indexes):
+            excel.delete_column(sheet, index)
+
+    excel.ensure_headers(sheet, HEADERS)
+    existing_keys = excel.get_existing_search_keys(sheet)
+    existing_folder_keys = excel.get_existing_folder_search_keys(sheet)
+    return sheet, existing_keys, existing_folder_keys
+
+
+def _flush_batch(
+    *,
+    services: Services,
+    config: WorkerConfig,
+    workbook: Any,
+    sheet: Any,
+    batch: list[dict[str, Any]],
+    store_name: str,
+    stats: RunStats,
+) -> bool:
+    """Append and save a batch. Leave it pending if the operation fails."""
+
+    if not batch:
+        return True
+
+    records = list(batch)
+    start_row = getattr(sheet, "max_row", None)
+
+    try:
+        services.excel.append_records(sheet, records)
+        services.excel.save_workbook(workbook, config.excel_path)
+        batch.clear()
+
+        _log(
+            services,
+            config,
+            f"[BATCH SAVED] Store={store_name}; Records={len(records)}",
+        )
+        return True
+
+    except Exception as exc:
+        stats.errors += 1
+
+        # Roll back appended in-memory rows if possible. The on-disk save
+        # status may be uncertain if the filesystem raised during saving.
+        if isinstance(start_row, int):
+            try:
+                current_max_row = getattr(sheet, "max_row", start_row)
+                if current_max_row > start_row:
+                    delete_rows = getattr(sheet, "delete_rows", None)
+                    if callable(delete_rows):
+                        delete_rows(
+                            start_row + 1,
+                            current_max_row - start_row,
+                        )
+            except Exception as rollback_exc:
+                _log(
+                    services,
+                    config,
+                    f"[ROLLBACK ERROR] Store={store_name}: {rollback_exc}",
+                )
+
+        _log(
+            services,
+            config,
+            f"[SAVE ERROR] Store={store_name}; "
+            f"Batch={len(records)}; Error={exc}",
+        )
+        return False
+
+
+# =============================================================================
+# FOLDER WALKER
+# =============================================================================
+
+def _walk_folders(
+    *,
+    services: Services,
+    store: Any,
+    store_name: str,
+    root_folder: Any,
+    sheet: Any,
+    existing_keys: set[str],
+    existing_folder_keys: dict[str, set[str]],
+    workbook: Any,
+    config: WorkerConfig,
+    stop_event: threading.Event,
+    stats: RunStats,
+) -> None:
+    """Traverse folders and export new messages in batches."""
+
+    outlook = services.outlook
+    batch: list[dict[str, Any]] = []
+    batch_save_failed = False
+    folder_stack = [(root_folder, outlook.get_folder_name(root_folder))]
+
+    while folder_stack and not stop_event.is_set():
+        folder, folder_path = folder_stack.pop()
+        stats.folders_seen += 1
+
+        try:
+            subfolders = outlook.get_subfolders(folder)
+            for child in reversed(tuple(subfolders)):
+                child_name = outlook.get_folder_name(child)
+                child_path = (
+                    f"{folder_path}\\{child_name}"
+                    if folder_path else child_name
+                )
+                folder_stack.append((child, child_path))
+        except Exception as exc:
+            stats.errors += 1
+            _log(
+                services, config,
+                f"[FOLDER ENUMERATION ERROR] {folder_path}: {exc}",
+            )
+
+        try:
+            newest_first = False
+            get_sorted_items = getattr(outlook, "get_items_newest_first", None)
+            if callable(get_sorted_items):
+                items, newest_first = get_sorted_items(folder)
+            else:
+                items = outlook.get_items(folder)
+            item_count = len(items)
+            order_label = "newest first" if newest_first else "original order; full scan"
+            _log(
+                services, config,
+                f"Folder: {folder_path} ({item_count} items; {order_label})",
+            )
+        except Exception as exc:
+            stats.errors += 1
+            _log(
+                services, config,
+                f"[FOLDER ERROR] Store={store_name}; "
+                f"Folder={folder_path}: {exc}",
+            )
+            continue
+
+        stats.items_encountered += item_count
+
+        for item_index, item in enumerate(items, start=1):
+            if stop_event.is_set():
+                break
+
+            try:
+                if not outlook.is_mail_item(item):
+                    stats.non_mail_items_skipped += 1
+                    continue
+
+                message = outlook.extract_message(
+                    item, store_name, folder_path
+                )
+                if not message:
+                    stats.messages_without_search_key += 1
+                    _log(
+                        services, config,
+                        "[WARNING] Email skipped: SEARCH_KEY unavailable. "
+                        f"Store={store_name}; Folder={folder_path}; "
+                        f"Item={item_index}",
+                    )
+                    continue
+
+                prepared = normalize_message_for_excel(message)
+                key = normalize_search_key(prepared.get("SEARCH_KEY", ""))
+
+                if not key:
+                    stats.messages_without_search_key += 1
+                    continue
+
+                if key in existing_keys:
+                    stats.duplicates_skipped += 1
+                    # Early stopping is safe only when Outlook confirmed a
+                    # newest-to-oldest sort AND this key was already saved
+                    # in this exact folder (not merely elsewhere in the store).
+                    if (
+                        ENABLE_INCREMENTAL_STOP
+                        and newest_first
+                        and key in existing_folder_keys.get(folder_path, set())
+                    ):
+                        _log(
+                            services, config,
+                            f"[INCREMENTAL STOP] Existing message reached in "
+                            f"{folder_path}; remaining older items skipped.",
+                        )
+                        break
+                    continue
+
+                batch.append(prepared)
+                existing_keys.add(key)
+                stats.messages_exported += 1
+
+                if len(batch) >= config.batch_size:
+                    if not _flush_batch(
+                        services=services,
+                        config=config,
+                        workbook=workbook,
+                        sheet=sheet,
+                        batch=batch,
+                        store_name=store_name,
+                        stats=stats,
+                    ):
+                        batch_save_failed = True
+                        stop_event.set()
+                        break
+
+            except Exception as exc:
+                stats.errors += 1
+                _log(
+                    services, config,
+                    f"[MESSAGE ERROR] Store={store_name}; "
+                    f"Folder={folder_path}; Item={item_index}: {exc}",
+                )
+            finally:
+                item = None
+                if item_index % 25 == 0:
+                    gc.collect()
+
+            if item_index % 50 == 0 or item_index == item_count:
+                _log(
+                    services, config,
+                    f"[PROGRESS] {store_name} | {folder_path} | "
+                    f"Item {item_index}/{item_count} | "
+                    f"Exported: {stats.messages_exported} | "
+                    f"Duplicates: {stats.duplicates_skipped}",
+                )
+
+    if batch and not batch_save_failed:
+        if not _flush_batch(
+            services=services,
+            config=config,
+            workbook=workbook,
+            sheet=sheet,
+            batch=batch,
+            store_name=store_name,
+            stats=stats,
+        ):
+            _log(
+                services, config,
+                f"[WARNING] Pending batch remains unsaved for {store_name}.",
+            )
+
+
+# =============================================================================
+# WORKER ENTRY POINT
+# =============================================================================
+
+def run_worker(
+    *,
+    services: Services,
+    config: WorkerConfig,
+) -> RunStats:
+    stats = RunStats()
+    stop_event = services.stop_event_factory()
+
+    workbook = None
+    outlook_initialize_attempted = False
+    previous_signal_handler = None
+
+    sheets: dict[str, Any] = {}
+    key_sets: dict[str, set[str]] = {}
+    folder_key_sets: dict[str, dict[str, set[str]]] = {}
+    selected: list[dict[str, Any]] = []
+
+    try:
+        excel_path = services.filesystem.normalize_path(config.excel_path)
+
+        if not services.filesystem.file_exists(excel_path):
+            raise FileNotFoundError(
+                f"Excel workbook not found: {excel_path}"
+            )
+
+        if config.batch_size < 1:
+            raise ValueError("BATCH_SIZE must be at least 1.")
+
+        config = WorkerConfig(
+            excel_path=excel_path,
+            process_all_stores=config.process_all_stores,
+            store_names=config.store_names,
+            batch_size=config.batch_size,
+            enable_stop_listener=config.enable_stop_listener,
+            verbose=config.verbose,
+            remove_obsolete_columns=config.remove_obsolete_columns,
+        )
+
+        _log(services, config, "[START] Outlook to Excel export.")
+        _log(services, config, f"[EXCEL] {config.excel_path}")
+
+        workbook = services.excel.open_workbook(config.excel_path)
+
+        previous_signal_handler = (
+            services.runtime.install_signal_handlers(stop_event)
+        )
+
+        if config.enable_stop_listener:
+            services.runtime.start_stop_listener(stop_event)
+
+        outlook_initialize_attempted = True
+        services.outlook.initialize()
+
+        try:
+            stores = tuple(services.outlook.get_stores())
+        except Exception as exc:
+            stats.errors += 1
+            services.runtime.write(f"[STORE DISCOVERY ERROR] {exc}")
+            raise
+
+        stats.stores_seen = len(stores)
+        available_stores: list[dict[str, Any]] = []
+
+        for index, store in enumerate(stores, start=1):
+            try:
+                store_name = (
+                    services.outlook.get_store_name(store)
+                    or f"Outlook Store {index}"
+                )
+                store_id = services.outlook.get_store_id(store)
+
+                if not store_id:
+                    services.runtime.write(
+                        "[WARNING] StoreID unavailable; "
+                        "cross-run identity may not be stable: "
+                        f"{store_name}"
+                    )
+                    internal_key = f"__STORE_INDEX_{index}"
+                else:
+                    internal_key = store_id
+
+                available_stores.append({
+                    "index": index,
+                    "name": store_name,
+                    "key": internal_key,
+                    "store": store,
+                })
+            except Exception as exc:
+                stats.errors += 1
+                services.runtime.write(
+                    f"[STORE DISCOVERY ERROR] Store #{index}: {exc}"
+                )
+
+        if config.process_all_stores:
+            selected = services.runtime.choose_stores(available_stores)
+        else:
+            selected = [
+                entry for entry in available_stores
+                if should_process_store(
+                    entry["name"], False, config.store_names
+                )
+            ]
+
+        if not selected:
+            _log(services, config, "No stores selected. Nothing to scan.")
+        else:
+            for entry in selected:
+                try:
+                    sheet, existing_keys, existing_folder_keys = _prepare_sheet(
+                        services=services,
+                        workbook=workbook,
+                        store_name=entry["name"],
+                        store_id=entry["key"],
+                        config=config,
+                    )
+                    sheets[entry["key"]] = sheet
+                    key_sets[entry["key"]] = existing_keys
+                    folder_key_sets[entry["key"]] = existing_folder_keys
+
+                    _log(
+                        services, config,
+                        f"Store: {entry['name']}\n"
+                        f"Sheet: {sheet.title}\n"
+                        f"Existing SEARCH_KEY values: {len(existing_keys)}",
+                    )
+                except Exception as exc:
+                    stats.errors += 1
+                    services.runtime.write(
+                        f"[STORE ERROR] {entry['name']}: {exc}"
+                    )
+
+            # Persist sheet creation, headers, cleanup and registry.
+            try:
+                services.excel.save_workbook(workbook, config.excel_path)
+            except Exception as exc:
+                stats.errors += 1
+                services.runtime.write(f"[SAVE ERROR] {exc}")
+                raise
+
+            for entry in selected:
+                if stop_event.is_set():
+                    stats.stopped_by_user = True
+                    break
+
+                store_name = entry["name"]
+                store_key = entry["key"]
+
+                if store_key not in sheets:
+                    continue
+
+                sheet = sheets[store_key]
+
+                _log(
+                    services, config,
+                    f"\n{'=' * 60}\n"
+                    f"Scanning store: {store_name}\n"
+                    f"Destination sheet: {sheet.title}\n"
+                    f"{'=' * 60}",
+                )
+
+                stats.stores_processed += 1
+
+                try:
+                    root_folder = services.outlook.get_root_folder(
+                        entry["store"]
+                    )
+                    _walk_folders(
+                        services=services,
+                        store=entry["store"],
+                        store_name=store_name,
+                        root_folder=root_folder,
+                        sheet=sheet,
+                        existing_keys=key_sets[store_key],
+                        existing_folder_keys=folder_key_sets[store_key],
+                        workbook=workbook,
+                        config=config,
+                        stop_event=stop_event,
+                        stats=stats,
+                    )
+                except Exception as exc:
+                    stats.errors += 1
+                    services.runtime.write(
+                        f"[STORE ERROR] {store_name}: {exc}"
+                    )
+
+                if stop_event.is_set():
+                    stats.stopped_by_user = True
+                    break
+
+        # Sort only the worksheets managed by this downloader.
+        if workbook is not None:
+            unique_sheets = {id(sheet): sheet for sheet in sheets.values()}
+
+            for sheet in unique_sheets.values():
+                try:
+                    if stats.messages_exported == 0:
+                        continue
+                    services.excel.sort_sheet_by_received_time(sheet)
+                except Exception as exc:
+                    stats.errors += 1
+                    services.runtime.write(
+                        f"[SORT ERROR] {sheet.title}: {exc}"
+                    )
+
+            try:
+                services.excel.save_workbook(workbook, config.excel_path)
+            except Exception as exc:
+                stats.errors += 1
+                services.runtime.write(f"[SAVE ERROR] {exc}")
+
+    except Exception as exc:
+        stats.errors += 1
+        services.runtime.write(f"[FATAL ERROR] {exc}")
+
+        if workbook is not None:
+            try:
+                services.excel.save_workbook(workbook, config.excel_path)
+                services.runtime.write("Available progress was saved.")
+            except Exception as save_exc:
+                stats.errors += 1
+                services.runtime.write(f"[SAVE ERROR] {save_exc}")
+
+    finally:
+        if workbook is not None:
+            try:
+                services.excel.close_workbook(workbook)
+            except Exception as exc:
+                stats.errors += 1
+                services.runtime.write(
+                    f"[WARNING] Could not close workbook: {exc}"
+                )
+
+        if outlook_initialize_attempted:
+            try:
+                services.outlook.shutdown()
+            except Exception as exc:
+                stats.errors += 1
+                services.runtime.write(
+                    f"[WARNING] Outlook cleanup failed: {exc}"
+                )
+
+        services.runtime.restore_signal_handlers(previous_signal_handler)
+        gc.collect()
+
+    services.runtime.write("")
+    services.runtime.write("=" * 60)
+    services.runtime.write("EXPORT SUMMARY")
+    services.runtime.write("=" * 60)
+    services.runtime.write(f"Stores found: {stats.stores_seen}")
+    services.runtime.write(f"Stores processed: {stats.stores_processed}")
+    services.runtime.write(f"Folders visited: {stats.folders_seen}")
+    services.runtime.write(f"Items encountered: {stats.items_encountered}")
+    services.runtime.write(f"Messages exported: {stats.messages_exported}")
+    services.runtime.write(f"Duplicates skipped: {stats.duplicates_skipped}")
+    services.runtime.write(
+        "Messages without SEARCH_KEY skipped: "
+        f"{stats.messages_without_search_key}"
+    )
+    services.runtime.write(
+        f"Non-mail items skipped: {stats.non_mail_items_skipped}"
+    )
+    services.runtime.write(f"Errors: {stats.errors}")
+    services.runtime.write(f"Stopped by user: {stats.stopped_by_user}")
+    services.runtime.write(f"Excel file: {config.excel_path}")
+
+    for entry in selected:
+        key = entry["key"]
+        if key in sheets:
+            services.runtime.write(
+                f"  {entry['name']} -> {sheets[key].title}"
+            )
+
+    services.runtime.write(
+        "Scan stopped by user."
+        if stats.stopped_by_user or stop_event.is_set()
+        else "Scan completed."
+    )
+    services.runtime.write("=" * 60)
+
+    return stats
+
+
+# =============================================================================
+# COMPOSITION ROOT
+# =============================================================================
+
+def build_services() -> Services:
+    return Services(
+        outlook=OutlookComAdapter(),
+        excel=OpenpyxlAdapter(),
+        filesystem=LocalFileSystemAdapter(),
+        runtime=ConsoleRuntimeAdapter(),
+        clock=datetime.now,
+        stop_event_factory=threading.Event,
+    )
+
+
+def build_config() -> WorkerConfig:
+    return WorkerConfig(
+        excel_path=EXCEL_PATH,
+        process_all_stores=PROCESS_ALL_STORES,
+        store_names=OUTLOOK_STORE_NAMES,
+        batch_size=BATCH_SIZE,
+        enable_stop_listener=ENABLE_STOP_LISTENER,
+        verbose=VERBOSE,
+        remove_obsolete_columns=REMOVE_OBSOLETE_COLUMNS,
+    )
+
+
+def main(
+    *,
+    services: Services | None = None,
+    config: WorkerConfig | None = None,
+) -> RunStats:
+    return run_worker(
+        services=services if services is not None else build_services(),
+        config=config if config is not None else build_config(),
+    )
+
+
+if __name__ == "__main__":
+    main()
+
+
+# =============================================================================
+# HAMILTON R. BETANCOURT 2026
+# =============================================================================

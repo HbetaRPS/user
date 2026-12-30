@@ -1,0 +1,734 @@
+Estructura del Proyecto
+duplicate_quarantine_manager/
+│
+├── app.py
+├── settings.py
+│
+├── core/
+│   ├── scanner.py
+│   ├── classifier.py
+│   ├── quarantine.py
+│   ├── report_writer.py
+│   └── fingerprints.py
+│
+├── ui/
+│   ├── main_window.py
+│   └── tabs.py
+│
+├── reports/
+│
+└── requirements.txt
+
+requirements.txt
+customtkinter
+pandas
+openpyxl
+
+settings.py
+FINGERPRINT_SIZE = 320 * 1024
+
+MATCH_TYPES = [
+    "PERFECT",
+    "SEMI",
+    "POSSIBLE",
+    "DUBIOUS"
+]
+
+core/fingerprints.py
+import hashlib
+
+
+def hash_chunk(data: bytes) -> str:
+    return hashlib.blake2b(
+        data,
+        digest_size=16
+    ).hexdigest()
+
+core/scanner.py
+from pathlib import Path
+
+from .fingerprints import hash_chunk
+from settings import FINGERPRINT_SIZE
+
+
+def build_record(path: Path):
+
+    try:
+
+        size = path.stat().st_size
+
+        with open(path, "rb") as f:
+
+            first_chunk = f.read(
+                FINGERPRINT_SIZE
+            )
+
+            if size > FINGERPRINT_SIZE:
+
+                f.seek(
+                    max(
+                        0,
+                        size - FINGERPRINT_SIZE
+                    )
+                )
+
+            last_chunk = f.read(
+                FINGERPRINT_SIZE
+            )
+
+        return {
+
+            "path": str(path),
+
+            "name": path.name,
+
+            "extension": path.suffix.lower(),
+
+            "size": size,
+
+            "first_hash": hash_chunk(
+                first_chunk
+            ),
+
+            "last_hash": hash_chunk(
+                last_chunk
+            )
+
+        }
+
+    except Exception:
+
+        return None
+
+
+def scan_directory(root):
+
+    root = Path(root)
+
+    records = []
+
+    for item in root.rglob("*"):
+
+        if not item.is_file():
+            continue
+
+        rec = build_record(item)
+
+        if rec:
+            records.append(rec)
+
+    return records
+
+core/classifier.py
+from collections import defaultdict
+
+
+class DuplicateClassifier:
+
+    def __init__(self):
+
+        self.perfect = []
+        self.semi = []
+        self.possible = []
+        self.dubious = []
+
+    def classify(self, files):
+
+        used = set()
+
+        self._find_perfect(
+            files,
+            used
+        )
+
+        self._find_semi(
+            files,
+            used
+        )
+
+        self._find_possible(
+            files,
+            used
+        )
+
+        self._find_dubious(
+            files,
+            used
+        )
+
+        return {
+
+            "perfect": self.perfect,
+            "semi": self.semi,
+            "possible": self.possible,
+            "dubious": self.dubious
+
+        }
+
+    def _collect(self, files, key_builder):
+
+        groups = defaultdict(list)
+
+        for item in files:
+
+            groups[
+                key_builder(item)
+            ].append(
+                item
+            )
+
+        return groups
+
+    def _find_perfect(
+        self,
+        files,
+        used
+    ):
+
+        groups = self._collect(
+            files,
+
+            lambda x: (
+
+                x["name"],
+
+                x["extension"],
+
+                x["size"],
+
+                x["first_hash"],
+
+                x["last_hash"]
+
+            )
+        )
+
+        for g in groups.values():
+
+            if len(g) > 1:
+
+                self.perfect.append(g)
+
+                for i in g:
+                    used.add(i["path"])
+
+    def _find_semi(
+        self,
+        files,
+        used
+    ):
+
+        remaining = [
+            x for x in files
+            if x["path"] not in used
+        ]
+
+        groups = self._collect(
+
+            remaining,
+
+            lambda x: (
+
+                x["extension"],
+
+                x["size"],
+
+                x["first_hash"],
+
+                x["last_hash"]
+
+            )
+        )
+
+        for g in groups.values():
+
+            if len(g) > 1:
+
+                self.semi.append(g)
+
+                for i in g:
+                    used.add(i["path"])
+
+    def _find_possible(
+        self,
+        files,
+        used
+    ):
+
+        remaining = [
+            x for x in files
+            if x["path"] not in used
+        ]
+
+        groups = self._collect(
+
+            remaining,
+
+            lambda x: (
+
+                x["extension"],
+
+                x["first_hash"],
+
+                x["last_hash"]
+
+            )
+        )
+
+        for g in groups.values():
+
+            if len(g) > 1:
+
+                self.possible.append(g)
+
+                for i in g:
+                    used.add(i["path"])
+
+    def _find_dubious(
+        self,
+        files,
+        used
+    ):
+
+        remaining = [
+            x for x in files
+            if x["path"] not in used
+        ]
+
+        groups = self._collect(
+
+            remaining,
+
+            lambda x: (
+
+                x["first_hash"],
+
+                x["last_hash"]
+
+            )
+        )
+
+        for g in groups.values():
+
+            if len(g) > 1:
+
+                self.dubious.append(g)
+
+core/quarantine.py
+import shutil
+from pathlib import Path
+
+
+class QuarantineManager:
+
+    def __init__(self, root):
+
+        self.root = Path(root)
+
+        self.quarantine_root = (
+
+            self.root.parent /
+
+            f"{self.root.name} Duplicados"
+
+        )
+
+    def create_folders(self):
+
+        for folder in [
+
+            "Perfecto",
+            "Semi-Perfecto",
+            "Posible",
+            "Dudoso"
+
+        ]:
+
+            (
+                self.quarantine_root /
+                folder
+            ).mkdir(
+
+                parents=True,
+                exist_ok=True
+
+            )
+
+    def move_duplicate(
+
+        self,
+
+        original,
+
+        bucket
+
+    ):
+
+        source = Path(original)
+
+        relative = source.relative_to(
+            self.root
+        )
+
+        target = (
+
+            self.quarantine_root
+            / bucket
+            / relative
+
+        )
+
+        target.parent.mkdir(
+
+            parents=True,
+            exist_ok=True
+
+        )
+
+        shutil.move(
+            str(source),
+            str(target)
+        )
+
+        return str(target)
+
+core/report_writer.py
+import pandas as pd
+
+
+class ExcelReport:
+
+    @staticmethod
+
+    def create(
+
+        output_file,
+
+        results
+
+    ):
+
+        with pd.ExcelWriter(
+
+            output_file,
+
+            engine="openpyxl"
+
+        ) as writer:
+
+            for tab_name, groups in results.items():
+
+                rows = []
+
+                group_number = 1
+
+                for group in groups:
+
+                    keeper = group[0]
+
+                    for duplicate in group[1:]:
+
+                        rows.append({
+
+                            "Group":
+                                f"{tab_name}-{group_number}",
+
+                            "Keep":
+                                keeper["path"],
+
+                            "Duplicate":
+                                duplicate["path"]
+
+                        })
+
+                    group_number += 1
+
+                pd.DataFrame(
+                    rows
+                ).to_excel(
+
+                    writer,
+
+                    sheet_name=tab_name[:31],
+
+                    index=False
+
+                )
+
+ui/tabs.py
+import tkinter.ttk as ttk
+
+
+class ResultTree:
+
+    def __init__(
+
+        self,
+
+        parent
+
+    ):
+
+        self.tree = ttk.Treeview(
+
+            parent,
+
+            columns=(
+
+                "Keep",
+                "Duplicate"
+
+            ),
+
+            show="headings"
+
+        )
+
+        self.tree.heading(
+            "Keep",
+            text="Keep"
+        )
+
+        self.tree.heading(
+            "Duplicate",
+            text="Duplicate"
+        )
+
+        self.tree.pack(
+
+            fill="both",
+
+            expand=True
+
+        )
+
+ui/main_window.py
+import threading
+import customtkinter as ctk
+
+from tkinter import filedialog
+from tkinter import messagebox
+
+from core.scanner import scan_directory
+from core.classifier import DuplicateClassifier
+
+
+class MainWindow(
+
+    ctk.CTk
+
+):
+
+    def __init__(self):
+
+        super().__init__()
+
+        self.title(
+            "Duplicate Quarantine Manager"
+        )
+
+        self.geometry(
+            "1100x700"
+        )
+
+        self.root_var = ctk.StringVar()
+
+        self.build_ui()
+
+    def build_ui(self):
+
+        top = ctk.CTkFrame(
+            self
+        )
+
+        top.pack(
+            fill="x",
+            padx=10,
+            pady=10
+        )
+
+        entry = ctk.CTkEntry(
+
+            top,
+
+            textvariable=self.root_var
+
+        )
+
+        entry.pack(
+
+            side="left",
+
+            fill="x",
+
+            expand=True,
+
+            padx=5
+
+        )
+
+        ctk.CTkButton(
+
+            top,
+
+            text="Browse",
+
+            command=self.select_folder
+
+        ).pack(
+
+            side="left",
+
+            padx=5
+
+        )
+
+        self.scan_btn = ctk.CTkButton(
+
+            self,
+
+            text="Scan",
+
+            command=self.start_scan
+
+        )
+
+        self.scan_btn.pack(
+            pady=10
+        )
+
+        self.progress = ctk.CTkProgressBar(
+            self
+        )
+
+        self.progress.pack(
+            fill="x",
+            padx=10
+        )
+
+        self.progress.set(0)
+
+        self.summary = ctk.CTkTextbox(
+            self,
+            height=200
+        )
+
+        self.summary.pack(
+
+            fill="both",
+
+            expand=True,
+
+            padx=10,
+
+            pady=10
+
+        )
+
+    def select_folder(self):
+
+        folder = filedialog.askdirectory()
+
+        if folder:
+
+            self.root_var.set(folder)
+
+    def start_scan(self):
+
+        threading.Thread(
+
+            target=self.scan_worker,
+
+            daemon=True
+
+        ).start()
+
+    def scan_worker(self):
+
+        self.progress.set(
+            0.2
+        )
+
+        files = scan_directory(
+            self.root_var.get()
+        )
+
+        self.progress.set(
+            0.6
+        )
+
+        classifier = DuplicateClassifier()
+
+        results = classifier.classify(
+            files
+        )
+
+        self.progress.set(
+            1.0
+        )
+
+        self.display_results(
+            results
+        )
+
+    def display_results(
+
+        self,
+
+        results
+
+    ):
+
+        self.summary.delete(
+            "0.0",
+            "end"
+        )
+
+        self.summary.insert(
+
+            "end",
+
+            f"""
+Perfect:
+{len(results['perfect'])}
+
+Semi:
+{len(results['semi'])}
+
+Possible:
+{len(results['possible'])}
+
+Dubious:
+{len(results['dubious'])}
+"""
+
+        )
+
+app.py
+from ui.main_window import MainWindow
+
+if __name__ == "__main__":
+
+    app = MainWindow()
+
+    app.mainloop()
+
+Siguiente nivel (recomendado)
+
+Antes de usarlo en producción, yo añadiría:
+
+ThreadPoolExecutor para fingerprints paralelos.
+CTkTabView con tabs:
+Perfecto
+Semi-Perfecto
+Posible
+Dudoso
+CTkTable o Treeview para inspeccionar grupos.
+Botón Move Selected Groups.
+Botón Generate Excel.
+Botón Restore From Quarantine.
+Archivo SQLite (duplicates.db) para registrar movimientos y restauraciones.
+Exclusiones configurables (.git, node_modules, __pycache__, etc.).
+Checkbox Dry Run para generar únicamente el reporte sin mover archivos.
+
+Esa versión ya sería una aplicación de escritorio bastante robusta para manejar cientos de miles de PDFs y documentos.

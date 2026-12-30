@@ -1,0 +1,73 @@
+El automator es lo que permite inicializar el sistema de forma automatica
+
+
+Email PDF Downloader, y Email Attachment Downloader son el centro del sistema,
+
+Guardan sus archivos aqui
+
+"C:\Users\Hamilton Betancourt\Documents\Database\RESA\Notificaciones\Raw Attachments"
+"C:\Users\Hamilton Betancourt\Documents\Database\RESA\Notificaciones\Raw Mail"
+
+Es importante mantener los datos crudos
+
+
+------------------------------------- 
+
+
+
+Luego tenemos EMAIL OCR Excel Table con dos versiones distintas
+
+Una version viene derivada de OCR Reader, y otra de Email PDF Downloader
+
+
+
+La idea es que, debemos mantener un registro de excel o SQLite, para poder aplicar el 
+
+Caso ID - Matcher
+
+El matcher se encarga de hacer que estos archivos encuentre su caso id Referencial. Por lo que
+
+Quiero mantener el Search Key, y asociar emails pdf por search key, al igual que los attachments, por eso necesitamos una SQLite intermedia, para validar que en efecto todos los emails estan asociados correctas. El sistema OCR Reader funciona excelente para leer pdfs y extraer los datos correctos de CASO NUM, TRIBUNAL, eso es suficiente para hacer el matching, esta parte esta un poco enredado
+
+El output final de esto debe ser un SQLITE o excel, capaz de asociar un email, a su caso id y caso civil.
+
+
+Asi, podemos usar esa asociasion junto con el search para poder pedirle al sistema que nos entregue dos casos
+
+
+NOTIFICACIONES DE este caso, o estos caso
+
+y
+
+DAME LOS CASOS QUE SUS NOTIFICACIONES estan entre ESTA FECHA Y ESTA OTRA FECHA, todo por asociasion de search key
+
+
+
+----- 
+
+
+
+Una vez puedas hacer eso, ver las notificaciones por fechas y/ caso id
+
+
+extraer los documentos, y las categorias
+
+
+Puedes automatizar el email sender
+
+Para 1, crear zip files de entre ESTA FECHA Y ESTA OTRA FECHA, y o NOTIFICACIONES DE este caso, o estos caso
+
+
+El zip file, el grupo de archivos se puede entregar de dos formas
+
+
+CON ENCUENTRA MI ORDEN< creando un temp folder que hace push to front
+
+O ENVIANDO EL REPORTE ZIP DIRECTO AL EMAIL.
+
+las dos formas son validas, e inclusive deseable
+
+
+El objetivo no es evitar los duplicados, el objetivo es siempre saber cual es el documento/email original. 
+
+

@@ -1,0 +1,256 @@
+/* ================================================================
+   GASPAR LINK VISUAL
+   VERSION: 1.0.0
+   AUTHOR: Hamilton R. Betancourt
+   AGENT: ChatGPT OpenAI
+   ================================================================ */
+
+/* === COLOR SYSTEM === */
+
+.gaspar-link-visual {
+    --glv-junction: #245A81;
+    --glv-symlink: #168C83;
+    --glv-hardlink: #B7791F;
+    --glv-shortcut: #7654A8;
+    --glv-standard: #454C56;
+    --glv-unknown: #C45B5B;
+}
+
+/* === FILE EXPLORER === */
+
+.glv-item {
+    position: relative;
+    transition:
+        background 120ms ease,
+        border-color 120ms ease;
+}
+
+.glv-item.glv-junction {
+    border-left: 4px solid #579BCB;
+}
+
+.glv-item.glv-symlink {
+    border-left: 4px solid #35B8A8;
+}
+
+.glv-item.glv-hardlink {
+    border-left: 4px solid #D69E36;
+}
+
+.glv-item.glv-shortcut {
+    border-left: 4px solid #A98BD7;
+}
+
+.glv-item.glv-unknown {
+    border-left: 4px solid #E07878;
+}
+
+.glv-item.glv-standard {
+    border-left: 4px solid transparent;
+}
+
+/* === BADGES === */
+
+.glv-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+
+    margin-left: 8px;
+    padding: 2px 7px;
+
+    border-radius: 4px;
+
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+
+    line-height: 1.5;
+    white-space: nowrap;
+
+    color: white;
+    background: var(--glv-color, #454C56);
+
+    vertical-align: middle;
+}
+
+.glv-badge.glv-junction {
+    background: #245A81;
+}
+
+.glv-badge.glv-symlink {
+    background: #168C83;
+}
+
+.glv-badge.glv-hardlink {
+    background: #946014;
+}
+
+.glv-badge.glv-shortcut {
+    background: #7654A8;
+}
+
+.glv-badge.glv-unknown {
+    background: #A94444;
+}
+
+.glv-badge.glv-standard {
+    background: #454C56;
+}
+
+.glv-badge.glv-text-only {
+    font-size: 10px;
+}
+
+/* === PROPERTIES PANEL === */
+
+.glv-properties {
+    padding: 16px;
+    overflow-y: auto;
+}
+
+.glv-properties h3 {
+    color: var(--text-normal);
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid var(--interactive-accent);
+    padding-bottom: 10px;
+}
+
+.glv-properties h4 {
+    margin-top: 24px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+}
+
+.glv-property-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0 12px;
+}
+
+.glv-large-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 44px;
+    height: 44px;
+
+    border-radius: 8px;
+
+    background: var(--background-secondary);
+    color: var(--interactive-accent);
+}
+
+.glv-large-icon svg {
+    width: 25px;
+    height: 25px;
+}
+
+.glv-property-title {
+    font-size: 13px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+.glv-description {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin: 12px 0;
+}
+
+.glv-property-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+}
+
+.glv-property-table td {
+    padding: 9px 6px;
+    border-bottom: 1px solid var(--background-modifier-border);
+    overflow-wrap: anywhere;
+}
+
+.glv-property-table td:first-child {
+    width: 38%;
+    font-weight: 800;
+    color: var(--text-muted);
+}
+
+.glv-property-table td:last-child {
+    color: var(--text-normal);
+    font-family: var(--font-monospace);
+}
+
+/* === VISUAL MODES === */
+
+/* GASPAR NATIVE */
+
+.glv-native .glv-badge {
+    border-radius: 3px;
+    text-transform: uppercase;
+}
+
+/* THEME ADAPTIVE */
+
+.glv-adaptive .glv-badge {
+    border: 1px solid currentColor;
+    box-shadow: none;
+}
+
+/* LEGACY COMPATIBLE */
+
+.glv-legacy .glv-badge {
+    border-radius: 2px;
+    font-size: 9px;
+    box-shadow: none;
+}
+
+/* === HOVER === */
+
+.glv-item:hover {
+    background: var(--background-modifier-hover);
+}
+
+.glv-item.glv-junction:hover {
+    box-shadow: inset 4px 0 #579BCB;
+}
+
+.glv-item.glv-symlink:hover {
+    box-shadow: inset 4px 0 #35B8A8;
+}
+
+.glv-item.glv-hardlink:hover {
+    box-shadow: inset 4px 0 #D69E36;
+}
+
+.glv-item.glv-shortcut:hover {
+    box-shadow: inset 4px 0 #A98BD7;
+}
+
+/* === RESPONSIVE === */
+
+@media (max-width: 600px) {
+    .glv-badge {
+        font-size: 8px;
+        padding: 1px 4px;
+        margin-left: 4px;
+    }
+
+    .glv-properties {
+        padding: 10px;
+    }
+}
+
+/* === ACCESSIBILITY === */
+
+@media (prefers-reduced-motion: reduce) {
+    .glv-item {
+        transition: none;
+    }
+}

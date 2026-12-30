@@ -1,0 +1,1 @@
+UPDATED VERSION, REESCRIBE "{cooperativa}" dentro del excel cuando se envia, osea, el excel de envio acepta mergefields

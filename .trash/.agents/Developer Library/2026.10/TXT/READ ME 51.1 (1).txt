@@ -1,0 +1,16 @@
+ESTA MOCION PROVIDNO DE GESTIONES DETALLAS, SE LLAMA 51.1 por la regla que utiliza 
+MIDLAND PARTE DEMANDANTE - NO REQUIERE SUSTICION
+
+
+
+Para que el formatting del merge funcione al 100% debes tener el excel cerrado antes de abrir el word
+
+
+!!!De abrir el word mientras el excel esta abierto!!!, 
+veras un problema en el formato de 
+!!!!!FECHA DE BALANCE!!!!!, aparecera como numeros y no como fecha
+
+
+Al momento no he encontrado mejor solucion para este bug
+
+Abre word primero y luego excel.

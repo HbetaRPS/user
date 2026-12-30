@@ -1,0 +1,130 @@
+==========================================================================================
+GASPAR OS | FILETREE INDEX
+==========================================================================================
+
+ROOT: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\Projects\Triangulator\GASPAR PDF DATA TRIANGULATOR 1.2.5
+SCAN DATE: 2026-12-29
+SCAN TIME: 10:45:55
+SCRIPT: filtree_py.py
+VERSION: 1.0.0
+
+------------------------------------------------------------------------------------------
+DIRECTORY STRUCTURE
+------------------------------------------------------------------------------------------
+
+GASPAR PDF DATA TRIANGULATOR 1.2.5/
+├── __pycache__/
+│   ├── app12.cpython-313.pyc [113.62 KB]
+│   ├── batch12.cpython-313.pyc [6.75 KB]
+│   ├── compare_ui.cpython-313.pyc [29.32 KB]
+│   ├── core12.cpython-313.pyc [65.50 KB]
+│   ├── engine_compare.cpython-313.pyc [15.93 KB]
+│   ├── excel_cells.cpython-313.pyc [1.68 KB]
+│   ├── execution_monitor.cpython-313.pyc [26.82 KB]
+│   ├── field_test12.cpython-313.pyc [8.41 KB]
+│   ├── learning.cpython-313.pyc [88.22 KB]
+│   ├── migration122.cpython-313.pyc [2.39 KB]
+│   ├── ocr12.cpython-313.pyc [5.02 KB]
+│   ├── rules122.cpython-313.pyc [19.09 KB]
+│   ├── template_catalog.cpython-313.pyc [6.75 KB]
+│   ├── template_rules.cpython-313.pyc [18.05 KB]
+│   ├── training12.cpython-313.pyc [21.04 KB]
+│   ├── triangulator.cpython-313.pyc [62.08 KB]
+│   ├── ui_features12.cpython-313.pyc [30.30 KB]
+│   ├── viewer12.cpython-313.pyc [24.29 KB]
+│   └── workflow_ui.cpython-313.pyc [40.62 KB]
+├── cache/
+│   └── GASPAR PDF DATA TRIANGULATOR/
+│       └── settings/
+│           ├── backups/
+│           │   ├── before_template125_69606911fe584cc69edc0851a4079892.sqlite3 [30.52 MB]
+│           │   ├── profiles_before_rules122_e33ea390-a1d7-4177-87f2-3dd3b0363029.sqlite3 [30.39 MB]
+│           │   └── profiles_before_rules122_e60ed38d-19ca-4be5-b10b-f679c8f11cd2.sqlite3 [28.00 KB]
+│           ├── config.json [208.00 B]
+│           ├── profiles.sqlite3 [30.52 MB]
+│           ├── profiles.sqlite3-shm [32.00 KB]
+│           └── profiles.sqlite3-wal [1.03 MB]
+├── legacy_reference/
+│   ├── __pycache__/
+│   │   └── OCR_orden_y_mandamiento_basico_V8_3_2_BANCA_FRASE.cpython-313.pyc [55.10 KB]
+│   └── OCR_orden_y_mandamiento_basico_V8_3_2_BANCA_FRASE.py [52.23 KB]
+├── templates/
+│   └── orden_y_mandamiento_v1.json [15.22 KB]
+├── tests/
+│   ├── fixtures/
+│   │   └── TEST.csv [272.16 KB]
+│   ├── diagnose_122.py [3.32 KB]
+│   ├── entrypoint_smoke.py [828.00 B]
+│   ├── gui12_smoke.py [2.83 KB]
+│   ├── gui_batch_smoke.py [6.11 KB]
+│   ├── gui_features_smoke.py [2.34 KB]
+│   ├── gui_monitor_smoke.py [1.92 KB]
+│   ├── gui_rules122_smoke.py [2.26 KB]
+│   ├── gui_smoke.py [2.22 KB]
+│   ├── gui_template_smoke.py [872.00 B]
+│   ├── ocr_real_smoke.py [995.00 B]
+│   ├── test_123.py [3.16 KB]
+│   ├── test_batch_workflow.py [11.50 KB]
+│   ├── test_execution_monitor.py [4.75 KB]
+│   ├── test_features12.py [12.70 KB]
+│   ├── test_learning.py [10.11 KB]
+│   ├── test_rules122.py [8.41 KB]
+│   ├── test_template_independence.py [5.03 KB]
+│   ├── test_v12.py [10.36 KB]
+│   └── verify_migration.py [1.55 KB]
+├── app12.py [66.83 KB]
+├── batch12.py [4.31 KB]
+├── CHANGELOG.md [3.48 KB]
+├── compare_ui.py [15.92 KB]
+├── core12.py [38.71 KB]
+├── DIAGNOSTICO_122.md [1.38 KB]
+├── engine_compare.py [8.39 KB]
+├── excel12.py [15.33 KB]
+├── excel_cells.py [990.00 B]
+├── execution_monitor.py [14.87 KB]
+├── field_test12.py [5.71 KB]
+├── HANDOFF_ANALISIS.md [1.38 KB]
+├── learning.py [55.79 KB]
+├── legacy_worker.py [1.29 KB]
+├── MIGRATION.md [1.69 KB]
+├── migration122.py [1.44 KB]
+├── MONITOR_ARCHITECTURE.md [2.67 KB]
+├── ocr12.py [3.16 KB]
+├── ORDEN_MAPPING.md [2.00 KB]
+├── README.md [14.14 KB]
+├── report_layout12.py [2.75 KB]
+├── requirements.txt [88.00 B]
+├── ROOT_CAUSE.md [1.76 KB]
+├── rules122.py [11.56 KB]
+├── START_GASPAR.bat [1.63 KB]
+├── TEMPLATE_ARCHITECTURE.md [3.00 KB]
+├── template_catalog.py [4.00 KB]
+├── template_rules.py [8.85 KB]
+├── TEST_REPORT.md [7.39 KB]
+├── training12.py [15.40 KB]
+├── triangulator.py [48.11 KB]
+├── ui_features12.py [16.04 KB]
+├── ui_rules122.py [22.54 KB]
+├── viewer12.py [11.51 KB]
+└── workflow_ui.py [22.85 KB]
+
+==========================================================================================
+INVENTORY SUMMARY
+==========================================================================================
+
+ROOT: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\Projects\Triangulator\GASPAR PDF DATA TRIANGULATOR 1.2.5
+FOLDERS: 10
+FILES: 84
+TOTAL FILE SIZE: 94.00 MB
+SYMLINKS SKIPPED: 0
+ACCESS ERRORS: 0
+
+------------------------------------------------------------------------------------------
+SCAN ERRORS
+------------------------------------------------------------------------------------------
+
+No access errors detected.
+
+==========================================================================================
+END OF FILETREE INDEX
+==========================================================================================

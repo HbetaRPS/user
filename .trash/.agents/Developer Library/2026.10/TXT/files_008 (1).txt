@@ -1,0 +1,441 @@
+=======================================================================
+---
+note_id: 20260215-0141-35609a62
+type: fact
+status: active
+tags:
+- phase-3
+- create-flow
+- vault-picker
+- upgrade
+scope: project
+created_at: '2026-02-15T01:41:32.565009+00:00'
+created_by: ai-agent
+---
+
+In Phase 2, createSymlinkFromPicker() in main.ts was built with a shortcut: it places all new symlinks at the vault root (vaultPath: ''). This is because the vault folder picker modal doesn't exist yet — it's a Phase 3 deliverable. Phase 3 must upgrade this method to open a FuzzySuggestModal after the Electron folder picker so the user can choose where in the vault the symlink goes. The Electron picker (source selection) is already wired and working. The flow should be: Electron picker → if not cancelled → vault folder picker modal → if not cancelled → create entry. Both steps can cancel, and each cancellation should silently abort.
+
+Related:
+[[Phase 3 Modifies main.ts createSymlinkFromPicker]]
+[[Vault Folder Picker Modal Implementation]]
+[[FuzzySuggestModal for Vault Path Selection]]
+
+================================================================================
+
+FILE: memory\Phase 3 Modifies main.ts createSymlinkFromPicker.md
+
+================================================================================
+---
+note_id: 20260215-0142-8bb38352
+type: fact
+status: active
+tags:
+- phase-3
+- main-ts
+- refactor
+- create-flow
+scope: project
+created_at: '2026-02-15T01:42:16.763142+00:00'
+created_by: ai-agent
+---
+
+The existing createSymlinkFromPicker() in main.ts (from Phase 2) handles Electron folder picking and places symlinks at vault root. Phase 3 upgrades this method to add the vault folder picker step between source selection and symlink creation. The method signature stays the same (no args, returns Promise<void>), and it's still called from the settings tab Add button, the ribbon icon click, and the 'link-external-folder' command. All callers are already wired — only the method body changes. The new flow: (1) Electron showOpenDialog, (2) VaultFolderModal for destination, (3) build SymlinkEntry with selected vaultPath, (4) call this.addSymlink(entry).
+
+Related:
+[[Phase 2 createSymlinkFromPicker needs vault folder picker]]
+[[The Create Symlink Flow]]
+[[modals.ts File Structure for Phase 3]]
+
+================================================================================
+
+FILE: memory\Platform Detection Symlinks vs Windows Junctions.md
+
+================================================================================
+---
+note_id: 20260215-0125-cd376226
+type: fact
+status: active
+tags:
+- platform
+- windows
+- symlink
+- junctions
+scope: project
+created_at: '2026-02-15T01:25:00.718487+00:00'
+created_by: ai-agent
+---
+
+macOS and Linux support directory symlinks natively via fs.symlinkSync(target, path, 'dir'). Windows does NOT support directory symlinks without elevated privileges (admin mode), but it does support 'junctions' which work similarly for local paths. fs.symlinkSync with type 'junction' on Windows creates a junction instead. We need to detect the platform (process.platform) and use 'junction' on win32, 'dir' on darwin/linux. This is a one-line difference in the create function but it's critical — without it, Windows users would get EPERM errors. Junctions have one limitation: they only work with absolute local paths (no network drives), which is fine for our use case since we're linking local folders.
+
+Related:
+[[Node.js fs Module Availability in Obsidian Desktop]]
+[[Symlink vs Directory Detection with lstatSync]]
+[[The Create Symlink Flow]]
+
+================================================================================
+
+FILE: memory\removeSymlinkEntry must check filesystem before refusing to delete entry.md
+
+================================================================================
+---
+note_id: 20260220-0426-428c54e6
+type: lesson
+status: active
+tags:
+- obsidian
+- symlink
+- bug-fix
+- removesymlink
+scope: project
+created_at: '2026-02-20T04:26:27.592459+00:00'
+created_by: ai-agent
+---
+
+Bug: removeSymlinkEntry (src/main.ts) called removeSymlink() unconditionally. When the path was a real directory (not a symlink) — e.g. from copied data.json settings — removeSymlink correctly refused to unlink it, but removeSymlinkEntry treated that as total failure and never removed the entry from data.json. Stale entries became permanently stuck with no way to delete them from the UI.
+
+Fix: Use validateEntry() to check actual filesystem state before calling removeSymlink(). Only attempt unlink if status.symlinkExists is true. If the path is a real directory or nothing exists, skip the unlink and just remove the entry — the plugin doesn't own real directories, only symlinks it created.
+
+Root cause: the original code comment said 'Always attempt unlink based on filesystem state, not just active flag' which was correct intent for handling metadata drift, but the implementation didn't account for the case where the path exists as a non-symlink.
+
+================================================================================
+
+FILE: memory\Review fixes implemented from code review.md
+
+================================================================================
+---
+note_id: 20260215-1714-93e154ed
+type: fact
+status: active
+tags:
+- code-review
+- review-fixes
+- v1.0
+- implementation
+scope: project
+created_at: '2026-02-15T17:14:14.197162+00:00'
+created_by: ai-agent
+---
+
+All 5 findings from the GPT-5.3-codex code review were implemented on the review-fixes branch and merged to main. Changes: (1) toggleAll tracks succeeded/failed counts and reports accurately instead of unconditional success message, (2) renameSymlinkEntry checks rollback restore result and sets entry.active=false if restore fails, (3) validateSymlinksOnLoad is now async with awaited saveSettings for deterministic persistence, (4) toggleSymlink uses safeRealpath (realpathSync with path.resolve fallback) for robust path comparison on turn-on, (5) removeSymlinkEntry always attempts unlink via removeSymlink regardless of active flag to prevent orphaned symlinks. All fixes in src/main.ts and src/symlink-manager.ts.
+
+Related:
+[[Rename Rollback Integrity]]
+[[Delete Inactive Orphan Risk]]
+[[Toggle Path Normalization Edge Case]]
+
+================================================================================
+
+FILE: memory\reviews\Bulk Toggle Notice Accuracy.md
+
+================================================================================
+---
+note_id: 20260215-1536-232a4933
+type: lesson
+status: resolved
+tags:
+- code-review
+- symlink-plugin
+- ux
+- notifications
+- bulk-toggle
+scope: project
+created_at: '2026-02-15T15:36:51.475461+00:00'
+created_by: ai-agent
+---
+
+# Bulk Toggle Notice Accuracy
+
+The `toggleAll` method in `src/main.ts` always emits "All symlinks activated/deactivated" even when individual entries fail. Per-entry error notices fire correctly, but the global success notice at the end is unconditional — it runs regardless of how many entries actually succeeded. This creates a misleading success signal that can hide partial failure conditions from users. A better approach would track outcome counts and report accurately, e.g., "Activated 5 symlinks, 2 failed."
+
+Related:
+[[Command Registration and Routing]]
+[[Obsidian Notice API for User Feedback]]
+
+================================================================================
+
+FILE: memory\reviews\Delete Inactive Orphan Risk.md
+
+================================================================================
+---
+note_id: 20260215-1536-b60c5fe2
+type: lesson
+status: resolved
+tags:
+- code-review
+- symlink-plugin
+- delete
+- orphaned-symlink
+- state-drift
+scope: project
+created_at: '2026-02-15T15:36:48.473555+00:00'
+created_by: ai-agent
+---
+
+# Delete Inactive Orphan Risk
+
+`removeSymlinkEntry` in `src/main.ts` only calls `removeSymlink` when `entry.active` is true. If metadata has drifted (active is false but the symlink still exists on disk — possible after a crash or interrupted toggle), deleting the entry leaves an orphaned, unmanaged symlink in the vault with no settings entry tracking it. A safer approach would check the actual filesystem state with `lstat` during deletion and unlink if a symlink exists pointing to the expected source, regardless of the `active` flag. The existing `removeSymlink` function already has the safety guard against removing non-symlink paths, so this change would be low-risk.
+
+Related:
+[[Symlink Safety Never Delete the Source Folder]]
+[[On-Load Validation of Symlinks]]
+[[Clean up broken symlinks on deactivation]]
+
+================================================================================
+
+FILE: memory\reviews\Rename Rollback Integrity.md
+
+================================================================================
+---
+note_id: 20260215-1536-e28ebb68
+type: lesson
+status: resolved
+tags:
+- code-review
+- symlink-plugin
+- rename
+- rollback
+- state-integrity
+scope: project
+created_at: '2026-02-15T15:36:39.501616+00:00'
+created_by: ai-agent
+---
+
+# Rename Rollback Integrity
+
+`renameSymlinkEntry` in `src/main.ts` rolls back on failure by restoring `entry.name` and calling `createSymlink(restoreParams)`, but it doesn't check whether the restore actually succeeded. If both the rename and the rollback fail, `entry.active` stays true while no symlink exists on disk — the settings UI shows an active entry that's actually broken. The rollback should check the restore result and set `entry.active = false` with a clear notice if it fails, then persist state. This is a low-probability edge case (requires two consecutive fs failures) but the state divergence it creates is hard to debug.
+
+Related:
+[[Settings tab must refresh after create flow]]
+[[Clean up broken symlinks on deactivation]]
+
+================================================================================
+
+FILE: memory\reviews\Startup Save Await.md
+
+================================================================================
+---
+note_id: 20260215-1536-e7e5378f
+type: lesson
+status: resolved
+tags:
+- code-review
+- symlink-plugin
+- startup
+- persistence
+- async
+scope: project
+created_at: '2026-02-15T15:36:42.490785+00:00'
+created_by: ai-agent
+---
+
+# Startup Save Await
+
+`validateSymlinksOnLoad` in `src/main.ts` is synchronous and calls `this.saveSettings()` fire-and-forget when `anyChanged` is true. If the plugin lifecycle interrupts before the write completes, startup repairs (removed broken entries, deactivated failed restorations) may not persist — leading to non-deterministic state drift across launches where the same repairs run again each startup. Converting the method to async and awaiting it from `onload` would make persistence deterministic. The save itself is fast (just JSON serialization to disk), so awaiting it won't meaningfully delay startup.
+
+Related:
+[[On-Load Validation of Symlinks]]
+[[Handling Deleted Source Folders Gracefully]]
+
+================================================================================
+
+FILE: memory\reviews\Toggle Path Normalization Edge Case.md
+
+================================================================================
+---
+note_id: 20260215-1536-ab816d8e
+type: lesson
+status: resolved
+tags:
+- code-review
+- symlink-plugin
+- toggle
+- path-normalization
+- edge-case
+scope: project
+created_at: '2026-02-15T15:36:45.508043+00:00'
+created_by: ai-agent
+---
+
+# Toggle Path Normalization Edge Case
+
+In `src/symlink-manager.ts`, toggle-on checks whether an existing symlink points to the correct source by comparing `path.resolve(linkTarget)` against `path.resolve(entry.sourcePath)`. If platform-specific path formatting creates normalization differences (trailing slashes, case sensitivity on Windows, relative vs absolute link targets), the comparison returns false even though the symlink is correct. The code then falls through to `validateCreate`, which rejects because the target already exists — blocking reactivation with a confusing "already exists" error. Normalizing both sides more aggressively (realpath, consistent separators) or treating an existing valid directory symlink as success regardless of exact path string equality would prevent this dead end. Most likely to surface on Windows where junctions store paths differently.
+
+Related:
+[[Symlink Toggle Semantics]]
+[[Clean up broken symlinks on deactivation]]
+[[Symlink Safety Loop Prevention]]
+
+================================================================================
+
+FILE: memory\Ribbon Icon for Quick Access.md
+
+================================================================================
+---
+note_id: 20260215-0126-ee7aca51
+type: fact
+status: active
+tags:
+- obsidian
+- ribbon
+- ui
+- ux
+scope: project
+created_at: '2026-02-15T01:26:40.134886+00:00'
+created_by: ai-agent
+---
+
+A ribbon icon gives one-click access to the most common action. The ribbon is the left sidebar icon strip in Obsidian. Register via this.addRibbonIcon(iconId, tooltip, callback). Obsidian uses Lucide icons — 'link' or 'folder-symlink' are good candidates. The click callback should open the create-symlink flow (same as the 'Link external folder' command). This is a convenience shortcut — the same action is available via command palette and settings tab. The ribbon icon is optional but makes the plugin feel more integrated.
+
+Related:
+[[The Create Symlink Flow]]
+[[Command Registration and Routing]]
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+
+================================================================================
+
+FILE: memory\Ribbon Icon Wiring.md
+
+================================================================================
+---
+note_id: 20260215-0142-87f8304b
+type: fact
+status: active
+tags:
+- phase-3
+- ribbon
+- ui
+- implementation
+scope: project
+created_at: '2026-02-15T01:42:01.077965+00:00'
+created_by: ai-agent
+---
+
+The ribbon icon is registered via this.addRibbonIcon() in onload(). It triggers the same action as the 'link-external-folder' command — opens the create symlink flow. Use the 'link' Lucide icon (Obsidian ships Lucide). The tooltip should say 'Link external folder'. The ribbon click callback is simply: () => this.createSymlinkFromPicker(). This is pure convenience — same action as Cmd+P → 'Symlink Manager: Link external folder'.
+
+Related:
+[[Four Commands to Register in Phase 3]]
+[[The Create Symlink Flow]]
+
+================================================================================
+
+FILE: memory\Settings tab must refresh after create flow.md
+
+================================================================================
+---
+note_id: 20260215-0320-38699e0f
+type: lesson
+status: active
+tags:
+- settings
+- display-refresh
+- ux
+- lesson
+scope: project
+created_at: '2026-02-15T03:20:25.177866+00:00'
+created_by: ai-agent
+---
+
+When the Add button in the settings tab triggers createSymlinkFromPicker(), the new entry doesn't appear in the settings list until the tab is closed and reopened. This is because display() rebuilds from data but isn't called after the create flow completes. Fix: the onClick handler must await createSymlinkFromPicker() then call this.display(). Same pattern as the toggle and delete handlers. Any settings tab action that mutates the symlinks array needs to end with this.display() to refresh.
+
+Related:
+[[Obsidian PluginSettingTab Pattern]]
+[[Phase 3 Modifies main.ts createSymlinkFromPicker]]
+[[data.json Persistence via Obsidian API]]
+
+================================================================================
+
+FILE: memory\Symlink Manager Plugin v1 Complete.md
+
+================================================================================
+---
+note_id: 20260215-0339-8f0fc8a7
+type: fact
+status: active
+tags:
+- symlink-plugin
+- v1
+- milestone
+- summary
+scope: project
+created_at: '2026-02-15T03:39:42.792284+00:00'
+created_by: ai-agent
+---
+
+The Obsidian Symlink Manager plugin is feature-complete and live-tested. Four source files: types.ts (data model), symlink-manager.ts (pure fs CRUD), main.ts (plugin class with settings, commands, validation), modals.ts (vault folder picker, toggle picker, delete confirmation), settings.ts (management dashboard). Key features: create symlinks via Electron folder picker + vault folder picker, toggle on/off, delete with confirmation, editable names (unlink-rename-relink), duplicate detection on sourcePath, on-load validation that cleans up broken symlinks and removes stale entries. Safety: loop prevention, overwrite protection, lstat-based symlink detection, never uses rm/rmdir. Bugs found in live testing: FuzzySuggestModal onClose fires before onChooseItem (fix: setTimeout), existsSync follows symlinks missing broken pointers (fix: lstatSync), settings tab needs display() refresh after create flow, name onChange too aggressive (fix: blur event).
+
+Related:
+[[Obsidian Symlink Plugin — Project Overview]]
+[[The Create Symlink Flow]]
+[[Delete Confirmation Before Removing Symlink]]
+
+================================================================================
+
+FILE: memory\Symlink Plugin Build Phases.md
+
+================================================================================
+---
+note_id: 20260214-2312-712945d2
+type: fact
+status: active
+tags:
+- obsidian
+- symlink
+- build-phases
+- architecture
+scope: project
+created_at: '2026-02-14T23:12:47.298564+00:00'
+created_by: ai-agent
+---
+
+Four build phases with explicit dependencies. Phase 1: Scaffold + core engine (no UI, just fs CRUD logic and data model). Phase 2: Settings tab UI (management dashboard, depends on Phase 1). Phase 3: Modals + commands (command palette, folder pickers, depends on Phases 1+2). Phase 4: Safety + polish + dev testing (depends on all prior phases). Each phase has a pause for maintainer review before proceeding.
+
+Related:
+[[Core Engine Module Separation]]
+[[Obsidian PluginSettingTab Pattern]]
+[[Command Registration and Routing]]
+
+================================================================================
+
+FILE: memory\Symlink Safety Loop Prevention.md
+
+================================================================================
+---
+note_id: 20260215-0125-606c4f22
+type: decision
+status: implemented
+tags:
+- safety
+- symlink
+- loops
+- validation
+scope: project
+created_at: '2026-02-15T01:25:21.064702+00:00'
+created_by: ai-agent
+---
+
+A symlink loop occurs when the source path is inside the vault (or IS the vault). If someone symlinks vault/notes/ into vault/links/notes/, Obsidian would recurse infinitely scanning files. We MUST validate before creating any symlink that the source path is not a subdirectory of the vault root, and the vault root is not a subdirectory of the source path. Use path.resolve() on both and check with startsWith() in both directions. The vault root is available via (this.app.vault.adapter as FileSystemAdapter).getBasePath(). This check runs at creation time — if it fails, show a Notice explaining why and abort.
+
+Related:
+[[Symlink Safety Overwrite Protection]]
+[[On-Load Validation of Symlinks]]
+
+================================================================================
+
+FILE: memory\Symlink Safety Never Delete the Source Folder.md
+
+================================================================================
+---
+note_id: 20260215-0125-a115af75
+type: decision
+status: implemented
+tags:
+- safety
+- symlink
+- fs
+- critical
+scope: project
+created_at: '2026-02-15T01:25:16.786919+00:00'
+created_by: ai-agent
+---
+
+The most critical safety constraint in this plugin. fs.unlinkSync() on a symlink removes the symlink pointer, NOT the target directory it points to. This is safe. But we must NEVER call fs.rmSync, fs.rmdirSync, or any recursive delete on a symlink path — if the symlink is resolved first, it would delete the actual source folder's contents. The rule: only ever use unlinkSync to remove symlinks. No rm, no rmdir, no recursive anything. This should be the only fs removal function in the entire

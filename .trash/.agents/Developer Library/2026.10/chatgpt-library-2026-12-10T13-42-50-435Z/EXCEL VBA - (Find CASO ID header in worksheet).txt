@@ -1,0 +1,283 @@
+Option Explicit
+
+Private Const MAX_FILAS_BUSQUEDA As Long = 200
+Private Const SIGLAS_ACTUALES As String = "CN"
+
+' Busca "CASO ID" o "CASO ID*" en las primeras filas. Devuelve fila y columna absolutas.
+Private Function BuscarCasoID(ws As Object, ByRef fila As Long, ByRef col As Long) As Boolean
+    Dim ur As Object, v As Variant
+    Dim r As Long, c As Long, maxR As Long, t As String
+
+    Set ur = ws.UsedRange
+    v = ur.Value
+    If Not IsArray(v) Then
+        If IsError(v) Then Exit Function
+        t = UCase$(Trim$(Replace(Replace(CStr(v), Chr(160), " "), "*", "")))
+        If t = "CASO ID" Then
+            fila = ur.Row: col = ur.Column: BuscarCasoID = True
+        End If
+        Exit Function
+    End If
+
+    maxR = UBound(v, 1)
+    If maxR > MAX_FILAS_BUSQUEDA Then maxR = MAX_FILAS_BUSQUEDA
+    For r = 1 To maxR
+        For c = 1 To UBound(v, 2)
+            If Not IsError(v(r, c)) Then
+                If Len(CStr(v(r, c))) > 0 Then
+                    t = Replace(CStr(v(r, c)), Chr(160), " ")
+                    t = UCase$(Trim$(Replace(t, "*", "")))
+                    If t = "CASO ID" Then
+                        fila = ur.Row + r - 1
+                        col = ur.Column + c - 1
+                        BuscarCasoID = True
+                        Exit Function
+                    End If
+                End If
+            End If
+        Next c
+    Next r
+End Function
+
+' Busca un encabezado (ignora mayúsculas, espacios y "*") dentro de UNA fila. Devuelve la columna o 0.
+Private Function BuscarEnFila(ws As Object, ByVal fila As Long, ByVal nombre As String) As Long
+    Dim ur As Object, v As Variant
+    Dim c As Long, t As String
+
+    Set ur = ws.UsedRange
+    If fila < ur.Row Or fila > ur.Row + ur.Rows.Count - 1 Then Exit Function
+    v = ws.Range(ws.Cells(fila, ur.Column), _
+                 ws.Cells(fila, ur.Column + ur.Columns.Count - 1)).Value
+
+    If Not IsArray(v) Then
+        If Not IsError(v) Then
+            t = UCase$(Trim$(Replace(Replace(CStr(v), Chr(160), " "), "*", "")))
+            If t = UCase$(nombre) Then BuscarEnFila = ur.Column
+        End If
+        Exit Function
+    End If
+
+    For c = 1 To UBound(v, 2)
+        If Not IsError(v(1, c)) Then
+            t = Replace(CStr(v(1, c)), Chr(160), " ")
+            t = UCase$(Trim$(Replace(t, "*", "")))
+            If t = UCase$(nombre) Then
+                BuscarEnFila = ur.Column + c - 1
+                Exit Function
+            End If
+        End If
+    Next c
+End Function
+
+Private Function NombreHojaValido(ByVal s As String) As Boolean
+    Dim ch As Variant
+    If Len(s) = 0 Or Len(s) > 31 Then Exit Function
+    For Each ch In Array(":", "\", "/", "?", "*", "[", "]")
+        If InStr(s, ch) > 0 Then Exit Function
+    Next ch
+    If Left$(s, 1) = "'" Or Right$(s, 1) = "'" Then Exit Function
+    NombreHojaValido = True
+End Function
+
+' Cambia el prefijo "CN" por las siglas nuevas en la columna col, desde filaIni hacia abajo.
+' Devuelve cuántas celdas cambió.
+Private Function CambiarSiglas(ws As Object, ByVal filaIni As Long, ByVal col As Long, _
+                               ByVal nuevas As String) As Long
+    Dim ultima As Long, i As Long, k As Long
+    Dim f As Variant, s As String, nuevo As String
+
+    ultima = ws.Cells(ws.Rows.Count, col).End(xlUp).Row
+    If ultima < filaIni Then Exit Function
+
+    f = ws.Range(ws.Cells(filaIni, col), ws.Cells(ultima, col)).Formula
+    If Not IsArray(f) Then
+        Dim tmp As Variant: tmp = f
+        ReDim f(1 To 1, 1 To 1)
+        f(1, 1) = tmp
+    End If
+
+    For i = 1 To UBound(f, 1)
+        s = CStr(f(i, 1))
+        nuevo = s
+        If Left$(s, 1) = "=" Then
+            If InStr(1, s, """" & SIGLAS_ACTUALES, vbTextCompare) > 0 Then
+                nuevo = Replace(s, """" & SIGLAS_ACTUALES, """" & nuevas, 1, -1, vbTextCompare)
+                If nuevo <> s Then ws.Cells(filaIni + i - 1, col).Formula = nuevo: k = k + 1
+            End If
+        ElseIf UCase$(Left$(s, Len(SIGLAS_ACTUALES))) = SIGLAS_ACTUALES Then
+            nuevo = nuevas & Mid$(s, Len(SIGLAS_ACTUALES) + 1)
+            ws.Cells(filaIni + i - 1, col).Value = nuevo
+            k = k + 1
+        End If
+    Next i
+    CambiarSiglas = k
+End Function
+
+Sub CasoID_A_Template()
+    Dim wsO As Worksheet
+    Dim fO As Long, cO As Long, fT As Long, cT As Long, cCtrl As Long
+    Dim ultFila As Long, n As Long, i As Long, idx As Long, cambiadas As Long
+    Dim datos As Variant, salida() As Variant
+    Dim rutaT As Variant, rutaNuevo As Variant
+    Dim lista As String, resp As String
+    Dim nombreHoja As String, siglas As String
+    Dim xl As Object, wbT As Object, wsT As Object, wbN As Object, wsN As Object
+
+    '--- 1. Origen ---
+    Set wsO = ActiveSheet
+    If Not BuscarCasoID(wsO, fO, cO) Then
+        MsgBox "No encontré 'CASO ID' ni 'CASO ID*' en la hoja '" & wsO.Name & "'.", vbExclamation
+        Exit Sub
+    End If
+    ultFila = wsO.Cells(wsO.Rows.Count, cO).End(xlUp).Row
+    If ultFila <= fO Then
+        MsgBox "La columna no tiene datos debajo del encabezado.", vbExclamation
+        Exit Sub
+    End If
+
+    n = ultFila - fO
+    ReDim salida(1 To n, 1 To 1)
+    datos = wsO.Range(wsO.Cells(fO + 1, cO), wsO.Cells(ultFila, cO)).Value
+    If n = 1 Then
+        salida(1, 1) = datos
+    Else
+        For i = 1 To n
+            salida(i, 1) = datos(i, 1)
+        Next i
+    End If
+
+    '--- 2. Escoger template ---
+    With Application.FileDialog(msoFileDialogFilePicker)
+        .Title = "Escoge el template de Excel"
+        .AllowMultiSelect = False
+        .Filters.Clear
+        .Filters.Add "Excel", "*.xlsx;*.xlsm;*.xltx;*.xltm;*.xls"
+        If .Show <> -1 Then Exit Sub
+        rutaT = .SelectedItems(1)
+    End With
+
+    On Error GoTo ErrFin
+
+    '--- 3. Abrir template OCULTO (solo lectura) ---
+    Set xl = CreateObject("Excel.Application")
+    xl.Visible = False
+    xl.DisplayAlerts = False
+    Set wbT = xl.Workbooks.Open(FileName:=CStr(rutaT), ReadOnly:=True, UpdateLinks:=0)
+
+    '--- 4. Escoger hoja ---
+    If wbT.Worksheets.Count = 1 Then
+        Set wsT = wbT.Worksheets(1)
+    Else
+        For i = 1 To wbT.Worksheets.Count
+            lista = lista & i & " - " & wbT.Worksheets(i).Name & vbCrLf
+        Next i
+        resp = InputBox("Escribe el número de la hoja:" & vbCrLf & vbCrLf & lista, _
+                        "Escoger hoja del template", "1")
+        If resp = "" Then GoTo Fin
+        If Not IsNumeric(resp) Then
+            MsgBox "Número de hoja inválido.", vbExclamation: GoTo Fin
+        End If
+        idx = CLng(resp)
+        If idx < 1 Or idx > wbT.Worksheets.Count Then
+            MsgBox "Número de hoja inválido.", vbExclamation: GoTo Fin
+        End If
+        Set wsT = wbT.Worksheets(idx)
+    End If
+
+    If Not BuscarCasoID(wsT, fT, cT) Then
+        MsgBox "No encontré 'CASO ID' ni 'CASO ID*' en la hoja '" & wsT.Name & "'.", vbExclamation
+        GoTo Fin
+    End If
+
+    '--- 5. Nombre de la hoja nueva ---
+    nombreHoja = wsT.Name
+    Do
+        resp = InputBox("Nombre para la hoja del nuevo Excel:" & vbCrLf & _
+                        "(vacío = mantener '" & wsT.Name & "')", "Nombre de la hoja", nombreHoja)
+        If resp = "" Then nombreHoja = wsT.Name: Exit Do
+        If NombreHojaValido(resp) Then
+            nombreHoja = resp: Exit Do
+        End If
+        MsgBox "Nombre inválido. Máximo 31 caracteres y sin : \ / ? * [ ]", vbExclamation
+        nombreHoja = resp
+    Loop
+
+    '--- 6. Siglas para Numero de Control ---
+    cCtrl = BuscarEnFila(wsT, fT, "CONTROL")
+    If cCtrl = 0 Then cCtrl = BuscarEnFila(wsT, fT, "NUMERO DE CONTROL")
+    If cCtrl = 0 Then
+        MsgBox "No encontré la columna 'CONTROL' en la fila del encabezado. No se cambiarán siglas.", vbInformation
+    Else
+        siglas = Trim$(InputBox("Siglas Para Numero de Control:" & vbCrLf & vbCrLf & _
+                       "Cambia '" & SIGLAS_ACTUALES & "' (ej. " & SIGLAS_ACTUALES & "1, " & SIGLAS_ACTUALES & _
+                       "2...) por tu texto." & vbCrLf & "(vacío = no cambiar)", _
+                       "Siglas Para Numero de Control", SIGLAS_ACTUALES))
+    End If
+
+    '--- 7. Dónde guardar ---
+    rutaNuevo = Application.GetSaveAsFilename( _
+        InitialFileName:="CASO_ID_" & Format(Now, "yyyymmdd_hhnn") & ".xlsx", _
+        FileFilter:="Excel (*.xlsx),*.xlsx", Title:="Guardar nuevo Excel")
+    If rutaNuevo = False Then GoTo Fin
+    If Dir(CStr(rutaNuevo)) <> "" Then
+        If MsgBox("El archivo ya existe. ¿Reemplazarlo?", vbYesNo + vbQuestion) <> vbYes Then GoTo Fin
+    End If
+
+'--- 8. Crear workbook nuevo SOLO con la hoja escogida ---
+Dim wsReporte As Object
+
+wsT.Copy
+Set wbN = xl.ActiveWorkbook
+Set wsN = wbN.Worksheets(1)
+
+If nombreHoja <> wsN.Name Then wsN.Name = nombreHoja
+
+'--- Crear hoja REPORTE_NOTI ---
+Set wsReporte = wbN.Worksheets.Add(After:=wbN.Worksheets(wbN.Worksheets.Count))
+wsReporte.Name = "REPORTE_NOTI"
+
+'Copiar valores mostrados
+wsO.UsedRange.Copy
+wsReporte.Range("A1").PasteSpecial xlPasteValues
+
+'Copiar formatos
+wsO.UsedRange.Copy
+wsReporte.Range("A1").PasteSpecial xlPasteFormats
+
+'Copiar anchos de columnas
+wsO.UsedRange.Copy
+wsReporte.Range("A1").PasteSpecial xlPasteColumnWidths
+
+Application.CutCopyMode = False
+
+If cCtrl > 0 And Len(siglas) > 0 And UCase$(siglas) <> SIGLAS_ACTUALES Then
+    cambiadas = CambiarSiglas(wsN, fT + 1, cCtrl, siglas)
+End If
+
+wsN.Range(wsN.Cells(fT + 1, cT), wsN.Cells(fT + n, cT)).Value = salida
+
+wbN.SaveAs FileName:=CStr(rutaNuevo), FileFormat:=51
+wbN.Close False
+Set wbN = Nothing
+
+    '--- 9. Abrir resultado en tu Excel ---
+    Workbooks.Open CStr(rutaNuevo)
+    MsgBox n & " filas pegadas en la hoja '" & nombreHoja & "'." & vbCrLf & _
+           cambiadas & " número(s) de control con siglas '" & siglas & "'.", vbInformation
+
+Fin:
+    On Error Resume Next
+    If Not wbN Is Nothing Then wbN.Close False
+    If Not wbT Is Nothing Then wbT.Close False
+    If Not xl Is Nothing Then xl.Quit
+    Set wsN = Nothing: Set wsT = Nothing
+    Set wbN = Nothing: Set wbT = Nothing: Set xl = Nothing
+    Exit Sub
+
+ErrFin:
+    MsgBox "Error: " & Err.Description, vbCritical
+    Resume Fin
+End Sub
+
+
+

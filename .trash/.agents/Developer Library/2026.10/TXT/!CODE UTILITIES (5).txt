@@ -1,0 +1,3 @@
+OCR_RENAME_PDFS.py = Extract caso ID y nombre del demandado de mociones scanneadas, funciona desde un folder, genera un excel y cambia los nombres a CASO ID - CONSUMIDOR de todos los pdfs en ese folder, ten cuidado puede ser volatile con la edicion de nombres. 
+
+OCR_RENAME_NOTIFICACIONES_V2.py = 

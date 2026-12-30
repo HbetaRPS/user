@@ -1,0 +1,95 @@
+GASPAR TIENE DOS FOLDERS PROTEGIDOS POR GIT:
+
+System
+User
+
+Cada uno tiene su propio Git y su propia historia.
+
+System y User son independientes entre sí.
+
+La forma en que Git funciona es la siguiente:
+
+Se hacen cambios en los archivos.
+
+
+Git puede detectar qué archivos cambiaron usando:
+
+git status    | 
+
+
+
+Cuando queremos guardar un punto de recuperación, primero preparamos los cambios:
+
+git add      |
+
+
+
+Luego creamos un commit:
+
+git commit -m    |  "Descripción del cambio"
+
+El commit guarda ese estado en la historia de ese folder.
+
+
+Para ver la historia de los commits:
+
+git log --oneline   |
+
+
+
+Si hacemos cambios pero todavía NO hemos hecho commit, podemos descartarlos con:
+
+git restore     | efectivamente undo, no lo hagas
+
+
+
+
+Si ya hicimos un commit y queremos deshacer sus cambios de manera segura:
+
+git revert COMMIT_ID     ||| basicamente borra los commit, no lo hagas
+
+
+
+
+
+
+Quiero cargar un commit anterior para trabajar desde ahí
+
+Primero veo los commits:
+
+git log --oneline    ||| ____ o ||||  git timeline  ||||  te muestra todos los commits de forma visual
+
+
+Ejemplo:
+
+a82f421 Fix launcher
+73c91de Improve master
+61088c3 Initial System snapshot
+
+
+
+
+Luego puedo cargar uno específico:
+
+git switch --detach 73c91de  |||||
+
+
+------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

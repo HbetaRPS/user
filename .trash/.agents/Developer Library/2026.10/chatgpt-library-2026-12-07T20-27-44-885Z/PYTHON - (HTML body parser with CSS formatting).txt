@@ -1,0 +1,301 @@
+    HIDDEN = {"head", "style", "script"}
+
+    def __init__(self, compact_blocks: bool = False) -> None:
+        super().__init__(convert_charrefs=True)
+        self.compact_blocks = compact_blocks
+        self.parts: list[tuple[str, tuple[str, ...]]] = []
+        self.active: list[str] = []
+        self.hidden_depth = 0
+        self.css_classes: dict[str, str] = {}
+        self._style_text: list[str] = []
+        self._in_style = False
+        self._tag_additions: dict[str, list[list[str]]] = {}
+
+    def _append(self, text: str) -> None:
+        if text:
+            self.parts.append((text, tuple(self.active)))
+
+    def _apply_css(self, style: str, added: list[str]) -> None:
+        for declaration in style.split(";"):
+            if ":" not in declaration:
+                continue
+            name, value = declaration.split(":", 1)
+            name, value = name.strip().lower(), value.strip()
+            normalized = value.lower()
+            tag = None
+            if name in {"color", "background-color"} and re.fullmatch(r"#[0-9a-f]{6}", normalized):
+                tag = ("fg_" if name == "color" else "bg_") + normalized[1:]
+            elif name == "font-weight" and normalized in {"bold", "700", "800", "900"}:
+                tag = "bold"
+            elif name == "font-style" and normalized == "italic":
+                tag = "italic"
+            elif name == "text-decoration" and "underline" in normalized:
+                tag = "underline"
+            elif name == "font-family":
+                family = value.split(",", 1)[0].strip().strip("\"'")
+                if family:
+                    tag = "ff_" + family.encode("utf-8").hex()
+            elif name == "font-size":
+                size_match = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)(px|pt)?", normalized)
+                if size_match:
+                    size = float(size_match.group(1))
+                    if size_match.group(2) != "pt":
+                        size *= 0.75
+                    tag = f"fs_{max(6, min(96, round(size)))}"
+            if tag and tag not in self.active:
+                self.active.append(tag)
+                added.append(tag)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in self.HIDDEN:
+            self.hidden_depth += 1
+            if tag == "style":
+                self._in_style = True
+            return
+        if self.hidden_depth:
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS>
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Select-String -Path .\src\emrps\app.py `
+>>     -Pattern 'TEMPLATE_DIR|APP_DATA_DIR|def __init__|def _build'
+
+src\emrps\app.py:33:APP_DATA_DIR = (
+src\emrps\app.py:38:TEMPLATE_DIR = APP_DATA_DIR / "templates"
+src\emrps\app.py:48:    def __init__(self, compact_blocks: bool = False) -> None:
+src\emrps\app.py:182:    def __init__(self) -> None:
+src\emrps\app.py:204:        self.settings_path = APP_DATA_DIR / "user_settings.json"
+src\emrps\app.py:207:        for data_dir in (TEMPLATE_DIR, APP_DATA_DIR / "workbooks", APP_DATA_DIR / "logs"):
+src\emrps\app.py:212:    def _build(self) -> None:
+src\emrps\app.py:364:    def _build_template_panel(self, template_frame: ttk.LabelFrame, body_height: int,
+show_recipients: bool = False) -> None:
+src\emrps\app.py:428:    def _build_body_editors(self, visual_tab: ttk.Frame, html_tab: ttk.Frame, body_height: int =
+9) -> None:
+src\emrps\app.py:855:        name = filedialog.askopenfilename(title="Open EMRPS template", initialdir=TEMPLATE_DIR,
+filetypes=[("EMRPS templates", "*.emrps"), ("All files", "*.*")])
+src\emrps\app.py:882:            initial_dir = str(destination.parent if destination is not None else TEMPLATE_DIR)
+src\emrps\app.py:920:            initialdir=APP_DATA_DIR / "workbooks",
+src\emrps\app.py:1398:        return APP_DATA_DIR / "logs" / f"run_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+src\emrps\app.py:1401:        return APP_DATA_DIR / "logs" / "outbound_emails.csv"
+src\emrps\app.py:1410:        diagnostic = APP_DATA_DIR / "logs" / "startup_error.txt"
+
+
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS>
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-ChildItem .\scripts -File
+
+
+    Directory: C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS\scripts
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----        10/20/2026  11:55 AM           1379 build_exe.ps1
+-a----        10/20/2026  11:55 AM           1424 build_installer.ps1
+-a----        10/20/2026  11:56 AM            562 run-dev.bat
+
+
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-ChildItem . -File -Include *.spec
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-ChildItem .\scripts -Recurse -File |
+>>     Select-String -Pattern 'Default\.emrps|TEMPLATE_DIR|--add-data|datas\s*='
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-Content .\scripts\build_exe.ps1
+param([switch]$Confirmed)
+
+$ErrorActionPreference = "Stop"
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
+$IconPath = Join-Path $ProjectRoot "assets\EMRPS.ico"
+$SpecPath = Join-Path $ProjectRoot "packaging\pyinstaller\EMRPS.spec"
+$BuildPython = Join-Path $ProjectRoot ".venv-build\Scripts\python.exe"
+
+if (-not $Confirmed) {
+    throw "Build is held. Run this script with -Confirmed only after the icon is in place and the user has approved the build."
+}
+if (-not (Test-Path -LiteralPath $IconPath -PathType Leaf)) {
+    throw "EMRPS.ico is missing. Place it in assets before building."
+}
+if (-not (Test-Path -LiteralPath $BuildPython -PathType Leaf)) {
+    $PythonCommand = Get-Command python -ErrorAction Stop
+    & $PythonCommand.Source -m venv (Join-Path $ProjectRoot ".venv-build")
+    if ($LASTEXITCODE -ne 0) { throw "Could not create the isolated build environment." }
+}
+
+& $BuildPython -m pip install -r (Join-Path $ProjectRoot "requirements-build.txt")
+if ($LASTEXITCODE -ne 0) { throw "Could not install the build dependencies." }
+& $BuildPython -m pip install -e $ProjectRoot
+if ($LASTEXITCODE -ne 0) { throw "Could not install the EMRPS application package." }
+& $BuildPython -m PyInstaller --clean --noconfirm --distpath (Join-Path $ProjectRoot "dist") --workpath (Join-Path $ProjectRoot "build") $SpecPath
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed." }
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-Content .\scripts\build_installer.ps1
+param(
+    [switch]$Confirmed,
+    [string]$CompilerPath
+)
+
+$ErrorActionPreference = "Stop"
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
+$IconPath = Join-Path $ProjectRoot "assets\EMRPS.ico"
+$AppPath = Join-Path $ProjectRoot "dist\EMRPS\EMRPS.exe"
+$ScriptPath = Join-Path $ProjectRoot "packaging\inno\EMRPS.iss"
+
+if (-not $Confirmed) {
+    throw "Installer compilation is held until the icon is in place and the user has approved it."
+}
+if (-not (Test-Path -LiteralPath $IconPath -PathType Leaf)) {
+    throw "EMRPS.ico is missing. Place it in assets before compiling the installer."
+}
+if (-not (Test-Path -LiteralPath $AppPath -PathType Leaf)) {
+    throw "The EMRPS application build is missing. Build the executable first."
+}
+if (-not $CompilerPath) {
+    $Compiler = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+    if ($Compiler) { $CompilerPath = $Compiler.Source }
+}
+if (-not $CompilerPath) {
+    foreach ($Candidate in @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")) {
+        if (Test-Path -LiteralPath $Candidate -PathType Leaf) { $CompilerPath = $Candidate; break }
+    }
+}
+if (-not $CompilerPath -or -not (Test-Path -LiteralPath $CompilerPath -PathType Leaf)) {
+    throw "Inno Setup 6 compiler (ISCC.exe) was not found. Install it or pass -CompilerPath."
+}
+
+& $CompilerPath $ScriptPath
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-Content .\scripts\build_exe.ps1
+param([switch]$Confirmed)
+
+$ErrorActionPreference = "Stop"
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
+$IconPath = Join-Path $ProjectRoot "assets\EMRPS.ico"
+$SpecPath = Join-Path $ProjectRoot "packaging\pyinstaller\EMRPS.spec"
+$BuildPython = Join-Path $ProjectRoot ".venv-build\Scripts\python.exe"
+
+if (-not $Confirmed) {
+    throw "Build is held. Run this script with -Confirmed only after the icon is in place and the user has approved the build."
+}
+if (-not (Test-Path -LiteralPath $IconPath -PathType Leaf)) {
+    throw "EMRPS.ico is missing. Place it in assets before building."
+}
+if (-not (Test-Path -LiteralPath $BuildPython -PathType Leaf)) {
+    $PythonCommand = Get-Command python -ErrorAction Stop
+    & $PythonCommand.Source -m venv (Join-Path $ProjectRoot ".venv-build")
+    if ($LASTEXITCODE -ne 0) { throw "Could not create the isolated build environment." }
+}
+
+& $BuildPython -m pip install -r (Join-Path $ProjectRoot "requirements-build.txt")
+if ($LASTEXITCODE -ne 0) { throw "Could not install the build dependencies." }
+& $BuildPython -m pip install -e $ProjectRoot
+if ($LASTEXITCODE -ne 0) { throw "Could not install the EMRPS application package." }
+& $BuildPython -m PyInstaller --clean --noconfirm --distpath (Join-Path $ProjectRoot "dist") --workpath (Join-Path $ProjectRoot "build") $SpecPath
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed." }
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-Content .\scripts\build_installer.ps1
+param(
+    [switch]$Confirmed,
+    [string]$CompilerPath
+)
+
+$ErrorActionPreference = "Stop"
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
+$IconPath = Join-Path $ProjectRoot "assets\EMRPS.ico"
+$AppPath = Join-Path $ProjectRoot "dist\EMRPS\EMRPS.exe"
+$ScriptPath = Join-Path $ProjectRoot "packaging\inno\EMRPS.iss"
+
+if (-not $Confirmed) {
+    throw "Installer compilation is held until the icon is in place and the user has approved it."
+}
+if (-not (Test-Path -LiteralPath $IconPath -PathType Leaf)) {
+    throw "EMRPS.ico is missing. Place it in assets before compiling the installer."
+}
+if (-not (Test-Path -LiteralPath $AppPath -PathType Leaf)) {
+    throw "The EMRPS application build is missing. Build the executable first."
+}
+if (-not $CompilerPath) {
+    $Compiler = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+    if ($Compiler) { $CompilerPath = $Compiler.Source }
+}
+if (-not $CompilerPath) {
+    foreach ($Candidate in @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")) {
+        if (Test-Path -LiteralPath $Candidate -PathType Leaf) { $CompilerPath = $Candidate; break }
+    }
+}
+if (-not $CompilerPath -or -not (Test-Path -LiteralPath $CompilerPath -PathType Leaf)) {
+    throw "Inno Setup 6 compiler (ISCC.exe) was not found. Install it or pass -CompilerPath."
+}
+
+& $CompilerPath $ScriptPath
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-Content .\packaging\pyinstaller\EMRPS.spec
+# PyInstaller onedir build. The build script checks for EMRPS.ico before running.
+from pathlib import Path
+
+ROOT = Path(SPECPATH).resolve().parents[2]
+SRC = ROOT / "src"
+ICON = ROOT / "assets" / "EMRPS.ico"
+
+a = Analysis(
+    [str(SRC / "emrps" / "__main__.py")],
+    pathex=[str(SRC)],
+    binaries=[],
+    datas=[(str(ICON), ".")],
+    hiddenimports=[],
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[],
+    noarchive=False,
+    optimize=0,
+)
+pyz = PYZ(a.pure)
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="EMRPS",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=True,
+    console=False,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+    icon=str(ICON),
+)
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=True,
+    name="EMRPS",
+)
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-Content .\packaging\inno\EMRPS.iss
+#define AppName "EMRPS"
+#define AppVersion "0.1.0-beta.1"
+#define AppExeName "EMRPS.exe"
+
+[Setup]
+AppId={{32AB84B7-C038-4A96-9D1F-EC789E7D2B53}
+AppName={#AppName}
+AppVersion={#AppVersion}
+DefaultDirName={autopf}\EMRPS
+DefaultGroupName=EMRPS
+PrivilegesRequired=lowest
+ArchitecturesInstallIn64BitMode=x64
+OutputDir=..\..\dist\installer
+OutputBaseFilename=EMRPS-Setup-{#AppVersion}
+SetupIconFile=..\..\assets\EMRPS.ico
+UninstallDisplayIcon={app}\{#AppExeName}
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+
+[Tasks]
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
+
+[Files]
+Source: "..\..\dist\EMRPS\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\EMRPS"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"
+Name: "{autodesktop}\EMRPS"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS>

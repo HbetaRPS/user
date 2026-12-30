@@ -1,0 +1,418 @@
+ted folder back to the caller — use a callback pattern or Promise wrapper since FuzzySuggestModal is callback-based (onChooseItem). The selected TFolder's path becomes the vaultPath in the SymlinkEntry. Important: vault root has path '' not '/'.
+
+Related:
+[[FuzzySuggestModal for Vault Path Selection]]
+[[modals.ts File Structure for Phase 3]]
+[[FuzzySuggestModal Callback Pattern]]
+
+================================================================================
+
+FILE: memory\Vault note status field conventions.md
+
+================================================================================
+---
+note_id: 20260215-1717-426df3d4
+type: decision
+status: active
+tags:
+- vault-conventions
+- metadata
+- status
+- workflow
+- summary
+scope: project
+created_at: '2026-02-15T17:17:35.487266+00:00'
+created_by: ai-agent
+---
+
+## Summary
+The vault note 'status' field tracks current reality using 4-5 lightweight values: 'active', 'outdated' (for facts/lessons), or 'active', 'implemented', 'superseded' (for decisions). Update status when implementing, fixing, refactoring, or replacing decisions, linking to replacements for superseded decisions.
+
+---
+
+The status field in vault note frontmatter tracks whether a note reflects current reality. Keep it lightweight — only 4-5 values, no complex workflows.
+
+For facts and lessons:
+- active — still accurate and relevant (default, most notes stay here permanently)
+- outdated — no longer true due to refactoring, tech changes, or deprecation
+
+Facts and lessons are statements about reality. They're either still true or they're not. Most never change status.
+
+For decisions:
+- active — decided but not yet built
+- implemented — built and in the codebase
+- superseded — replaced by a different decision
+
+This is where status adds the most value. It distinguishes 'this is how it works' (implemented) from 'this is what we plan to do' (active). When a decision is superseded, link to the replacement decision in the note body.
+
+For review findings (code review, audit, etc.):
+- active — open finding, not yet addressed
+- resolved — fixed in the codebase
+
+When to update status:
+- After implementing a decision, flip it to implemented
+- After fixing a review finding, flip it to resolved
+- When refactoring makes a fact wrong, flip it to outdated (or just delete it)
+- When replacing a decision, flip the old one to superseded and link the new one
+
+Don't over-maintain. Status is metadata for filtering and context, not a project management system. If a note is still useful when you read it, it's probably fine as-is.
+
+Related:
+[[Symlink Safety Overwrite Protection]]
+[[Clean up broken symlinks on deactivation]]
+[[Duplicate detection checks sourcePath only]]
+
+================================================================================
+
+FILE: memory\Vault Root Path Access.md
+
+================================================================================
+---
+note_id: 20260215-0126-5891c539
+type: fact
+status: active
+tags:
+- obsidian
+- vault-path
+- api
+- filesystem
+scope: project
+created_at: '2026-02-15T01:26:20.013600+00:00'
+created_by: ai-agent
+---
+
+To get the vault's absolute filesystem path in an Obsidian plugin, use: (this.app.vault.adapter as FileSystemAdapter).getBasePath(). FileSystemAdapter must be imported from 'obsidian'. This returns the absolute path to the vault root directory. We need this for: (1) resolving relative vault paths to absolute paths when creating symlinks, (2) loop prevention checks (ensuring source isn't inside vault), (3) constructing the full symlink target path (vaultRoot + vaultPath + symlinkName). The vaultPath stored in SymlinkEntry is relative to the vault root, so we always join it with the base path for fs operations.
+
+Related:
+[[FuzzySuggestModal for Vault Path Selection]]
+[[Obsidian Symlink Plugin — Project Overview]]
+
+================================================================================
+
+FILE: memory\Why Desktop Only Mobile Cannot Symlink.md
+
+================================================================================
+---
+note_id: 20260215-0127-8fb3b298
+type: decision
+status: implemented
+tags:
+- desktop-only
+- mobile
+- platform
+- manifest
+scope: project
+created_at: '2026-02-15T01:27:00.248026+00:00'
+created_by: ai-agent
+---
+
+This plugin is desktop-only (isDesktopOnly: true in manifest.json). Mobile Obsidian runs on native iOS/Android runtimes without Node.js, so fs.symlinkSync is unavailable. But there's a deeper reason: neither iOS nor Android supports user-created symlinks at the filesystem level due to sandboxing. This plugin is explicitly a desktop tool. Setting isDesktopOnly prevents confusing mobile users who would see a broken plugin.
+
+Related:
+[[Obsidian Symlink Plugin — Project Overview]]
+[[Symlink vs Directory Detection with lstatSync]]
+[[Platform Detection Symlinks vs Windows Junctions]]
+
+================================================================================
+
+FILE: New Text Document.txt
+
+================================================================================
+
+FILE: README.md
+
+================================================================================
+# Symlink Manager
+
+An Obsidian plugin that lets you link external folders into your vault using symlinks. Linked folders are fully integrated — files show up in search, graph view, and the file explorer, and are fully editable just like any other vault file. Manage connections from settings, toggle them on/off, and seamlessly bring outside projects into your workflow.
+
+**Desktop only** — requires filesystem access not available on mobile.
+
+> **Note:** This plugin accesses folders outside your vault to create symlinks pointing into it. No data is collected or transmitted — all operations are local.
+
+## Features
+
+- **Link external folders** — Pick any folder on your computer and link it into your vault. Files are fully editable in Obsidian — read, write, rename, everything works
+- **Choose vault location** — Place symlinks in any vault folder via a fuzzy search picker
+- **Toggle on/off** — Activate or deactivate symlinks without removing them from your list
+- **Bulk toggle** — Enable or disable all symlinks at once
+- **Settings dashboard** — View, rename, toggle, and delete all managed symlinks
+- **Startup validation** — Automatically detects and cleans up broken symlinks on load
+- **Safety checks** — Loop prevention, overwrite protection, and duplicate detection
+
+## Usage
+
+### Adding a symlink
+
+1. Click the **link icon** in the ribbon, or run **Link external folder** from the command palette (Cmd/Ctrl+P)
+2. Select the external folder you want to link
+3. Choose where in your vault to place the symlink
+4. The folder appears in your vault immediately
+
+### Managing symlinks
+
+Open **Settings > Symlink Manager** to see all managed symlinks. From there you can:
+
+- **Toggle** — flip the switch to activate/deactivate
+- **Rename** — click the name field, type a new name, click away to save
+- **Delete** — click the trash icon (with confirmation)
+
+### Commands
+
+| Command | Description |
+|---------|-------------|
+| Link external folder | Start the create flow |
+| Toggle symlink... | Pick a symlink to toggle on/off |
+| Enable all symlinks | Activate all managed symlinks |
+| Disable all symlinks | Deactivate all managed symlinks |
+
+## How it works
+
+The plugin creates standard directory symlinks (or junctions on Windows) pointing from inside your vault to external folders. Obsidian treats symlinked folders like regular folders — files appear in the file explorer, search, and graph view, and any edits you make are written directly to the original files on disk.
+
+When you disable a symlink, the filesystem link is removed but the entry stays in your settings so you can re-enable it later. Deleting an entry removes both the symlink and the settings entry.
+
+On startup, the plugin validates all managed symlinks and silently repairs or removes entries where the source folder no longer exists.
+
+## Installing
+
+### From Obsidian Community Plugins
+
+1. Open **Settings > Community plugins**
+2. Search for **Symlink Manager**
+3. Click **Install**, then **Enable**
+
+### Manual installation
+
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/glassvault-ai/obsidian-symlink-manager/releases/latest)
+2. Create a folder at `<your-vault>/.obsidian/plugins/symlink-manager/`
+3. Copy the downloaded files into that folder
+4. Restart Obsidian and enable the plugin in Settings > Community plugins
+
+## License
+
+[MIT](LICENSE)
+
+================================================================================
+
+================================================================================
+
+FILE: memory\Clean up broken symlinks on deactivation.md
+
+================================================================================
+---
+note_id: 20260215-0326-be445970
+type: lesson
+status: active
+tags:
+- validation
+- broken-symlink
+- safety
+- bugfix
+scope: project
+created_at: '2026-02-15T03:26:43.709161+00:00'
+created_by: ai-agent
+---
+
+When validateSymlinksOnLoad detects a missing source folder and deactivates an entry, it must also remove the broken symlink from disk. Without this, the dead symlink pointer sits in the vault folder and blocks re-creation when the user fixes the source and tries to toggle back on (overwrite protection sees the existing symlink and errors). The fix: call removeSymlink() on the entry before setting active=false when sourceExists is false but symlinkExists is true. This is safe — unlinkSync on a broken symlink just removes the dead pointer. Additionally, toggleSymlink's turn-on path now checks if a valid symlink already exists pointing to the correct source and accepts it as-is, as a belt-and-suspenders approach.
+
+Related:
+[[On-Load Validation of Symlinks]]
+[[Symlink Safety Overwrite Protection]]
+
+================================================================================
+
+FILE: memory\Command Registration and Routing.md
+
+================================================================================
+---
+note_id: 20260215-0126-665129dd
+type: fact
+status: active
+tags:
+- obsidian
+- commands
+- command-palette
+- architecture
+scope: project
+created_at: '2026-02-15T01:26:10.412243+00:00'
+created_by: ai-agent
+---
+
+Obsidian commands are registered via this.addCommand() in onload(). Each command gets an id (kebab-case, prefixed by plugin id automatically) and a name (shown in command palette). The callback function is where we route to core engine logic. Four commands: (1) 'link-external-folder' opens the create flow (folder picker → vault picker → create symlink), (2) 'toggle-symlink' opens a FuzzySuggestModal listing all symlink names so the user can pick one to toggle, (3) 'toggle-all-on' activates all symlinks, (4) 'toggle-all-off' deactivates all. Commands should show Notice on success/failure. The command palette is Cmd+P — these are the power-user shortcuts that supplement the settings tab.
+
+Related:
+[[Core Engine Module Separation]]
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+[[The Create Symlink Flow]]
+
+================================================================================
+
+FILE: memory\Community review fixes — run lint baseline before editing code.md
+
+================================================================================
+---
+note_id: 20260219-2001-74a1ad19
+type: lesson
+status: implemented
+tags:
+- obsidian
+- eslint
+- community-review
+- implementation
+scope: project
+created_at: '2026-02-19T20:01:35.773284+00:00'
+created_by: ai-agent
+---
+
+The Obsidian community plugin review flagged 8 issues. Before fixing ANY code, install eslint-plugin-obsidianmd and run npx eslint src/ to capture exact violation locations. Critical reasons: (1) Issue 8 (promise in void callback) location is unknown — multiple async callbacks exist in settings.ts with mixed type signatures in obsidian.d.ts, so the lint output is the only reliable way to identify the exact site. (2) Issue 2 (sentence case) count is reported as 6 but we could only identify 5 from static analysis — lint confirms the actual count. (3) Issue 6 (require→ESM imports) — after converting to static import from electron, tsc may fail because there are no electron types in the project. Try the import first; if tsc fails, add a local declare module 'electron' type declaration before adding @types/electron as a heavy devDependency. Full plan at docs/plan-community-review-fixes.md.
+
+Related:
+[[eslint-plugin-obsidianmd Official Obsidian Community Plugin ESLint Rules]]
+[[Obsidian ESLint require() and Electron access for desktop-only plugins]]
+[[Obsidian ESLint sentence-case rule exact API calls inspected]]
+
+================================================================================
+
+FILE: memory\Core Engine Module Separation.md
+
+================================================================================
+---
+note_id: 20260215-0127-bcf8eebc
+type: decision
+status: implemented
+tags:
+- architecture
+- separation-of-concerns
+- core-engine
+scope: project
+created_at: '2026-02-15T01:27:15.891169+00:00'
+created_by: ai-agent
+---
+
+The symlink CRUD logic lives in its own module (symlink-manager.ts), separate from the plugin class, settings UI, and modals. This separation matters because: (1) the core engine is pure logic + fs operations with no Obsidian UI dependencies, making it testable and predictable, (2) multiple callers invoke it — settings tab toggle, command palette commands, on-load validation all use the same create/remove/toggle functions, (3) a fresh agent working on Phase 2 (UI) can call engine functions without understanding their internals. The engine takes the vault base path as a constructor parameter or function argument — it doesn't reach into Obsidian's app object directly.
+
+Related:
+[[Obsidian Symlink Plugin — Project Overview]]
+[[The Create Symlink Flow]]
+
+================================================================================
+
+FILE: memory\data.json Persistence via Obsidian API.md
+
+================================================================================
+---
+note_id: 20260215-0125-eb3f3ff1
+type: fact
+status: active
+tags:
+- obsidian
+- data-persistence
+- settings
+- data-json
+scope: project
+created_at: '2026-02-15T01:25:11.625635+00:00'
+created_by: ai-agent
+---
+
+Obsidian provides loadData() and saveData() on the Plugin class for persisting plugin state. This reads/writes to .obsidian/plugins/<plugin-id>/data.json automatically. We store the array of SymlinkEntry objects here. Important: saveData() is async and overwrites the entire file — there's no partial update. This means we should always save the full settings object after any mutation (add, remove, toggle, rename). There's no built-in debounce, so rapid toggling could cause multiple writes. In practice this is fine because the data is small, but if we ever batch-toggle we should save once at the end, not per-symlink. loadData() returns null if data.json doesn't exist yet (first install), so we need a default settings fallback.
+
+Related:
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+[[Unique ID Generation for SymlinkEntry]]
+
+================================================================================
+
+FILE: memory\Delete Confirmation Before Removing Symlink.md
+
+================================================================================
+---
+note_id: 20260215-0251-20664c41
+type: decision
+status: implemented
+tags:
+- phase-4
+- delete-confirmation
+- safety
+- ux
+scope: project
+created_at: '2026-02-15T02:51:14.503634+00:00'
+created_by: ai-agent
+---
+
+The settings tab trash icon currently removes a symlink immediately with no confirmation. For a community plugin this is too risky — one misclick permanently deletes the managed entry and unlinks from disk. Add a confirmation step before calling plugin.removeSymlinkEntry(). Obsidian doesn't have a built-in confirm dialog, but we can use a simple Modal subclass with 'Delete' and 'Cancel' buttons, or use the native confirm() which works in Electron. The confirmation should name the symlink being deleted so the user knows what they're confirming. The delete button in settings.ts calls this confirmation, and only proceeds to removeSymlinkEntry on confirm. Keep it simple — this is a safety gate, not a feature.
+
+Related:
+[[Obsidian PluginSettingTab Pattern]]
+[[Symlink Safety Never Delete the Source Folder]]
+
+================================================================================
+
+FILE: memory\Duplicate detection checks sourcePath only.md
+
+================================================================================
+---
+note_id: 20260215-0320-00935405
+type: lesson
+status: active
+tags:
+- duplicate-detection
+- validation
+- ux
+- lesson
+scope: project
+created_at: '2026-02-15T03:20:15.249538+00:00'
+created_by: ai-agent
+---
+
+During live testing, we discovered that checking sourcePath + vaultPath + name for duplicates was too narrow. A user could link the same source folder to two different vault locations, which in Obsidian just duplicates all files in the file tree and graph with no benefit. The duplicate check was changed to match on sourcePath alone — the same source folder cannot be linked twice anywhere in the vault. The check runs in two places: (1) early in createSymlinkFromPicker() right after the Electron picker, before the vault folder picker even opens, and (2) as a safety net in addSymlink() in case it's called directly. The early check gives better UX — no point asking where to put a folder that's already linked.
+
+Related:
+[[On-Load Validation of Symlinks]]
+[[Vault Root Path Access]]
+[[FuzzySuggestModal for Vault Path Selection]]
+
+================================================================================
+
+FILE: memory\Duplicate Symlink Detection at Creation Time.md
+
+================================================================================
+---
+note_id: 20260215-0251-fd8d29e3
+type: decision
+status: implemented
+tags:
+- phase-4
+- duplicate-detection
+- validation
+scope: project
+created_at: '2026-02-15T02:51:19.978013+00:00'
+created_by: ai-agent
+---
+
+Nothing currently prevents a user from linking the same source folder to the same vault location twice, which would fail at the fs level (EEXIST) but with a confusing error. The check belongs in addSymlink() in main.ts — before calling validateCreate, check if any existing entry in settings.symlinks has the same sourcePath AND vaultPath AND name combination. If a duplicate is found, show a Notice like 'Symlink Manager: This folder is already linked at that location' and return false. Only exact matches count — the same source linked to two different vault locations is a valid use case (the user might want a folder visible in multiple places). The check is on the trio of sourcePath + vaultPath + name.
+
+Related:
+[[On-Load Validation of Symlinks]]
+[[Symlink Safety Loop Prevention]]
+
+================================================================================
+
+FILE: memory\Electron Dialog for Source Folder Selection.md
+
+================================================================================
+---
+note_id: 20260215-0125-88f5bf19
+type: fact
+status: active
+tags:
+- electron
+- folder-picker
+- ux
+- modal
+scope: project
+created_at: '2026-02-15T01:25:49.737290+00:00'
+created_by: ai-agent
+---
+
+To let users pick an external folder, we use Electron's dialog.showOpenDialog() which opens the native OS file picker. In Obsidian's Electron context, access it via require('electron').remote.dialog or the newer @electron/remote. The call looks like: dialog.showOpenDialog({ properties: ['openDirectory'] }). This returns a promise with an array of selected paths (or empty if cancelled). This is the most natural UX — users get their OS's native folder picker, not some custom modal. Important: this only works on desktop, which is already enforced by isDesktopOnly. The folder picker is the first step in t

@@ -1,0 +1,1 @@
+Indepedent vba launchers that points toward .py engine, no vba, no active workbook, no work

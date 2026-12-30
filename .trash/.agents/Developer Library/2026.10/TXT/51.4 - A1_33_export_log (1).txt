@@ -1,0 +1,14 @@
+gaspar-pdf-bookmark-sticker.py v1.1.2
+EXPORT LOG
+
+Source PDF: C:\Users\Hamilton Betancourt\Documents\Database\RESA\Mociones\Projects\2026\51.4\Pdf\51.4 - A1_33.pdf
+Output: C:\Users\Hamilton Betancourt\Documents\Database\RESA\Mociones\Projects\2026\51.4\Pdf\51.4 - A1_33_STICKER.pdf
+Bookmarks selected: 38
+Unique pages exported: 35
+Stickers applied: 35
+Identical stickers merged: 3
+Bookmarks skipped: 0
+
+Skipped:
+
+Warnings:

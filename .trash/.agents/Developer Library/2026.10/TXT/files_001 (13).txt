@@ -1,0 +1,426 @@
+COMBINED TEXT FILES
+Source folder: C:\Users\Hamilton Betancourt\Downloads\obsidian-symlink-manager-main
+Files found: 68
+
+================================================================================
+
+FILE: COMBINED_TEXT.txt
+
+================================================================================
+COMBINED TEXT FILES
+Source folder: C:\Users\Hamilton Betancourt\Downloads\obsidian-symlink-manager-main
+Files found: 67
+
+================================================================================
+
+FILE: memory\Clean up broken symlinks on deactivation.md
+
+================================================================================
+---
+note_id: 20260215-0326-be445970
+type: lesson
+status: active
+tags:
+- validation
+- broken-symlink
+- safety
+- bugfix
+scope: project
+created_at: '2026-02-15T03:26:43.709161+00:00'
+created_by: ai-agent
+---
+
+When validateSymlinksOnLoad detects a missing source folder and deactivates an entry, it must also remove the broken symlink from disk. Without this, the dead symlink pointer sits in the vault folder and blocks re-creation when the user fixes the source and tries to toggle back on (overwrite protection sees the existing symlink and errors). The fix: call removeSymlink() on the entry before setting active=false when sourceExists is false but symlinkExists is true. This is safe — unlinkSync on a broken symlink just removes the dead pointer. Additionally, toggleSymlink's turn-on path now checks if a valid symlink already exists pointing to the correct source and accepts it as-is, as a belt-and-suspenders approach.
+
+Related:
+[[On-Load Validation of Symlinks]]
+[[Symlink Safety Overwrite Protection]]
+
+================================================================================
+
+FILE: memory\Command Registration and Routing.md
+
+================================================================================
+---
+note_id: 20260215-0126-665129dd
+type: fact
+status: active
+tags:
+- obsidian
+- commands
+- command-palette
+- architecture
+scope: project
+created_at: '2026-02-15T01:26:10.412243+00:00'
+created_by: ai-agent
+---
+
+Obsidian commands are registered via this.addCommand() in onload(). Each command gets an id (kebab-case, prefixed by plugin id automatically) and a name (shown in command palette). The callback function is where we route to core engine logic. Four commands: (1) 'link-external-folder' opens the create flow (folder picker → vault picker → create symlink), (2) 'toggle-symlink' opens a FuzzySuggestModal listing all symlink names so the user can pick one to toggle, (3) 'toggle-all-on' activates all symlinks, (4) 'toggle-all-off' deactivates all. Commands should show Notice on success/failure. The command palette is Cmd+P — these are the power-user shortcuts that supplement the settings tab.
+
+Related:
+[[Core Engine Module Separation]]
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+[[The Create Symlink Flow]]
+
+================================================================================
+
+FILE: memory\Community review fixes — run lint baseline before editing code.md
+
+================================================================================
+---
+note_id: 20260219-2001-74a1ad19
+type: lesson
+status: implemented
+tags:
+- obsidian
+- eslint
+- community-review
+- implementation
+scope: project
+created_at: '2026-02-19T20:01:35.773284+00:00'
+created_by: ai-agent
+---
+
+The Obsidian community plugin review flagged 8 issues. Before fixing ANY code, install eslint-plugin-obsidianmd and run npx eslint src/ to capture exact violation locations. Critical reasons: (1) Issue 8 (promise in void callback) location is unknown — multiple async callbacks exist in settings.ts with mixed type signatures in obsidian.d.ts, so the lint output is the only reliable way to identify the exact site. (2) Issue 2 (sentence case) count is reported as 6 but we could only identify 5 from static analysis — lint confirms the actual count. (3) Issue 6 (require→ESM imports) — after converting to static import from electron, tsc may fail because there are no electron types in the project. Try the import first; if tsc fails, add a local declare module 'electron' type declaration before adding @types/electron as a heavy devDependency. Full plan at docs/plan-community-review-fixes.md.
+
+Related:
+[[eslint-plugin-obsidianmd Official Obsidian Community Plugin ESLint Rules]]
+[[Obsidian ESLint require() and Electron access for desktop-only plugins]]
+[[Obsidian ESLint sentence-case rule exact API calls inspected]]
+
+================================================================================
+
+FILE: memory\Core Engine Module Separation.md
+
+================================================================================
+---
+note_id: 20260215-0127-bcf8eebc
+type: decision
+status: implemented
+tags:
+- architecture
+- separation-of-concerns
+- core-engine
+scope: project
+created_at: '2026-02-15T01:27:15.891169+00:00'
+created_by: ai-agent
+---
+
+The symlink CRUD logic lives in its own module (symlink-manager.ts), separate from the plugin class, settings UI, and modals. This separation matters because: (1) the core engine is pure logic + fs operations with no Obsidian UI dependencies, making it testable and predictable, (2) multiple callers invoke it — settings tab toggle, command palette commands, on-load validation all use the same create/remove/toggle functions, (3) a fresh agent working on Phase 2 (UI) can call engine functions without understanding their internals. The engine takes the vault base path as a constructor parameter or function argument — it doesn't reach into Obsidian's app object directly.
+
+Related:
+[[Obsidian Symlink Plugin — Project Overview]]
+[[The Create Symlink Flow]]
+
+================================================================================
+
+FILE: memory\data.json Persistence via Obsidian API.md
+
+================================================================================
+---
+note_id: 20260215-0125-eb3f3ff1
+type: fact
+status: active
+tags:
+- obsidian
+- data-persistence
+- settings
+- data-json
+scope: project
+created_at: '2026-02-15T01:25:11.625635+00:00'
+created_by: ai-agent
+---
+
+Obsidian provides loadData() and saveData() on the Plugin class for persisting plugin state. This reads/writes to .obsidian/plugins/<plugin-id>/data.json automatically. We store the array of SymlinkEntry objects here. Important: saveData() is async and overwrites the entire file — there's no partial update. This means we should always save the full settings object after any mutation (add, remove, toggle, rename). There's no built-in debounce, so rapid toggling could cause multiple writes. In practice this is fine because the data is small, but if we ever batch-toggle we should save once at the end, not per-symlink. loadData() returns null if data.json doesn't exist yet (first install), so we need a default settings fallback.
+
+Related:
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+[[Unique ID Generation for SymlinkEntry]]
+
+================================================================================
+
+FILE: memory\Delete Confirmation Before Removing Symlink.md
+
+================================================================================
+---
+note_id: 20260215-0251-20664c41
+type: decision
+status: implemented
+tags:
+- phase-4
+- delete-confirmation
+- safety
+- ux
+scope: project
+created_at: '2026-02-15T02:51:14.503634+00:00'
+created_by: ai-agent
+---
+
+The settings tab trash icon currently removes a symlink immediately with no confirmation. For a community plugin this is too risky — one misclick permanently deletes the managed entry and unlinks from disk. Add a confirmation step before calling plugin.removeSymlinkEntry(). Obsidian doesn't have a built-in confirm dialog, but we can use a simple Modal subclass with 'Delete' and 'Cancel' buttons, or use the native confirm() which works in Electron. The confirmation should name the symlink being deleted so the user knows what they're confirming. The delete button in settings.ts calls this confirmation, and only proceeds to removeSymlinkEntry on confirm. Keep it simple — this is a safety gate, not a feature.
+
+Related:
+[[Obsidian PluginSettingTab Pattern]]
+[[Symlink Safety Never Delete the Source Folder]]
+
+================================================================================
+
+FILE: memory\Duplicate detection checks sourcePath only.md
+
+================================================================================
+---
+note_id: 20260215-0320-00935405
+type: lesson
+status: active
+tags:
+- duplicate-detection
+- validation
+- ux
+- lesson
+scope: project
+created_at: '2026-02-15T03:20:15.249538+00:00'
+created_by: ai-agent
+---
+
+During live testing, we discovered that checking sourcePath + vaultPath + name for duplicates was too narrow. A user could link the same source folder to two different vault locations, which in Obsidian just duplicates all files in the file tree and graph with no benefit. The duplicate check was changed to match on sourcePath alone — the same source folder cannot be linked twice anywhere in the vault. The check runs in two places: (1) early in createSymlinkFromPicker() right after the Electron picker, before the vault folder picker even opens, and (2) as a safety net in addSymlink() in case it's called directly. The early check gives better UX — no point asking where to put a folder that's already linked.
+
+Related:
+[[On-Load Validation of Symlinks]]
+[[Vault Root Path Access]]
+[[FuzzySuggestModal for Vault Path Selection]]
+
+================================================================================
+
+FILE: memory\Duplicate Symlink Detection at Creation Time.md
+
+================================================================================
+---
+note_id: 20260215-0251-fd8d29e3
+type: decision
+status: implemented
+tags:
+- phase-4
+- duplicate-detection
+- validation
+scope: project
+created_at: '2026-02-15T02:51:19.978013+00:00'
+created_by: ai-agent
+---
+
+Nothing currently prevents a user from linking the same source folder to the same vault location twice, which would fail at the fs level (EEXIST) but with a confusing error. The check belongs in addSymlink() in main.ts — before calling validateCreate, check if any existing entry in settings.symlinks has the same sourcePath AND vaultPath AND name combination. If a duplicate is found, show a Notice like 'Symlink Manager: This folder is already linked at that location' and return false. Only exact matches count — the same source linked to two different vault locations is a valid use case (the user might want a folder visible in multiple places). The check is on the trio of sourcePath + vaultPath + name.
+
+Related:
+[[On-Load Validation of Symlinks]]
+[[Symlink Safety Loop Prevention]]
+
+================================================================================
+
+FILE: memory\Electron Dialog for Source Folder Selection.md
+
+================================================================================
+---
+note_id: 20260215-0125-88f5bf19
+type: fact
+status: active
+tags:
+- electron
+- folder-picker
+- ux
+- modal
+scope: project
+created_at: '2026-02-15T01:25:49.737290+00:00'
+created_by: ai-agent
+---
+
+To let users pick an external folder, we use Electron's dialog.showOpenDialog() which opens the native OS file picker. In Obsidian's Electron context, access it via require('electron').remote.dialog or the newer @electron/remote. The call looks like: dialog.showOpenDialog({ properties: ['openDirectory'] }). This returns a promise with an array of selected paths (or empty if cancelled). This is the most natural UX — users get their OS's native folder picker, not some custom modal. Important: this only works on desktop, which is already enforced by isDesktopOnly. The folder picker is the first step in the 'create symlink' flow, followed by choosing where in the vault to place the link.
+
+Related:
+[[FuzzySuggestModal for Vault Path Selection]]
+[[Vault Root Path Access]]
+
+================================================================================
+
+FILE: memory\Electron import pattern for Obsidian desktop plugins.md
+
+================================================================================
+---
+note_id: 20260219-2022-4ded896b
+type: lesson
+status: active
+tags:
+- obsidian
+- electron
+- typescript
+- imports
+scope: project
+created_at: '2026-02-19T20:22:28.046604+00:00'
+created_by: ai-agent
+---
+
+Use `import { remote } from "electron"` with a local type declaration at src/electron.d.ts. The electron module has no npm package or @types in the project — it's provided at runtime by Obsidian's Electron shell and marked as external in esbuild.config.mjs. The type declaration only needs to cover the APIs you actually use (e.g. remote.dialog.showOpenDialog). This passes both tsc (via the .d.ts) and esbuild (via the external). Do NOT use require('electron') — it triggers @typescript-eslint/no-require-imports. File: src/electron.d.ts in obsidian-symlink-plugin.
+
+Related:
+[[esbuild Config for Obsidian Plugins]]
+[[Node.js fs Module Availability in Obsidian Desktop]]
+[[Electron Dialog for Source Folder Selection]]
+
+================================================================================
+
+FILE: memory\esbuild Config for Obsidian Plugins.md
+
+================================================================================
+---
+note_id: 20260215-0126-6f432a07
+type: fact
+status: active
+tags:
+- esbuild
+- build
+- toolchain
+- obsidian
+scope: project
+created_at: '2026-02-15T01:26:51.883511+00:00'
+created_by: ai-agent
+---
+
+Obsidian plugins use esbuild for bundling. The standard config from obsidian-sample-plugin outputs a single main.js in the project root. Key settings: bundle: true (bundle all imports), external: ['obsidian'] (Obsidian APIs are provided at runtime, not bundled), format: 'cjs' (CommonJS, required by Obsidian's plugin loader), platform: 'node' (gives access to Node.js built-ins like fs and path), target: 'es2018'. The build outputs main.js alongside manifest.json — these two files (plus optional styles.css) are what get installed into .obsidian/plugins/<plugin-id>/. Dev mode uses esbuild's watch feature for hot reload.
+
+Related:
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+[[Symlink Plugin Build Phases]]
+
+================================================================================
+
+FILE: memory\eslint-plugin-obsidianmd flat config requires tseslint.config() wrapper and globals.md
+
+================================================================================
+---
+note_id: 20260219-2015-982a1ca0
+type: lesson
+status: active
+tags:
+- obsidian
+- eslint
+- config
+- gotcha
+scope: project
+created_at: '2026-02-19T20:15:35.035897+00:00'
+created_by: ai-agent
+---
+
+The eslint-plugin-obsidianmd recommended config uses extends: [tseslint.configs.recommendedTypeChecked] inside its yielded flat config objects. Plain [...obsidianmd.configs.recommended] fails with 'extends key not supported in flat config'. Fix: wrap with tseslint.config(...obsidianmd.configs.recommended). Also requires parserOptions.projectService for typed linting rules, and browser+node globals (from globals package) because the recommended config sets no-undef: error but doesn't include any environment globals. Working config at eslint.config.mjs in obsidian-symlink-plugin.
+
+Related:
+[[eslint-plugin-obsidianmd Official Obsidian Community Plugin ESLint Rules]]
+[[Obsidian ESLint require() and Electron access for desktop-only plugins]]
+
+================================================================================
+
+FILE: memory\eslint-plugin-obsidianmd Official Obsidian Community Plugin ESLint Rules.md
+
+================================================================================
+---
+note_id: 20260219-1905-9ba36af8
+type: fact
+status: active
+tags:
+- obsidian
+- eslint
+- community-plugin
+- tooling
+- summary
+scope: project
+created_at: '2026-02-19T19:05:37.930289+00:00'
+created_by: ai-agent
+---
+
+## Summary
+Use `eslint-plugin-obsidianmd` (v0.1.9) for official Obsidian community plugin ESLint rules. The recommended configuration includes `@typescript-eslint/recommendedTypeChecked` and enforces rules like avoiding forbidden DOM elements, using `requestUrl` over `fetch`, and sentence casing for UI strings.
+
+---
+
+The official ESLint plugin for Obsidian community plugins is **eslint-plugin-obsidianmd** (npm package: eslint-plugin-obsidianmd, v0.1.9 as of Feb 2026). Published by Dynalist Inc. (joethei), source at github.com/obsidianmd/eslint-plugin, mirrored/contributed by mProjectsCode.
+
+## Installation
+npm install eslint-plugin-obsidianmd --save-dev
+
+## Config (ESLint 9 flat config)
+import obsidianmd from 'eslint-plugin-obsidianmd';
+export default [...obsidianmd.configs.recommended];
+
+## Key Rules (27 total)
+### Commands
+- commands/no-command-in-command-id — no 'command' word in command IDs
+- commands/no-command-in-command-name — no 'command' word in command names
+- commands/no-default-hotkeys — discourage default hotkeys
+- commands/no-plugin-id-in-command-id — no plugin ID in command ID
+- commands/no-plugin-name-in-command-name — no plugin name in command name
+
+### Core
+- detach-leaves — don't detach leaves in onunload (fixable)
+- hardcoded-config-path — don't hardcode .obsidian, use Vault#configDir
+- no-forbidden-elements — disallow forbidden DOM elements
+- no-plugin-as-component — prevent MarkdownRenderer memory leaks
+- no-sample-code — remove template sample code (fixable)
+- no-static-styles-assignment — use CSS classes not inline styles
+- no-tfile-tfolder-cast — use instanceof not type casting
+- no-view-references-in-plugin — prevent view ref memory leaks
+- object-assign — require 3 params for Object.assign
+- platform — disallow navigator API for OS detection
+- prefer-abstract-input-suggest — use built-in AbstractInputSuggest
+- prefer-file-manager-trash-file — FileManager.trashFile() over Vault.trash()
+- regex-lookbehind — lookbehinds unsupported on some iOS
+- sample-names — rename sample plugin class names
+
+### Settings Tab
+- settings-tab/no-manual-html-headings — use setHeading() not HTML (fixable)
+- settings-tab/no-problematic-settings-headings — heading anti-patterns (fixable)
+
+### UI
+- ui/sentence-case — enforce sentence case for UI strings (fixable)
+- ui/sentence-case-json — sentence case for JSON locale files (fixable)
+- ui/sentence-case-locale-module — sentence case for TS/JS locale modules (fixable)
+
+### Validation
+- validate-license — validate LICENSE copyright structure
+- validate-manifest — validate manifest.json structure
+
+### Vault
+- vault/iterate — avoid iterating all files by path (fixable)
+
+## Recommended Config Also Includes
+- @typescript-eslint/recommendedTypeChecked (for .ts files)
+- @typescript-eslint/recommended (for .js files)
+- import/no-nodejs-modules: conditionally error unless manifest.isDesktopOnly is true
+- no-restricted-imports: bans axios, superagent, got, ofetch, ky, node-fetch (use requestUrl)
+- no-restricted-globals: bans global app, fetch (use requestUrl), localStorage (use App#saveLocalStorage)
+- @microsoft/sdl/no-document-write, no-inner-html
+- no-console: only allows warn, error, debug
+
+## Review Bot Parity
+The recommended config has exact parity with the Obsidian Review Bot that scans community plugin submissions.
+
+Related:
+[[Obsidian ESLint require() and Electron access for desktop-only plugins]]
+[[Obsidian community plugin release requirements]]
+
+================================================================================
+
+FILE: memory\existsSync follows symlinks — use lstatSync for broken symlink detection.md
+
+================================================================================
+---
+note_id: 20260215-0334-e4d56d28
+type: lesson
+status: active
+tags:
+- node-fs
+- symlink
+- lstat
+- existssync
+- bugfix
+scope: project
+created_at: '2026-02-15T03:34:03.481162+00:00'
+created_by: ai-agent
+---
+
+fs.existsSync() follows symlinks: if the symlink target doesn't exist (broken symlink), existsSync retur

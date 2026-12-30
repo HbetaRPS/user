@@ -1,0 +1,5 @@
+Install the Python file at:
+Gaspar\py scripts\utility code\master utility code\gaspar_index_updater.py
+
+Install the JSON at:
+Gaspar\config-jsons\system-jsons\config-gaspar-index-updater.json

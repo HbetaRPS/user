@@ -1,0 +1,1288 @@
+Option Explicit
+
+'==================================================================
+' FindMyFilesv8_Codex
+'
+' VERSION UNICODE
+'
+' BUSCA ARCHIVOS EN 1-5 CARPETAS Y LOS COPIA SEGUN LAS "X"
+' DE LA HOJA ACTIVA.
+'
+' IMPORTANTE:
+' Esta version conserva la logica original de matching.
+'
+' CAMBIO PRINCIPAL:
+' Las operaciones de archivos/rutas utilizan funciones compatibles
+' con Unicode para permitir carpetas como:
+'
+'   ? Print Copy
+'   ? Documents
+'   ñ
+'   á
+'   é
+'   caracteres griegos
+'   etc.
+'
+'==================================================================
+
+
+'==================================================================
+' WINDOWS API
+'
+' CopyFileW permite copiar rutas Unicode.
+'
+' PtrSafe permite funcionar en Office 64-bit y 32-bit moderno.
+'==================================================================
+
+#If VBA7 Then
+
+    Private Declare PtrSafe Function CopyFileW Lib "kernel32" ( _
+        ByVal lpExistingFileName As LongPtr, _
+        ByVal lpNewFileName As LongPtr, _
+        ByVal bFailIfExists As Long) As Long
+
+#Else
+
+    Private Declare Function CopyFileW Lib "kernel32" ( _
+        ByVal lpExistingFileName As Long, _
+        ByVal lpNewFileName As Long, _
+        ByVal bFailIfExists As Long) As Long
+
+#End If
+
+
+'==================================================================
+' MAIN
+'==================================================================
+
+Public Sub FindMyFilesv8_Codex()
+
+    Dim ws As Worksheet
+
+    Dim SearchFolders() As String
+    Dim NumFolders As Long
+    Dim CountInput As String
+    Dim fIdx As Long
+
+    Dim SaveFolder As String
+
+    Dim AllFiles() As String
+    Dim FileCount As Long
+    Dim FilesCap As Long
+
+    Dim Chunk() As String
+    Dim ChunkCount As Long
+    Dim j As Long
+
+    Dim LastRow As Long
+    Dim LastCol As Long
+
+    Dim r As Long
+    Dim c As Long
+    Dim i As Long
+    Dim k As Long
+
+    Dim BaseName As String
+    Dim HeaderText As String
+
+    Dim MissingList As String
+    Dim TxtFile As Integer
+
+    Dim StartTime As Double
+    Dim OriginalCalc As XlCalculation
+
+    Dim CandIdx() As Long
+    Dim CandCount As Long
+
+    Dim Found As Boolean
+    Dim MatchCounter As Long
+
+    Dim NumList As String
+    Dim FullPath As String
+    Dim fileOnly As String
+
+    Dim NumFound As Long
+    Dim NewFileName As String
+
+    '--------------------------------------------------------------
+    ' HOJA ACTIVA
+    '--------------------------------------------------------------
+
+    Set ws = ActiveSheet
+
+    '--------------------------------------------------------------
+    ' CANTIDAD DE CARPETAS
+    '--------------------------------------------------------------
+
+    CountInput = InputBox( _
+        "En cuantas carpetas quieres buscar? (1-5)", _
+        "Cantidad de carpetas", _
+        "1")
+
+    If Trim$(CountInput) = "" Then
+
+        NumFolders = 1
+
+    ElseIf Not IsNumeric(CountInput) Then
+
+        NumFolders = 1
+
+    Else
+
+        NumFolders = CLng(Val(CountInput))
+
+        If NumFolders <= 0 Then
+            NumFolders = 1
+        End If
+
+        If NumFolders > 5 Then
+            NumFolders = 5
+        End If
+
+    End If
+
+    '--------------------------------------------------------------
+    ' CREAR ARRAY DE CARPETAS
+    '--------------------------------------------------------------
+
+    ReDim SearchFolders(0 To NumFolders - 1)
+
+    '--------------------------------------------------------------
+    ' SELECCIONAR CARPETAS
+    '--------------------------------------------------------------
+
+    For fIdx = 0 To NumFolders - 1
+
+        With Application.FileDialog(msoFileDialogFolderPicker)
+
+            .Title = "CARPETA DE BUSQUEDA " & _
+                     (fIdx + 1) & _
+                     " de " & _
+                     NumFolders
+
+            If .Show <> -1 Then
+                Exit Sub
+            End If
+
+            SearchFolders(fIdx) = .SelectedItems(1)
+
+        End With
+
+    Next fIdx
+
+    '--------------------------------------------------------------
+    ' SELECCIONAR DESTINO
+    '--------------------------------------------------------------
+
+    MsgBox _
+        "Ahora vas a seleccionar la CARPETA DE DESTINO." & _
+        vbCrLf & vbCrLf & _
+        "Aqui se copiaran los archivos encontrados.", _
+        vbInformation, _
+        "Carpeta de Destino"
+
+    With Application.FileDialog(msoFileDialogFolderPicker)
+
+        .Title = "DONDE QUIERES GUARDAR?"
+
+        If .Show <> -1 Then
+            Exit Sub
+        End If
+
+        SaveFolder = .SelectedItems(1)
+
+    End With
+
+    If Right$(SaveFolder, 1) <> "\" Then
+        SaveFolder = SaveFolder & "\"
+    End If
+
+    '--------------------------------------------------------------
+    ' CERRAR EXPLORER EN LAS CARPETAS UTILIZADAS
+    '--------------------------------------------------------------
+
+    For fIdx = 0 To NumFolders - 1
+
+        CloseExplorerWindowsForPath _
+            SearchFolders(fIdx)
+
+    Next fIdx
+
+    CloseExplorerWindowsForPath SaveFolder
+
+    '--------------------------------------------------------------
+    ' GUARDAR ESTADO DE EXCEL
+    '--------------------------------------------------------------
+
+    OriginalCalc = Application.Calculation
+    StartTime = Timer
+
+    On Error GoTo CleanFail
+
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+
+    '--------------------------------------------------------------
+    ' CREAR LISTA GENERAL DE ARCHIVOS
+    '--------------------------------------------------------------
+
+    FileCount = 0
+    FilesCap = 10000
+
+    ReDim AllFiles(0 To FilesCap - 1)
+
+    '--------------------------------------------------------------
+    ' ESCANEAR TODAS LAS CARPETAS
+    '
+    ' GetAllFilesFast ahora utiliza FileSystemObject.
+    '
+    ' Esto evita:
+    '
+    '     cmd /c dir
+    '
+    ' que era una fuente de problemas con Unicode.
+    '--------------------------------------------------------------
+
+    For fIdx = 0 To NumFolders - 1
+
+        GetAllFilesFast _
+            SearchFolders(fIdx), _
+            Chunk, _
+            ChunkCount
+
+        For j = 0 To ChunkCount - 1
+
+            If FileCount >= UBound(AllFiles) + 1 Then
+
+                FilesCap = FilesCap * 2
+
+                ReDim Preserve _
+                    AllFiles(0 To FilesCap - 1)
+
+            End If
+
+            AllFiles(FileCount) = Chunk(j)
+
+            FileCount = FileCount + 1
+
+        Next j
+
+    Next fIdx
+
+    '--------------------------------------------------------------
+    ' AJUSTAR ARRAY
+    '--------------------------------------------------------------
+
+    If FileCount > 0 Then
+
+        ReDim Preserve AllFiles(0 To FileCount - 1)
+
+    Else
+
+        ReDim AllFiles(0 To 0)
+
+    End If
+
+    '--------------------------------------------------------------
+    ' ULTIMA FILA / COLUMNA
+    '--------------------------------------------------------------
+
+    LastRow = _
+        ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+
+    LastCol = _
+        ws.Cells(1, ws.Columns.Count).End(xlToLeft).Column
+
+    '--------------------------------------------------------------
+    ' LISTA DE FALTANTES
+    '--------------------------------------------------------------
+
+    MissingList = ""
+
+    '--------------------------------------------------------------
+    ' LIMPIAR COLORES ANTERIORES
+    '--------------------------------------------------------------
+
+    If LastRow >= 2 And LastCol >= 3 Then
+
+        ws.Range( _
+            ws.Cells(2, 3), _
+            ws.Cells(LastRow, LastCol) _
+        ).Interior.Pattern = xlNone
+
+    End If
+
+    '--------------------------------------------------------------
+    ' PROCESAR CADA FILA
+    '--------------------------------------------------------------
+
+    For r = 2 To LastRow
+
+        BaseName = _
+            Trim$(CStr(ws.Cells(r, 1).Value))
+
+        If BaseName = "" Then
+            GoTo NextRow
+        End If
+
+        '----------------------------------------------------------
+        ' CREAR LISTA DE CANDIDATOS
+        '----------------------------------------------------------
+
+        CandCount = 0
+
+        If FileCount > 0 Then
+
+            ReDim CandIdx(0 To FileCount - 1)
+
+            For i = 0 To FileCount - 1
+
+                If FileContainsCaseID( _
+                    AllFiles(i), _
+                    BaseName _
+                ) Then
+
+                    CandIdx(CandCount) = i
+
+                    CandCount = CandCount + 1
+
+                End If
+
+            Next i
+
+        End If
+
+        If CandCount > 0 Then
+
+            ReDim Preserve _
+                CandIdx(0 To CandCount - 1)
+
+        End If
+
+        '----------------------------------------------------------
+        ' PROCESAR CADA COLUMNA CON X
+        '----------------------------------------------------------
+
+        For c = 3 To LastCol
+
+            If UCase$( _
+                Trim$(CStr(ws.Cells(r, c).Value)) _
+            ) <> "X" Then
+
+                GoTo NextColumn
+
+            End If
+
+            HeaderText = _
+                Trim$(CStr(ws.Cells(1, c).Value))
+
+            Found = False
+            MatchCounter = 0
+            NumList = ""
+
+            '------------------------------------------------------
+            ' REVISAR CANDIDATOS
+            '------------------------------------------------------
+
+            For k = 0 To CandCount - 1
+
+                FullPath = AllFiles(CandIdx(k))
+
+                fileOnly = GetFileOnly(FullPath)
+
+                '--------------------------------------------------
+                ' CASO ESPECIAL: NUM
+                '--------------------------------------------------
+
+                If UCase$(HeaderText) = "NUM" Then
+
+                    NumFound = _
+                        ExtractNumber1To25(fileOnly)
+
+                    If NumFound >= 1 And NumFound <= 25 Then
+
+                        Found = True
+
+                        If InStr( _
+                            1, _
+                            "," & NumList & ",", _
+                            "," & CStr(NumFound) & ",", _
+                            vbTextCompare _
+                        ) = 0 Then
+
+                            If Len(NumList) > 0 Then
+                                NumList = NumList & ","
+                            End If
+
+                            NumList = _
+                                NumList & _
+                                CStr(NumFound)
+
+                        End If
+
+                        NewFileName = _
+                            Format$(r - 1, "00") & "_" & _
+                            BaseName & "_" & _
+                            Format$(c - 2, "00") & _
+                            "_NUM_" & _
+                            CStr(NumFound) & "." & _
+                            GetExtension(fileOnly)
+
+                        Call SafeCopy( _
+                            FullPath, _
+                            SaveFolder & NewFileName _
+                        )
+
+                    End If
+
+                Else
+
+                    '--------------------------------------------------
+                    ' MATCHING NORMAL
+                    '--------------------------------------------------
+
+                    If FileMatchesRequest( _
+                        fileOnly, _
+                        BaseName, _
+                        HeaderText _
+                    ) Then
+
+                        Found = True
+
+                        MatchCounter = _
+                            MatchCounter + 1
+
+                        NewFileName = _
+                            BuildFileName( _
+                                r, _
+                                c, _
+                                BaseName, _
+                                HeaderText, _
+                                MatchCounter, _
+                                fileOnly _
+                            )
+
+                        Call SafeCopy( _
+                            FullPath, _
+                            SaveFolder & NewFileName _
+                        )
+
+                    End If
+
+                End If
+
+            Next k
+
+            '------------------------------------------------------
+            ' RESULTADO
+            '------------------------------------------------------
+
+            If Found Then
+
+                If UCase$(HeaderText) = "NUM" Then
+
+                    ws.Cells(r, c).Value = NumList
+
+                End If
+
+                ws.Cells(r, c).Interior.Color = _
+                    RGB(146, 208, 80)
+
+            Else
+
+                ws.Cells(r, c).Interior.Color = _
+                    RGB(255, 0, 0)
+
+                MissingList = _
+                    MissingList & _
+                    BaseName & _
+                    " - " & _
+                    HeaderText & _
+                    vbCrLf
+
+            End If
+
+NextColumn:
+
+        Next c
+
+        '----------------------------------------------------------
+        ' DAR CONTROL A EXCEL
+        '----------------------------------------------------------
+
+        If r Mod 5 = 0 Then
+            DoEvents
+        End If
+
+NextRow:
+
+    Next r
+
+    '--------------------------------------------------------------
+    ' CREAR ARCHIVO DE FALTANTES
+    '
+    ' IMPORTANTE:
+    ' El archivo TXT ahora tambien se crea mediante FSO para
+    ' evitar problemas con rutas Unicode.
+    '--------------------------------------------------------------
+
+    If MissingList <> "" Then
+
+        WriteUnicodeTextFile _
+            SaveFolder & "MissingFiles.txt", _
+            "FILES NOT FOUND" & _
+            vbCrLf & _
+            String$(50, "=") & _
+            vbCrLf & _
+            MissingList
+
+    End If
+
+'==================================================================
+' SALIDA NORMAL
+'==================================================================
+
+CleanExit:
+
+    Application.ScreenUpdating = True
+
+    Application.Calculation = OriginalCalc
+
+    Application.EnableEvents = True
+
+    MsgBox _
+        "Completed in " & _
+        Format$(Timer - StartTime, "0.0") & _
+        " seconds" & _
+        vbCrLf & _
+        "Folders searched: " & _
+        CStr(NumFolders) & _
+        vbCrLf & _
+        "Files scanned: " & _
+        CStr(FileCount), _
+        vbInformation
+
+    '--------------------------------------------------------------
+    ' ABRIR CARPETA DESTINO
+    '--------------------------------------------------------------
+
+    CreateObject("WScript.Shell").Run _
+        "explorer.exe " & _
+        Chr$(34) & _
+        SaveFolder & _
+        Chr$(34)
+
+    '--------------------------------------------------------------
+    ' ABRIR LISTA DE FALTANTES
+    '--------------------------------------------------------------
+
+    If UnicodeFileExists( _
+        SaveFolder & "MissingFiles.txt" _
+    ) Then
+
+        CreateObject("WScript.Shell").Run _
+            "notepad.exe " & _
+            Chr$(34) & _
+            SaveFolder & _
+            "MissingFiles.txt" & _
+            Chr$(34)
+
+    End If
+
+    Exit Sub
+
+'==================================================================
+' ERROR
+'==================================================================
+
+CleanFail:
+
+    Application.ScreenUpdating = True
+
+    Application.Calculation = OriginalCalc
+
+    Application.EnableEvents = True
+
+    MsgBox _
+        "Error " & _
+        CStr(Err.Number) & _
+        ": " & _
+        Err.Description, _
+        vbExclamation
+
+End Sub
+
+
+'==================================================================
+' GET ALL FILES FAST
+'
+' VERSION UNICODE
+'
+' Ya NO utiliza:
+'
+'     cmd /c dir
+'
+' Esto es importante porque cmd puede introducir problemas con
+' determinadas rutas/nombres Unicode.
+'
+' Utiliza FileSystemObject de Windows.
+'
+'==================================================================
+
+Public Sub GetAllFilesFast( _
+    ByVal FolderPath As String, _
+    ByRef AllFiles() As String, _
+    ByRef FileCount As Long)
+
+    Dim FSO As Object
+
+    Dim RootFolder As Object
+
+    Dim temp() As String
+    Dim Cap As Long
+
+    Set FSO = CreateObject("Scripting.FileSystemObject")
+
+    FileCount = 0
+
+    Cap = 10000
+
+    ReDim temp(0 To Cap - 1)
+
+    On Error GoTo ScanFinished
+
+    If Not FSO.FolderExists(FolderPath) Then
+        GoTo ScanFinished
+    End If
+
+    Set RootFolder = _
+        FSO.GetFolder(FolderPath)
+
+    CollectFilesRecursive _
+        RootFolder, _
+        temp, _
+        FileCount, _
+        Cap
+
+ScanFinished:
+
+    On Error Resume Next
+
+    If FileCount > 0 Then
+
+        ReDim Preserve _
+            temp(0 To FileCount - 1)
+
+    Else
+
+        ReDim temp(0 To 0)
+
+    End If
+
+    On Error GoTo 0
+
+    AllFiles = temp
+
+End Sub
+
+
+'==================================================================
+' COLLECT FILES RECURSIVE
+'
+' FileSystemObject maneja nombres Unicode.
+'==================================================================
+
+Private Sub CollectFilesRecursive( _
+    ByVal FolderObj As Object, _
+    ByRef Files() As String, _
+    ByRef FileCount As Long, _
+    ByRef Capacity As Long)
+
+    Dim F As Object
+    Dim SubFolder As Object
+
+    On Error Resume Next
+
+    '--------------------------------------------------------------
+    ' ARCHIVOS
+    '--------------------------------------------------------------
+
+    For Each F In FolderObj.Files
+
+        If IsAllowedFile(CStr(F.Path)) Then
+
+            If FileCount >= Capacity Then
+
+                Capacity = Capacity * 2
+
+                ReDim Preserve _
+                    Files(0 To Capacity - 1)
+
+            End If
+
+            Files(FileCount) = CStr(F.Path)
+
+            FileCount = FileCount + 1
+
+        End If
+
+    Next F
+
+    '--------------------------------------------------------------
+    ' SUBCARPETAS
+    '--------------------------------------------------------------
+
+    For Each SubFolder In FolderObj.SubFolders
+
+        CollectFilesRecursive _
+            SubFolder, _
+            Files, _
+            FileCount, _
+            Capacity
+
+    Next SubFolder
+
+    On Error GoTo 0
+
+End Sub
+
+
+'==================================================================
+' FILE CONTAINS CASE ID
+'==================================================================
+
+Public Function FileContainsCaseID( _
+    ByVal FullPath As String, _
+    ByVal BaseName As String) As Boolean
+
+    Dim FileName As String
+
+    Dim NormFile As String
+    Dim NormBase As String
+
+    FileName = GetFileOnly(FullPath)
+
+    NormFile = NormalizeText(FileName)
+
+    NormBase = NormalizeText(BaseName)
+
+    If Len(NormBase) = 0 Then
+
+        FileContainsCaseID = False
+
+        Exit Function
+
+    End If
+
+    FileContainsCaseID = _
+        (InStr( _
+            1, _
+            NormFile, _
+            NormBase, _
+            vbTextCompare _
+        ) > 0)
+
+End Function
+
+
+'==================================================================
+' FILE MATCHES REQUEST
+'==================================================================
+
+Public Function FileMatchesRequest( _
+    ByVal FileName As String, _
+    ByVal BaseName As String, _
+    ByVal HeaderText As String) As Boolean
+
+    Dim NormFile As String
+    Dim NormBase As String
+    Dim NormHeader As String
+
+    '--------------------------------------------------------------
+    ' NORMALIZAR
+    '--------------------------------------------------------------
+
+    NormFile = NormalizeText(FileName)
+
+    NormBase = NormalizeText(BaseName)
+
+    NormHeader = NormalizeText(HeaderText)
+
+    '--------------------------------------------------------------
+    ' SIN CASO ID NO HAY MATCH
+    '--------------------------------------------------------------
+
+    If Len(NormBase) = 0 Then
+
+        FileMatchesRequest = False
+
+        Exit Function
+
+    End If
+
+    '--------------------------------------------------------------
+    ' 1. BUSCAR CASO ID
+    '--------------------------------------------------------------
+
+    If InStr( _
+        1, _
+        NormFile, _
+        NormBase, _
+        vbTextCompare _
+    ) = 0 Then
+
+        FileMatchesRequest = False
+
+        Exit Function
+
+    End If
+
+    '--------------------------------------------------------------
+    ' 2. BUSCAR HEADER
+    '--------------------------------------------------------------
+
+    If Len(NormHeader) = 0 Then
+
+        FileMatchesRequest = True
+
+        Exit Function
+
+    End If
+
+    If InStr( _
+        1, _
+        NormFile, _
+        NormHeader, _
+        vbTextCompare _
+    ) = 0 Then
+
+        FileMatchesRequest = False
+
+        Exit Function
+
+    End If
+
+    '--------------------------------------------------------------
+    ' AMBOS EXISTEN
+    '--------------------------------------------------------------
+
+    FileMatchesRequest = True
+
+End Function
+
+
+'==================================================================
+' CLOSE EXPLORER WINDOWS
+'==================================================================
+
+Public Sub CloseExplorerWindowsForPath( _
+    ByVal TargetPath As String)
+
+    Dim ShellApp As Object
+    Dim Wnds As Object
+    Dim w As Object
+
+    Dim i As Long
+
+    Dim WinPath As String
+    Dim CleanTarget As String
+
+    CleanTarget = TargetPath
+
+    If Right$(CleanTarget, 1) = "\" Then
+
+        CleanTarget = _
+            Left$( _
+                CleanTarget, _
+                Len(CleanTarget) - 1 _
+            )
+
+    End If
+
+    On Error Resume Next
+
+    Set ShellApp = _
+        CreateObject("Shell.Application")
+
+    Set Wnds = ShellApp.Windows
+
+    If Not Wnds Is Nothing Then
+
+        For i = Wnds.Count - 1 To 0 Step -1
+
+            Set w = Nothing
+
+            Set w = Wnds.Item(i)
+
+            If Not w Is Nothing Then
+
+                WinPath = ""
+
+                WinPath = _
+                    w.Document.Folder.Self.Path
+
+                If Len(WinPath) > 0 Then
+
+                    If LCase$( _
+                        Left$( _
+                            WinPath, _
+                            Len(CleanTarget) _
+                        ) _
+                    ) = LCase$(CleanTarget) Then
+
+                        w.Quit
+
+                    End If
+
+                End If
+
+            End If
+
+        Next i
+
+    End If
+
+    On Error GoTo 0
+
+    Application.Wait _
+        Now + TimeSerial(0, 0, 1)
+
+End Sub
+
+
+'==================================================================
+' SAFE COPY
+'
+' VERSION UNICODE
+'
+' Usa CopyFileW directamente.
+'
+' Esto permite:
+'
+'     C:\...\? Print Copy\archivo.pdf
+'
+' y otros nombres Unicode.
+'
+'==================================================================
+
+Public Function SafeCopy( _
+    ByVal SourcePath As String, _
+    ByVal DestPath As String) As Boolean
+
+    Dim Result As Long
+
+    On Error GoTo CopyError
+
+    '--------------------------------------------------------------
+    ' CopyFileW:
+    '
+    ' StrPtr() obtiene el puntero Unicode de la cadena VBA.
+    '
+    ' 0 = no sobrescribir.
+    '
+    '--------------------------------------------------------------
+
+    Result = CopyFileW( _
+        StrPtr(SourcePath), _
+        StrPtr(DestPath), _
+        0)
+
+    If Result <> 0 Then
+
+        SafeCopy = True
+
+    Else
+
+        SafeCopy = False
+
+    End If
+
+    Exit Function
+
+CopyError:
+
+    SafeCopy = False
+
+    Err.Clear
+
+End Function
+
+
+'==================================================================
+' UNICODE FILE EXISTS
+'
+' Reemplaza:
+'
+'     Dir$(...)
+'
+' para rutas Unicode.
+'==================================================================
+
+Public Function UnicodeFileExists( _
+    ByVal FilePath As String) As Boolean
+
+    Dim FSO As Object
+
+    On Error GoTo DoesNotExist
+
+    Set FSO = _
+        CreateObject("Scripting.FileSystemObject")
+
+    UnicodeFileExists = _
+        FSO.FileExists(FilePath)
+
+    Exit Function
+
+DoesNotExist:
+
+    UnicodeFileExists = False
+
+    Err.Clear
+
+End Function
+
+
+'==================================================================
+' WRITE UNICODE TEXT FILE
+'
+' Escribe MissingFiles.txt utilizando ADODB.Stream.
+'
+' UTF-8 para que tambien los nombres Unicode sean preservados.
+'==================================================================
+
+Public Sub WriteUnicodeTextFile( _
+    ByVal FilePath As String, _
+    ByVal TextContent As String)
+
+    Dim Stream As Object
+
+    On Error GoTo WriteError
+
+    Set Stream = _
+        CreateObject("ADODB.Stream")
+
+    Stream.Type = 2
+    Stream.Charset = "utf-8"
+
+    Stream.Open
+
+    Stream.WriteText TextContent
+
+    Stream.SaveToFile _
+        FilePath, _
+        2
+
+    Stream.Close
+
+    Set Stream = Nothing
+
+    Exit Sub
+
+WriteError:
+
+    On Error Resume Next
+
+    If Not Stream Is Nothing Then
+        Stream.Close
+    End If
+
+    Set Stream = Nothing
+
+End Sub
+
+
+'==================================================================
+' GET FILE NAME
+'==================================================================
+
+Public Function GetFileOnly( _
+    ByVal FullPath As String) As String
+
+    GetFileOnly = _
+        Mid$( _
+            FullPath, _
+            InStrRev(FullPath, "\") + 1 _
+        )
+
+End Function
+
+
+'==================================================================
+' BUILD FILE NAME
+'==================================================================
+
+Public Function BuildFileName( _
+    ByVal RowNum As Long, _
+    ByVal ColNum As Long, _
+    ByVal BaseName As String, _
+    ByVal HeaderText As String, _
+    ByVal MatchNo As Long, _
+    ByVal OriginalFile As String) As String
+
+    Dim Ext As String
+
+    Ext = GetExtension(OriginalFile)
+
+    If MatchNo = 1 Then
+
+        BuildFileName = _
+            Format$(RowNum - 1, "00") & _
+            "_" & _
+            BaseName & _
+            "_" & _
+            Format$(ColNum - 2, "00") & _
+            "_" & _
+            HeaderText & _
+            "." & _
+            Ext
+
+    Else
+
+        BuildFileName = _
+            Format$(RowNum - 1, "00") & _
+            "_" & _
+            BaseName & _
+            "_" & _
+            Format$(ColNum - 2, "00") & _
+            "_" & _
+            HeaderText & _
+            "_" & _
+            CStr(MatchNo) & _
+            "." & _
+            Ext
+
+    End If
+
+End Function
+
+
+'==================================================================
+' GET EXTENSION
+'==================================================================
+
+Public Function GetExtension( _
+    ByVal FileName As String) As String
+
+    GetExtension = _
+        Mid$( _
+            FileName, _
+            InStrRev(FileName, ".") + 1 _
+        )
+
+End Function
+
+
+'==================================================================
+' NORMALIZE TEXT
+'==================================================================
+
+Public Function NormalizeText( _
+    ByVal txt As String) As String
+
+    txt = UCase$(txt)
+
+    txt = Replace(txt, " ", "")
+    txt = Replace(txt, "-", "")
+    txt = Replace(txt, "_", "")
+    txt = Replace(txt, ".", "")
+    txt = Replace(txt, "(", "")
+    txt = Replace(txt, ")", "")
+
+    NormalizeText = txt
+
+End Function
+
+
+'==================================================================
+' EXTRACT NUMBER 1-25
+'==================================================================
+
+Public Function ExtractNumber1To25( _
+    ByVal FileName As String) As Long
+
+    Dim re As Object
+    Dim Matches As Object
+
+    Dim i As Long
+    Dim n As Long
+
+    Dim CleanName As String
+
+    CleanName = UCase$(FileName)
+
+    Set re = CreateObject("VBScript.RegExp")
+
+    re.Global = True
+    re.IgnoreCase = True
+
+    '--------------------------------------------------------------
+    ' ELIMINAR FDP-123, ETC.
+    '--------------------------------------------------------------
+
+    re.Pattern = "FDP-\d+"
+
+    CleanName = _
+        re.Replace(CleanName, "")
+
+    '--------------------------------------------------------------
+    ' BUSCAR NUMEROS
+    '--------------------------------------------------------------
+
+    re.Pattern = "\d+"
+
+    If re.Test(CleanName) Then
+
+        Set Matches = _
+            re.Execute(CleanName)
+
+        For i = 0 To Matches.Count - 1
+
+            n = CLng(Matches(i).Value)
+
+            If n >= 1 And n <= 25 Then
+
+                ExtractNumber1To25 = n
+
+                Exit Function
+
+            End If
+
+        Next i
+
+    End If
+
+    ExtractNumber1To25 = 0
+
+End Function
+
+
+'==================================================================
+' ALLOWED FILE
+'
+' Excluye archivos de Office y TXT/CSV.
+'==================================================================
+
+Public Function IsAllowedFile( _
+    ByVal FileName As String) As Boolean
+
+    Dim Ext As String
+
+    Ext = _
+        LCase$(GetExtension(FileName))
+
+    Select Case Ext
+
+        Case "doc", "docx", _
+             "xls", "xlsx", "xlsm", _
+             "txt", "csv"
+
+            IsAllowedFile = False
+
+        Case Else
+
+            IsAllowedFile = True
+
+    End Select
+
+End Function

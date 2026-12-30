@@ -1,0 +1,97 @@
+LIBRARY ORGANIZER — EXECUTION AUDIT
+DATE: 2026-12-07
+SCOPE: Recursive ChatGPT Library organization
+POLICY: No deletion, no overwrite, preserve ambiguous files.
+
+CONFIRMED MOVES (30 FILES)
+
+1) /Programs/Email Reader/ (4)
+- Email_reader.py
+- Email_reader_v3_UNICODE_AGGRESSIVE_CASE_ID_FINAL.py
+- Email_reader_v4_ALL_PAGES_UNICODE_AGGRESSIVE_CASE_ID.py
+- Email_reader_v5_ALL_CASE_ID_OCCURRENCES.py
+Evidence: shared Extraer_Asignaciones.py docstring and identical extraction purpose (PDF email -> INPUT-WORK TBD workbook sheet); version progression and matching dependencies.
+
+2) /Programs/OCR Rename Notificaciones/ (4)
+- OCR_INPUT_MANUAL_SCRIPT.py
+- OCR_INPUT_MANUAL_SCRIPT_EXACT.py
+- OCR_INPUT_MANUAL_SCRIPT_FINAL.py
+- OCR_INPUT_MANUAL_SCRIPT_v2.py
+Evidence: source headers identify OCR_RENAME_NOTIFICACIONES_V8_AGGRESSIVE_RENAME_RPS.py, Gaspar root discovery, py scripts/utility code lookup, Parquet case index and Notificaciones maestro workbook. These are related OCR workflow variants; they are not renamed.
+
+3) /Programs/GASPAR Empty Folder Cleaner/ (3)
+- GASPAR EMPTY FOLDER CLEANER.py
+- GASPAR EMPTY FOLDER CLEANER - (2.1.0 execution log).txt
+- GASPAR EMPTY FOLDER CLEANER - (2.1.1 architecture specification).txt
+Evidence: script name and contents of execution log/specification. The two generic Pasted text names were replaced with descriptive names.
+
+4) /Programs/GASPAR 0.2 Core/ (18)
+Python modules under py scripts/utility code/master utility code/:
+- gaspar_bridge_manager.py
+- gaspar_index_updater.py
+- gaspar_json_updater.py
+- gaspar_json_updater(1).py
+- gaspar_validate.py
+Configuration under config-jsons/system-jsons/:
+- config-gaspar-index-updater.json
+- config-gaspar-json-updater.json
+- config-master.json
+- config-ponchador.json
+Configuration schema under config-jsons/:
+- gaspar-common-schema-v1.0.json
+System index under system logs/:
+- master index.xlsx (renamed from master_index_gaspar.xlsx)
+Release/support files at package root:
+- Gaspar 0.2 (fixed architecture).zip
+- Gaspar 0.2 Fix Report.md
+- GASPAR_0.2_CHANGELOG.md
+- GASPAR_0.2_README.md
+- GASPAR_0.2_MANIFEST.json
+- gaspar_json_updater_README.txt
+- gaspar_json_updater_README(1).txt
+Evidence: GASPAR 0.2 manifest and README explicitly declare module paths, configuration paths, index workbook path, architecture and dependencies.
+
+5) /Programs/GASPAR Excel Template Renderer/ (1)
+- GASPAR EXCEL TEMPLATE RENDERER - (VBA module source).bas
+Evidence: content is an Excel VBA module with Option Explicit and a public GASPAR_EXCEL_TEMPLATE_RENDERER procedure. Renamed from Pasted text.txt; code bytes/content were not edited.
+
+VERIFIED RENAMES (3)
+- Pasted text(1).txt -> GASPAR EMPTY FOLDER CLEANER - (2.1.0 execution log).txt
+- Pasted text(2).txt -> GASPAR EMPTY FOLDER CLEANER - (2.1.1 architecture specification).txt
+- Pasted text.txt -> GASPAR EXCEL TEMPLATE RENDERER - (VBA module source).bas
+
+FOLDERS CREATED
+- /Programs/Email Reader
+- /Programs/GASPAR 0.2 Core
+- /Programs/GASPAR 0.2 Core/py scripts/utility code/master utility code
+- /Programs/GASPAR 0.2 Core/config-jsons
+- /Programs/GASPAR 0.2 Core/config-jsons/system-jsons
+- /Programs/GASPAR 0.2 Core/system logs
+- /Programs/GASPAR Empty Folder Cleaner
+- /Programs/GASPAR Excel Template Renderer
+
+POST-RUN INVENTORY
+- 501 files indexed in the recursive Library listing at inventory time.
+- Extension counts: PDF 12, PNG 88, DOCX 2, PY 151, TXT 112, MD 49, ZIP 37, XLSX 13, JSON 7, BAS 7, TOML 1, PYW 12, WEBP 2, MHT 1, PS1 2, CSV 2, JS 1, HTML 2.
+- 49 folders indexed.
+- 0 loose files in Library root after moving the three Pasted text files.
+- 45 files remain in /PY; this includes unresolved families and standalone utilities.
+- 4 files are now in /Programs/Email Reader.
+- 28 files are now in /Programs/OCR Rename Notificaciones.
+- GASPAR 0.2 Core package listing contains 22 nodes including directories and 18 files.
+
+PENDING / NOT CLAIMED AS COMPLETE
+- GASPAR 0.2 README/manifest describe gaspar_common.py, but a standalone copy was not identified in the Library listing. It may exist only inside the ZIP; no extraction or duplication was performed.
+- GASPAR 0.2 manifest notes master.py and ponchador.py were absent from that release. Similar-named files remaining in /PY were not assumed to be those components.
+- Notificaciones_input_script.py and Notificaciones_input_script_HEADER_AWARE.py remain in /PY: they are append-only OCR-to-workbook input tools, distinct from the OCR rename workflow; no common package contract was established.
+- master.py, master_v2.py through master_v9.py and other master variants remain in /PY pending content-level correlation; names alone are insufficient.
+- Extraer_Mociones_a_Excel.py and its RELACIONAL variant remain in /PY; they were not included in Email Reader because their program correspondence was not established.
+- NOTIFICACIONES_DATABANK.py, Notificaciones_Maestro_Renamer.py, OCR_SCANNER_PARTE_DEMANDANTE.py and Outlook utilities remain pending separate inspection.
+- Generic image names and possible duplicate files were not exhaustively content/hash-verified in this run. No duplicate was deleted.
+- No runtime/import tests were performed after moving files. Paths were verified; executable compatibility is not claimed.
+
+SAFETY
+- 0 files deleted.
+- 0 files overwritten.
+- Existing filenames/versions retained except the three explicit descriptive renames above.
+- ZIP archives were not extracted.

@@ -1,0 +1,301 @@
+
+    file_path,
+    query_rows,
+    partial_engine,
+    report_sheet,
+    settings,
+    statistics,
+    matched_ids
+):
+    workbook = None
+    file_found_ids = set()  # One set per workbook, shared by all worksheets.
+    total_queries = len(query_rows)
+    try:
+        workbook = load_workbook(
+            file_path, read_only=True, data_only=True, keep_links=False
+        )
+        for worksheet in workbook.worksheets:
+            if cancel_event.is_set():
+                return
+            if settings["unique_files_only"] and len(file_found_ids) == total_queries:
+                break
+            statistics["worksheets_scanned"] += 1
+            sheet_name = worksheet.title
+            try:
+                header_row, target_column = find_openpyxl_header(worksheet)
+                if target_column is None:
+                    continue
+                column_letter = get_column_letter(target_column)
+                row_counter = 0
+                for row_number, values in enumerate(
+                    worksheet.iter_rows(
+                        min_row=header_row + 1,
+                        min_col=target_column,
+                        max_col=target_column,
+                        values_only=True
+                    ),
+                    start=header_row + 1
+                ):
+                    row_counter += 1
+                    if row_counter % 1000 == 0 and cancel_event.is_set():
+                        return
+                    value = values[0]
+                    key, numeric_cell = cell_key(value)
+                    if key is None:
+                        continue
+                    if settings["partial_search"]:
+                        hits = partial_hits(key, partial_engine)
+                        if numeric_cell:
+                            hits = tuple(
+                                case_id for case_id in hits
+                                if is_canonical_numeric_query(case_id)
+                            )
+                        if not hits:
+                            continue
+                    else:
+                        if key not in query_rows:
+                            continue
+                        hits = (key,)
+                    address = f"{column_letter}{row_number}"
+                    emit_matches(
+                        hits, numeric_cell, value, row_number, target_column,
+                        address, file_path, sheet_name, query_rows, settings,
+                        statistics, matched_ids, file_found_ids, report_sheet
+                    )
+                    if settings["unique_files_only"] and len(file_found_ids) == total_queries:
+                        break
+            except Exception as error:
+                statistics["errors"] += 1
+                _append_incident_error(report_sheet, query_rows, file_path, sheet_name, error)
+    finally:
+        if workbook is not None:
+            try:
+                workbook.close()
+            except Exception:
+                pass
+
+
+# =============================================================================
+# -- XLRD WORKBOOK PROCESSOR
+# =============================================================================
+
+def process_xlrd_file(
+    file_path,
+    query_rows,
+    partial_engine,
+    report_sheet,
+    settings,
+    statistics,
+    matched_ids
+):
+    workbook = None
+    file_found_ids = set()  # One set per workbook, shared by all worksheets.
+    total_queries = len(query_rows)
+    try:
+        workbook = xlrd.open_workbook(str(file_path), on_demand=True)
+        for worksheet in workbook.sheets():
+            if cancel_event.is_set():
+                return
+            if settings["unique_files_only"] and len(file_found_ids) == total_queries:
+                break
+            statistics["worksheets_scanned"] += 1
+            sheet_name = worksheet.name
+            try:
+                header_row, target_column = find_xlrd_header(worksheet)
+                if target_column is None:
+                    continue
+                row_counter = 0
+                column_letter = get_xls_cell_address(0, target_column)[:-1]
+                for row_number in range(header_row + 1, worksheet.nrows):
+                    row_counter += 1
+                    if row_counter % 1000 == 0 and cancel_event.is_set():
+                        return
+                    cell_type = worksheet.cell_type(row_number, target_column)
+                    if cell_type in (
+                        xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK, xlrd.XL_CELL_ERROR
+                    ):
+                        continue
+                    value = worksheet.cell_value(row_number, target_column)
+                    key, numeric_cell = cell_key(value)
+                    if key is None:
+                        continue
+                    if settings["partial_search"]:
+                        hits = partial_hits(key, partial_engine)
+                        if numeric_cell:
+                            hits = tuple(
+                                case_id for case_id in hits
+                                if is_canonical_numeric_query(case_id)
+                            )
+                        if not hits:
+                            continue
+                    else:
+                        if key not in query_rows:
+                            continue
+                        hits = (key,)
+                    address = f"{column_letter}{row_number + 1}"
+                    emit_matches(
+                        hits, numeric_cell, value, row_number + 1,
+                        target_column + 1, address, file_path, sheet_name,
+                        query_rows, settings, statistics, matched_ids,
+                        file_found_ids, report_sheet
+                    )
+                    if settings["unique_files_only"] and len(file_found_ids) == total_queries:
+                        break
+            except Exception as error:
+                statistics["errors"] += 1
+                _append_incident_error(report_sheet, query_rows, file_path, sheet_name, error)
+    finally:
+        if workbook is not None:
+            try:
+                workbook.release_resources()
+            except Exception:
+                pass
+
+
+# =============================================================================
+# -- REPORT FINALIZATION
+# =============================================================================
+
+def finalize_report(
+    workbook,
+    report_sheet,
+    output_folder,
+    settings,
+    statistics,
+    processing_time,
+    report_record_count
+):
+    report_sheet.auto_filter.ref = f"A1:L{max(1, report_record_count + 1)}"
+    report_sheet.sheet_view.showGridLines = False
+    create_summary_sheet(workbook, settings, statistics, processing_time)
+    report_path = output_folder / (
+        "case-search-report_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".xlsx"
+    )
+    temporary_path = report_path.with_name(report_path.stem + ".tmp.xlsx")
+    workbook.save(temporary_path)
+    verification = load_workbook(temporary_path, read_only=True, data_only=True)
+    try:
+        if "CASE SEARCH REPORT" not in verification.sheetnames or "SUMMARY" not in verification.sheetnames:
+            raise RuntimeError("Report validation failed.")
+    finally:
+        verification.close()
+    temporary_path.replace(report_path)
+    return report_path
+
+
+# =============================================================================
+# -- MAIN SEARCH ENGINE
+# =============================================================================
+
+def execute_search(search_folder, queries, unique_files_only, partial_search):
+    start_time = time.perf_counter()
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_folder = OUTPUT_ROOT / f"CASE_SEARCH_{timestamp}"
+    output_folder.mkdir(parents=True, exist_ok=False)
+    settings = {
+        "search_folder": str(search_folder),
+        "unique_files_only": unique_files_only,
+        "partial_search": partial_search,
+    }
+    statistics = {
+        "total_case_ids": len(queries),
+        "total_matches": 0,
+        "files_scanned": 0,
+        "files_skipped_prefilter": 0,
+        "worksheets_scanned": 0,
+        "errors": 0,
+    }
+    query_rows = build_query_index(queries)
+    partial_engine = build_partial_patterns(query_rows) if partial_search else (None, {})
+    zip_prefilter = build_zip_prefilter(query_rows)
+    global REPORT_RECORD_COUNT
+    REPORT_RECORD_COUNT = 0
+    stage_times = {
+        "discovery": 0.0,
+        "prefilter": 0.0,
+        "workbook_processing": 0.0,
+        "report_save": 0.0,
+    }
+    matched_ids = set()
+    workbook = Workbook(write_only=True)
+    report_sheet = workbook.create_sheet(title="CASE SEARCH REPORT")
+    # Write-only sheet settings must be established before the first append.
+    for index, width in enumerate(REPORT_WIDTHS, start=1):
+        report_sheet.column_dimensions[get_column_letter(index)].width = width
+    report_sheet.freeze_panes = "A2"
+    append_report_header(report_sheet)
+
+    try:
+        event_queue.put(("status", "Indexing Excel files..."))
+        stage_start = time.perf_counter()
+        excel_files = discover_excel_files(search_folder)
+        stage_times["discovery"] = time.perf_counter() - stage_start
+        total_files = len(excel_files)
+        if total_files == 0:
+            if cancel_event.is_set():
+                total_files = 0
+            else:
+                raise RuntimeError("No compatible Excel files were found.")
+        event_queue.put(("status", f"Found {total_files:,} Excel files."))
+
+        for file_number, file_path in enumerate(excel_files, start=1):
+            if cancel_event.is_set():
+                break
+            statistics["files_scanned"] += 1
+            skipped = False
+            suffix = file_path.suffix.lower()
+            if (
+                suffix in (".xlsx", ".xlsm")
+                and zip_prefilter is not None
+                and len(query_rows) <= ZIP_PREFILTER_MAX_QUERIES
+            ):
+                try:
+                    file_size = file_path.stat().st_size
+                except OSError:
+                    file_size = 0
+                if file_size >= ZIP_PREFILTER_MIN_SIZE:
+                    stage_start = time.perf_counter()
+                    prefilter_result = zip_prefilter_file(
+                        file_path, query_rows, zip_prefilter
+                    )
+                    stage_times["prefilter"] += time.perf_counter() - stage_start
+                    if prefilter_result is False:
+                        statistics["files_skipped_prefilter"] += 1
+                        skipped = True
+            if not cancel_event.is_set() and not skipped:
+                try:
+                    stage_start = time.perf_counter()
+                    if suffix in (".xlsx", ".xlsm"):
+                        process_openpyxl_file(
+                            file_path, query_rows, partial_engine, report_sheet,
+                            settings, statistics, matched_ids
+                        )
+                    elif suffix == ".xls":
+                        process_xlrd_file(
+                            file_path, query_rows, partial_engine, report_sheet,
+                            settings, statistics, matched_ids
+                        )
+                    stage_times["workbook_processing"] += time.perf_counter() - stage_start
+                except Exception as error:
+                    statistics["errors"] += 1
+                    _append_incident_error(report_sheet, query_rows, file_path, "", error)
+
+            # Progress is emitted after each file, including prefilter skips.
+            event_queue.put((
+                "progress",
+                (file_number, max(1, total_files),
+                 f"Scanned workbook {file_number:,} of {total_files:,}...")
+            ))
+            if file_number % 10 == 0 or file_number == total_files:
+                event_queue.put(("status", f"Scanned {file_number:,} of {total_files:,} files."))
+
+        # NOT FOUND is intentionally omitted for interrupted searches.
+        if not cancel_event.is_set():
+            for case_id, search_rows in query_rows.items():
+                if case_id not in matched_ids:
+                    for search_row in search_rows:
+                        append_report_record(
+                            report_sheet, build_not_found_record(search_row, case_id)
+                        )
+
+        event_queue.put(("status", "Generating report..."))

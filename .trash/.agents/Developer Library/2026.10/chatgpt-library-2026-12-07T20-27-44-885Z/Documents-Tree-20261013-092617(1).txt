@@ -1,0 +1,312 @@
+﻿DOCUMENTS - FOLDER TREE AND FILE INVENTORY
+Root: C:\Users\Hamilton Betancourt\Documents
+Generated: 2026-10-13 09:26:18
+====================================================================================================
+[DIR]  C:\Users\Hamilton Betancourt\Documents
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Copilot
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Custom Office Templates
+[DIR]  C:\Users\Hamilton Betancourt\Documents\hbetancourt@rushparalegals
+[DIR]  C:\Users\Hamilton Betancourt\Documents\My Data Sources
+[DIR]  C:\Users\Hamilton Betancourt\Documents\My Music
+       [REPARSE POINT - NOT FOLLOWED]
+[DIR]  C:\Users\Hamilton Betancourt\Documents\My Pictures
+       [REPARSE POINT - NOT FOLLOWED]
+[DIR]  C:\Users\Hamilton Betancourt\Documents\My Videos
+       [REPARSE POINT - NOT FOLLOWED]
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Sound Recordings
+[DIR]  C:\Users\Hamilton Betancourt\Documents\WindowsPowerShell
+[FILE] C:\Users\Hamilton Betancourt\Documents\desktop.ini | Bytes=418 | Modified=2026-09-08 10:51:33 | Attributes=1572902
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Copilot\Created
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\BATCH DE DIRECCIONES FULL.pdf | Bytes=89778883 | Modified=2026-08-10 11:39:39 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\BATCH_ANEJOS_GESTIONES_DEPURADO 1.xlsx | Bytes=7005 | Modified=2026-08-11 08:58:29 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\BATCH_ANEJOS_GESTIONES_DEPURADO.xlsx | Bytes=8310 | Modified=2026-08-11 08:57:21 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\BATCH_ANEJOS_GESTIONES_EXTRAIDO 1.xlsx | Bytes=7242 | Modified=2026-08-11 08:54:13 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\BATCH_ANEJOS_GESTIONES_EXTRAIDO 2.xlsx | Bytes=7242 | Modified=2026-08-11 08:58:31 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\BATCH_ANEJOS_GESTIONES_EXTRAIDO.xlsx | Bytes=8619 | Modified=2026-08-11 09:03:26 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\BATCH_ANEJOS_GESTIONES_NANP_VALIDADO.xlsx | Bytes=8552 | Modified=2026-08-11 09:01:33 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\BATCH_BGESTIONES_SUMAC.xlsx | Bytes=6906 | Modified=2026-08-12 11:57:03 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\BATCH_BGESTIONES_SUMAC_B_resultado.xlsx | Bytes=6916 | Modified=2026-08-12 12:53:18 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\BATCH_DIRECCIONES_JULIO1_30_EXTRAIDO.xlsx | Bytes=19390 | Modified=2026-08-10 14:12:20 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\CaseSummary_Template.xlsx | Bytes=6495 | Modified=2026-08-20 14:00:10 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\CasoID_DTRH_SKIP_Top3_2007 1.xlsx | Bytes=8215 | Modified=2026-08-10 11:29:49 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\CasoID_DTRH_SKIP_Top3_2007 2.xlsx | Bytes=8214 | Modified=2026-08-10 11:38:02 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\CasoID_DTRH_SKIP_Top3_2007 3.xlsx | Bytes=8215 | Modified=2026-08-10 11:38:40 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\CasoID_DTRH_SKIP_Top3_2007 4.xlsx | Bytes=8215 | Modified=2026-08-10 11:39:41 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\CasoID_DTRH_SKIP_Top3_2007 5.xlsx | Bytes=8215 | Modified=2026-08-10 11:42:43 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\CasoID_DTRH_SKIP_Top3_2007.xlsx | Bytes=8215 | Modified=2026-08-10 11:22:18 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\CASOS_CON_CASOID_Y_RPS.xlsx | Bytes=6520 | Modified=2026-08-26 15:29:32 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\CASOS_CON_TRIBUNALES.xlsx | Bytes=7846 | Modified=2026-08-25 15:52:41 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Casos_DTRH_SKIP_con_CasoID 1.xlsx | Bytes=8458 | Modified=2026-08-10 11:22:19 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Casos_DTRH_SKIP_con_CasoID 2.xlsx | Bytes=8460 | Modified=2026-08-10 11:29:50 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Casos_DTRH_SKIP_con_CasoID 3.xlsx | Bytes=8458 | Modified=2026-08-10 11:38:03 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Casos_DTRH_SKIP_con_CasoID 4.xlsx | Bytes=8459 | Modified=2026-08-10 11:38:40 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Casos_DTRH_SKIP_con_CasoID 5.xlsx | Bytes=8459 | Modified=2026-08-10 11:39:41 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Casos_DTRH_SKIP_con_CasoID 6.xlsx | Bytes=8459 | Modified=2026-08-10 11:42:44 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Casos_DTRH_SKIP_con_CasoID.xlsx | Bytes=10025 | Modified=2026-08-10 11:32:19 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Combined_Document.pdf | Bytes=146374 | Modified=2026-06-22 09:17:54 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_50_Resultados 1.xlsx | Bytes=7477 | Modified=2026-08-17 16:05:30 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_50_Resultados 2.xlsx | Bytes=7477 | Modified=2026-08-17 16:09:03 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_50_Resultados.xlsx | Bytes=8278 | Modified=2026-08-17 16:05:57 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_50_Resultados_CasoID_SSN 1.xlsx | Bytes=7915 | Modified=2026-08-17 16:09:04 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_50_Resultados_CasoID_SSN.xlsx | Bytes=8957 | Modified=2026-08-17 16:06:10 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_Corregido 1.xlsx | Bytes=6270 | Modified=2026-08-17 16:01:10 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_Corregido.xlsx | Bytes=7573 | Modified=2026-08-17 16:05:59 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_Investigaciones_Excel 1.xlsx | Bytes=6534 | Modified=2026-08-17 15:59:39 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_Investigaciones_Excel 2.xlsx | Bytes=6532 | Modified=2026-08-17 16:01:12 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_Investigaciones_Excel.xlsx | Bytes=7278 | Modified=2026-08-17 15:57:39 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_SKIP_2007_en_adelante 1.xlsx | Bytes=9551 | Modified=2026-08-10 11:07:41 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_SKIP_2007_en_adelante.xlsx | Bytes=11248 | Modified=2026-08-10 11:32:23 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_SKIP_Procesado.xlsx | Bytes=262324 | Modified=2026-08-19 14:59:28 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_TODOS_LOS_CASOS.xlsx | Bytes=7304 | Modified=2026-08-17 16:05:58 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_UNIVERSO_08-20-2026_extraccion.xlsx | Bytes=130722 | Modified=2026-08-20 16:30:43 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_UNIVERSO_08-20-2026_resultados.xlsx | Bytes=81549 | Modified=2026-08-20 16:27:10 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\DTRH_UNIVERSO_EXTRAIDO.xlsx | Bytes=132449 | Modified=2026-08-21 08:44:09 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\EXCEL_CORREGIDO_CASOID.xlsx | Bytes=52798 | Modified=2026-08-27 09:17:33 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_DTRH_UNIVERSO_08-20-2026.xlsx | Bytes=131016 | Modified=2026-08-21 08:25:26 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Estructura_Final.xlsx | Bytes=1054853 | Modified=2026-08-21 10:18:58 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH GRUPO 3232-3251.xlsx | Bytes=141797 | Modified=2026-08-26 13:44:50 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH GRUPO 3252-3299 CORREGIDO.xlsx | Bytes=335983 | Modified=2026-08-26 09:44:47 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH GRUPO 3252-3299.xlsx | Bytes=323839 | Modified=2026-08-26 09:36:51 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - batch GRUPO C informacion de caso 1.xlsx | Bytes=247430 | Modified=2026-08-25 11:27:28 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - batch GRUPO C informacion de caso.xlsx | Bytes=253176 | Modified=2026-08-25 10:59:23 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH GRUPO NO DTRH - B.xlsx | Bytes=374657 | Modified=2026-08-25 13:05:02 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH NOTAS 8-24-2026 GRUPO 1 1.xlsx | Bytes=249339 | Modified=2026-08-24 10:39:38 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH NOTAS 8-24-2026 GRUPO 1 2.xlsx | Bytes=246566 | Modified=2026-08-24 11:06:01 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH NOTAS 8-24-2026 GRUPO 1 3.xlsx | Bytes=283196 | Modified=2026-08-24 10:50:05 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH NOTAS 8-24-2026 GRUPO 1 4.xlsx | Bytes=283195 | Modified=2026-08-24 10:50:35 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH NOTAS 8-24-2026 GRUPO 1 5.xlsx | Bytes=283196 | Modified=2026-08-24 10:52:43 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH NOTAS 8-24-2026 GRUPO 1.xlsx | Bytes=1157230 | Modified=2026-08-24 10:17:05 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH NOTAS 8-24-2026 GRUPO 2 1.xlsx | Bytes=2954 | Modified=2026-08-24 10:52:45 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH NOTAS 8-24-2026 GRUPO 2 2.xlsx | Bytes=5867 | Modified=2026-08-24 11:16:03 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH NOTAS 8-24-2026 GRUPO 2.xlsx | Bytes=2954 | Modified=2026-08-24 10:50:37 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH NOTAS 8-24-2026 GRUPO C.xlsx | Bytes=255683 | Modified=2026-08-24 15:45:43 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH NOTAS 8-24-2026 GRUPO RESCATE 1.xlsx | Bytes=22702 | Modified=2026-08-24 11:52:54 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - BATCH NOTAS 8-24-2026 GRUPO RESCATE.xlsx | Bytes=2952 | Modified=2026-08-24 11:47:50 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - GESTIONES 3300_3359 BATCH.xlsx | Bytes=388168 | Modified=2026-08-26 11:20:27 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final - GRUPO C NOTAS DEL SISTEMA HASTA 13 DE AGOSTO.xlsx | Bytes=245513 | Modified=2026-08-25 10:59:24 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 1.xlsx | Bytes=1205972 | Modified=2026-08-21 11:02:11 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 10.xlsx | Bytes=252275 | Modified=2026-08-24 09:02:57 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 11.xlsx | Bytes=263193 | Modified=2026-08-24 09:06:02 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 12.xlsx | Bytes=1156018 | Modified=2026-08-24 09:47:53 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 13.xlsx | Bytes=1242250 | Modified=2026-08-24 09:32:41 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 14.xlsx | Bytes=1242250 | Modified=2026-08-24 09:33:48 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 15.xlsx | Bytes=1178259 | Modified=2026-08-24 09:47:52 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 16.xlsx | Bytes=283929 | Modified=2026-08-24 09:55:16 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 2.xlsx | Bytes=1158695 | Modified=2026-08-21 11:39:30 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 3.xlsx | Bytes=1352199 | Modified=2026-08-21 11:16:23 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 4.xlsx | Bytes=1161206 | Modified=2026-08-21 11:49:07 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 5.xlsx | Bytes=1341604 | Modified=2026-08-21 12:00:29 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 6.xlsx | Bytes=248779 | Modified=2026-08-24 08:47:26 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 7.xlsx | Bytes=258590 | Modified=2026-08-24 08:48:23 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 8.xlsx | Bytes=258590 | Modified=2026-08-24 08:49:25 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final 9.xlsx | Bytes=258590 | Modified=2026-08-24 09:00:54 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final.xlsx | Bytes=1159798 | Modified=2026-08-21 11:02:09 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final_Casos_2026-08-21.xlsx | Bytes=1028195 | Modified=2026-08-21 09:12:13 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final_Casos_Con_Encabezado.xlsx | Bytes=1097077 | Modified=2026-08-21 09:12:14 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final_con_Notas 1.xlsx | Bytes=1606670 | Modified=2026-08-24 09:00:55 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final_con_Notas.xlsx | Bytes=1390769 | Modified=2026-08-24 09:03:03 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final_con_Notas_Corregido.xlsx | Bytes=1393329 | Modified=2026-08-24 09:06:39 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final_Corregido.xlsx | Bytes=1108925 | Modified=2026-08-21 11:39:29 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final_Ordenado.xlsx | Bytes=440993 | Modified=2026-08-21 11:02:13 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\EXCEL_FINAL_PREPEND_MERGE.xlsx | Bytes=47376 | Modified=2026-08-28 09:27:43 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Excel_Final_valid.xlsx | Bytes=1243335 | Modified=2026-08-24 09:33:52 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Extraccion_DTRH_SKIP.xlsx | Bytes=127987 | Modified=2026-08-20 16:30:43 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\EXTRACCION_DTRH_SKIP_TRACE.xlsx | Bytes=48874 | Modified=2026-08-26 11:56:37 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\EXTRACCION_DTRH_UNIVERSO_08-20-2026.xlsx | Bytes=124992 | Modified=2026-08-21 08:44:09 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Extraccion_SKIP_08-19-2026.xlsx | Bytes=7232 | Modified=2026-08-19 16:12:00 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Extraccion_SKIP_Universo_2026-08-20.xlsx | Bytes=8136 | Modified=2026-08-20 09:03:19 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Extraccion_SKIP_Universo_2026-08-20_CORREGIDO.xlsx | Bytes=8219 | Modified=2026-08-20 09:05:57 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO 1 8-18-2026_parte_01_paginas_001-050.pdf | Bytes=8949062 | Modified=2026-08-18 10:02:32 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO 1 8-18-2026_parte_02_paginas_051-093.pdf | Bytes=3882399 | Modified=2026-08-18 10:02:34 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO_8-17-2026_DTRH_B.xlsx | Bytes=9340 | Modified=2026-08-17 16:10:28 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO_8-17-2026_DTRH_C 1.xlsx | Bytes=6215 | Modified=2026-08-17 16:19:25 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO_8-17-2026_DTRH_C.xlsx | Bytes=7795 | Modified=2026-08-17 16:18:39 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO_8-17-2026_DTRH_C_50_CASOS.xlsx | Bytes=9395 | Modified=2026-08-17 16:19:41 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO4_DTRH_50paginas 1.xlsx | Bytes=7824 | Modified=2026-08-18 09:50:21 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO4_DTRH_50paginas.xlsx | Bytes=9553 | Modified=2026-08-18 09:57:49 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO4_Investigaciones_Cobro.xlsx | Bytes=7165 | Modified=2026-08-18 09:57:49 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO5_8columnas.xlsx | Bytes=8108 | Modified=2026-08-18 09:57:49 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO8_50paginas.xlsx | Bytes=9467 | Modified=2026-08-18 11:29:01 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO8_COBRO.xlsx | Bytes=8887 | Modified=2026-08-18 11:29:00 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO8_Cobro_Procesado.xlsx | Bytes=8735 | Modified=2026-08-18 10:44:41 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO8_Cobros_Extraido 1.xlsx | Bytes=5734 | Modified=2026-08-18 10:45:44 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO8_Cobros_Extraido.xlsx | Bytes=7334 | Modified=2026-08-18 10:44:38 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO8_Cobros_Procesado.xlsx | Bytes=8992 | Modified=2026-08-18 10:44:39 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Grupo8_Paginas_1_50_Extraccion.xlsx | Bytes=9735 | Modified=2026-08-18 11:29:01 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Grupo8_Procesado_50paginas.xlsx | Bytes=7667 | Modified=2026-08-18 10:24:15 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GRUPO8_TABLA_COMPLETA.xlsx | Bytes=9981 | Modified=2026-08-18 11:29:01 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GrupoA_Primeras47Paginas.xlsx | Bytes=9196 | Modified=2026-08-19 13:14:29 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GrupoB_Primeras49Paginas_Procesado.xlsx | Bytes=9427 | Modified=2026-08-19 13:00:31 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\GrupoC_Primeras40Paginas.xlsx | Bytes=9521 | Modified=2026-08-19 13:25:35 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_8_columnas.xlsx | Bytes=8227 | Modified=2026-08-11 16:30:41 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_8-11-2026.xlsx | Bytes=7186 | Modified=2026-08-12 08:54:17 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_8columnas.xlsx | Bytes=7991 | Modified=2026-08-11 09:11:53 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\investigaciones_cobro_depurado.xlsx | Bytes=13245 | Modified=2026-08-11 13:45:06 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_DTRH_SKIP.xlsx | Bytes=10271 | Modified=2026-08-13 13:45:29 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Excel 1.xlsx | Bytes=7711 | Modified=2026-08-13 15:34:00 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Excel.xlsx | Bytes=7737 | Modified=2026-08-11 13:59:59 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\investigaciones_cobro_extraidas 1.xlsx | Bytes=11949 | Modified=2026-08-11 13:43:56 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\investigaciones_cobro_extraidas 2.xlsx | Bytes=8902 | Modified=2026-08-13 09:46:07 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\investigaciones_cobro_extraidas 3.xlsx | Bytes=9729 | Modified=2026-08-17 15:16:01 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\investigaciones_cobro_extraidas 4.xlsx | Bytes=53146 | Modified=2026-08-27 09:17:33 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\investigaciones_cobro_extraidas 5.xlsx | Bytes=45350 | Modified=2026-08-27 09:05:40 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\investigaciones_cobro_extraidas.xlsx | Bytes=13638 | Modified=2026-08-11 13:44:59 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Parcial.xlsx | Bytes=9375 | Modified=2026-08-18 09:35:11 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 1.xlsx | Bytes=9013 | Modified=2026-08-11 11:16:17 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 10.xlsx | Bytes=15519 | Modified=2026-08-17 14:56:54 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 11.xlsx | Bytes=15519 | Modified=2026-08-17 14:58:19 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 12.xlsx | Bytes=15519 | Modified=2026-08-17 15:00:38 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 13.xlsx | Bytes=15519 | Modified=2026-08-17 15:02:08 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 14.xlsx | Bytes=15518 | Modified=2026-08-17 15:03:19 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 15.xlsx | Bytes=15519 | Modified=2026-08-17 15:05:40 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 16.xlsx | Bytes=15518 | Modified=2026-08-17 15:07:12 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 2.xlsx | Bytes=9337 | Modified=2026-08-11 11:16:18 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 3.xlsx | Bytes=8320 | Modified=2026-08-11 11:16:17 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 4.xlsx | Bytes=7949 | Modified=2026-08-11 13:44:59 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 5.xlsx | Bytes=7300 | Modified=2026-08-12 10:25:43 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 6.xlsx | Bytes=7575 | Modified=2026-08-12 15:15:47 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 7.xlsx | Bytes=7516 | Modified=2026-08-12 15:28:00 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 8.xlsx | Bytes=10192 | Modified=2026-08-13 09:48:44 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas 9.xlsx | Bytes=7659 | Modified=2026-08-13 16:26:31 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas.xlsx | Bytes=7961 | Modified=2026-08-11 09:05:43 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas_Extendido 1.xlsx | Bytes=19801 | Modified=2026-08-17 15:02:10 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas_Extendido 2.xlsx | Bytes=19801 | Modified=2026-08-17 15:03:21 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas_Extendido 3.xlsx | Bytes=19801 | Modified=2026-08-17 15:05:42 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas_Extendido 4.xlsx | Bytes=19800 | Modified=2026-08-17 15:07:13 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas_Extendido.xlsx | Bytes=19801 | Modified=2026-08-17 15:00:39 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas_Grupos_1_al_9 1.xlsx | Bytes=25998 | Modified=2026-08-17 15:07:15 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesadas_Grupos_1_al_9.xlsx | Bytes=24402 | Modified=2026-08-17 15:16:05 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Investigaciones_Cobro_Procesado.xlsx | Bytes=8809 | Modified=2026-08-11 11:16:18 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Resultado_Batch_Direcciones.xlsx | Bytes=9904 | Modified=2026-08-10 13:30:58 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Resultado_Procesamiento_PDF.xlsx | Bytes=6294 | Modified=2026-08-11 08:45:48 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Resultado_SKIP_Procesado.xlsx | Bytes=25204 | Modified=2026-08-19 15:52:14 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\SKIP_Procesado.xlsx | Bytes=7154 | Modified=2026-08-19 14:59:27 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\TABLA_CASOS_EXTRAIDOS 1.xlsx | Bytes=6138 | Modified=2026-08-26 15:29:22 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\TABLA_CASOS_EXTRAIDOS.xlsx | Bytes=7808 | Modified=2026-08-26 15:30:41 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Tabla_Corregida_CasoID_DTRH 1.xlsx | Bytes=8151 | Modified=2026-08-10 11:39:43 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Tabla_Corregida_CasoID_DTRH.xlsx | Bytes=9693 | Modified=2026-08-10 11:59:10 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Tabla_Direcciones_DTRH_SKIP.xlsx | Bytes=10614 | Modified=2026-08-10 12:45:34 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Tabla_DTRH_SKIP_Comas.xlsx | Bytes=10638 | Modified=2026-08-10 13:31:00 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Tabla_Final_CasoID_DTRH_SKIP 1.xlsx | Bytes=8806 | Modified=2026-08-10 11:38:05 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Tabla_Final_CasoID_DTRH_SKIP 2.xlsx | Bytes=8806 | Modified=2026-08-10 11:38:44 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Tabla_Final_CasoID_DTRH_SKIP 3.xlsx | Bytes=8806 | Modified=2026-08-10 11:39:44 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Tabla_Final_CasoID_DTRH_SKIP 4.xlsx | Bytes=8806 | Modified=2026-08-10 11:42:45 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Tabla_Final_CasoID_DTRH_SKIP.xlsx | Bytes=10375 | Modified=2026-08-10 11:59:11 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Tabla_Final_Corregida_DTRH_CasoID 1.xlsx | Bytes=8653 | Modified=2026-08-10 11:42:47 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\Tabla_Final_Corregida_DTRH_CasoID.xlsx | Bytes=8653 | Modified=2026-08-10 11:39:45 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Copilot\Created\universo_skip_tabla.xlsx | Bytes=210672 | Modified=2026-08-19 13:25:32 | Attributes=1052704
+[DIR]  C:\Users\Hamilton Betancourt\Documents\hbetancourt@rushparalegals\Outlook
+[FILE] C:\Users\Hamilton Betancourt\Documents\My Data Sources\+Connect to New Data Source.odc | Bytes=190 | Modified=2024-08-21 22:57:31 | Attributes=Archive, Offline
+[FILE] C:\Users\Hamilton Betancourt\Documents\My Data Sources\+NewSQLServerConnection.odc | Bytes=196 | Modified=2024-08-21 22:57:31 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\My Data Sources\DESKTOP.INI | Bytes=36 | Modified=2026-09-08 10:42:53 | Attributes=1572870
+[FILE] C:\Users\Hamilton Betancourt\Documents\My Data Sources\FOLDER.ICO | Bytes=4710 | Modified=2024-08-21 22:57:31 | Attributes=1052706
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\_____cold_storage____
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR1
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR2
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR3
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR1\Agent
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR1\Flight Terminal
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR1\System
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR1\User
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR2\Agent
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR2\Flight Terminal
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR2\System
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR2\User
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR3\Agent
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR3\Flight Terminal
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR3\System
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\GASPAR3\User
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\Databank
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\Outlook
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\Outlook\~hbetancourt@rushparalegals.com.pst.tmp | Bytes=26738688 | Modified=2026-10-13 08:57:50 | Attributes=1573154
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\CALENDARIO 2026.pdf | Bytes=40198 | Modified=2026-04-27 13:12:00 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\CALENDARIO.xlsx | Bytes=262720 | Modified=2026-06-04 09:58:09 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Fecha Gestiones (6-30-2026) - Shortcut.lnk | Bytes=3074 | Modified=2026-07-01 08:29:04 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Fecha Gestiones (merge backup 6-17-2026).xlsx | Bytes=52134872 | Modified=2026-06-17 15:51:32 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Fecha Gestiones(BACKUP 6-18-2026 1010 AM).xlsx | Bytes=52176925 | Modified=2026-06-18 10:59:54 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Fecha Gestiones.xlsx | Bytes=52181429 | Modified=2026-06-18 10:08:02 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\SHORTCUTS DEPARTAMENTALES.xlsx | Bytes=1789779 | Modified=2026-07-02 11:05:31 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\SHORTCUTS HB.xlsx | Bytes=29172 | Modified=2026-07-02 11:22:50 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\SHORTCUTS.xlsx | Bytes=78446 | Modified=2026-06-08 09:46:41 | Attributes=1052704
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COBROS
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\GESTIONES - MOCIONES
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COBROS\xArchive
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COBROS\LIBRETO .docx | Bytes=29399 | Modified=2026-04-22 13:03:44 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COBROS\RESA - RESA.lnk | Bytes=2558 | Modified=2026-03-26 16:20:33 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COBROS\xArchive\Dual - Cobros y Dtop B.png | Bytes=436266 | Modified=2026-03-27 11:02:35 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COBROS\xArchive\Dual - Cobros y Dtop.png | Bytes=699740 | Modified=2026-03-27 10:53:32 | Attributes=1052704
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\MODELO - INGESTIGACION DE FONDOS M-D-YEAR
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\NOTAS
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\xArchive
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\4- FOLDER GENERAL COOPERATIVAS - Shortcut.lnk | Bytes=2422 | Modified=2026-04-15 11:28:36 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\Bitacora Cooperativa ACTUALIZADA - Shortcut.lnk | Bytes=3014 | Modified=2026-04-13 12:48:09 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\INVESTIGACION DE FONDOS _MODELO LISTADO - Shortcut.lnk | Bytes=2867 | Modified=2026-04-13 12:47:38 | Attributes=1052704
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\MODELO - INGESTIGACION DE FONDOS M-D-YEAR\ORDEN 1
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\MODELO - INGESTIGACION DE FONDOS M-D-YEAR\ORDEN 2
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\MODELO - INGESTIGACION DE FONDOS M-D-YEAR\ORDEN 3
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\MODELO - INGESTIGACION DE FONDOS M-D-YEAR\INVESTIGACION DE FONDOS COPY M-D-YEAR MODELO.xlsx | Bytes=6195 | Modified=2026-04-15 14:03:11 | Attributes=1052704
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\xArchive\COSSEC
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\xArchive\DEPT EMBARGO-COOPERATIVAS - Shortcut.lnk | Bytes=2013 | Modified=2026-04-13 12:47:10 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\xArchive\COSSEC\Directorio de Cooperativas de Ahorro y Crédito 2021.pdf | Bytes=5611960 | Modified=2026-04-15 11:17:23 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\xArchive\COSSEC\Estadísticas_Industria_Cooperativas_AC_DIC_2025.pdf | Bytes=1412118 | Modified=2026-04-15 11:18:16 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\xArchive\COSSEC\Estados Financieros 30-jun-2024-2025.pdf | Bytes=1416962 | Modified=2026-04-15 11:19:05 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\COOPERATIVAS\xArchive\COSSEC\Plan Estrategico 2025-2027a.pdf | Bytes=5680310 | Modified=2026-04-15 11:18:55 | Attributes=1052704
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\CARTAS
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\GESTOR - GRAVAMEN
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\INVESTIGACION
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\xArchive
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\CARTAS\NOTAS CARTAS ENVIADAS
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\CARTAS\Carta Dtop 2025 - Notificar Gravamen - Shortcut.lnk | Bytes=3061 | Modified=2026-04-15 09:24:23 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\CARTAS\desktop.ini | Bytes=105 | Modified=2026-04-15 11:07:47 | Attributes=1572870
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\CARTAS\Universo Cartas Gravamen - Shortcut.lnk | Bytes=2949 | Modified=2026-04-15 09:24:14 | Attributes=1052704
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\CARTAS\NOTAS CARTAS ENVIADAS\2026
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\CARTAS\NOTAS CARTAS ENVIADAS\MODELO - NOTAS CARTAS M-D-2026 - Copy File.xlsx | Bytes=13265 | Modified=2026-04-15 11:11:50 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\CARTAS\NOTAS CARTAS ENVIADAS\2026\NOTAS CARTAS 4-15-2026.xlsx | Bytes=13159 | Modified=2026-04-15 11:13:20 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\GESTOR - GRAVAMEN\Listado Dtop 4-8-2026 Bayamon - Levantamiento - Shortcut.lnk | Bytes=3444 | Modified=2026-04-16 11:20:04 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\GESTOR - GRAVAMEN\Listado Dtop 4-8-2026 Ponce - Shortcut.lnk | Bytes=3282 | Modified=2026-04-16 11:20:04 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\GESTOR - GRAVAMEN\Listados para Gravar - Shortcut.lnk | Bytes=2260 | Modified=2026-04-16 11:19:50 | Attributes=1052704
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\INVESTIGACION\LISTADO INVESTIGACIONES COMPLETADAS
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\INVESTIGACION\BITACORA INVESTIGACION-DTOP - Shortcut.lnk | Bytes=2756 | Modified=2026-04-01 14:33:02 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\INVESTIGACION\CERT. CHOFERIL - Shortcut.lnk | Bytes=2196 | Modified=2026-04-20 08:41:06 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\INVESTIGACION\DESGLOSE DE AUTOS - Shortcut.lnk | Bytes=2221 | Modified=2026-04-20 08:41:14 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\INVESTIGACION\ORDEN - Search Caso ID + O.lnk | Bytes=1425 | Modified=2026-03-26 16:26:40 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\INVESTIGACION\LISTADO INVESTIGACIONES COMPLETADAS\INVESTIGACIONES COMPLETADAS.xlsx | Bytes=436888 | Modified=2026-04-16 12:10:03 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\xArchive\CARTAS 2025 - Shortcut.lnk | Bytes=2173 | Modified=2026-04-01 11:17:24 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\xArchive\DEPARTAMENTO DE EMBARGO - DTOP - Shortcut.lnk | Bytes=1874 | Modified=2026-04-16 10:49:48 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\xArchive\desktop.ini | Bytes=105 | Modified=2026-04-15 11:07:56 | Attributes=1572870
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\xArchive\Modelo Notas - 2026-04-01T104710.717.xlsx | Bytes=20129 | Modified=2026-04-01 11:08:25 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\xArchive\Modelo Notas - CARTA DEPARTAMENTAL GRAVAMEN.xlsx | Bytes=18231 | Modified=2026-04-01 11:21:50 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\xArchive\SORTING BITACORA DPOT B.png | Bytes=24057 | Modified=2026-04-08 09:36:27 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\DTOP - GRAVAMEN\xArchive\SORTING BITACORA DPOT.png | Bytes=17992 | Modified=2026-04-06 11:36:08 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\GESTIONES - MOCIONES\Fecha Gestiones - Shortcut.lnk | Bytes=2940 | Modified=2026-03-26 16:22:35 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\GESTIONES - MOCIONES\Gestiones 2025 - JRD - Shortcut.lnk | Bytes=2209 | Modified=2026-04-15 09:35:01 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\GESTIONES - MOCIONES\Mociones Trabajadas JRD - Enero - Agosto 2022 - Shortcut.lnk | Bytes=2370 | Modified=2026-04-15 09:36:22 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\Internal Copy\GESTIONES - MOCIONES\Modelo Mocion Gestiones - REGULAR - Con Pagos - Shortcut.lnk | Bytes=3186 | Modified=2026-03-26 16:23:38 | Attributes=1052704
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\Meetings
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\My Data Sources
+[DIR]  C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\Pictures
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\Campaña Manual Broken- 3-18-2026.xlsx | Bytes=35058 | Modified=2026-03-25 15:05:12 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\Dual - Cobros y Dtop B.png | Bytes=436266 | Modified=2026-03-27 11:02:35 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\Dual - Cobros y Dtop.png | Bytes=699740 | Modified=2026-03-27 10:53:32 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\RESA - RESA.lnk | Bytes=2570 | Modified=2026-04-16 09:42:46 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\Meetings\Visita MCM.loop | Bytes=30770 | Modified=2026-03-26 10:45:01 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\My Data Sources\+Connect to New Data Source.odc | Bytes=190 | Modified=2024-08-21 22:57:31 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\My Data Sources\+NewSQLServerConnection.odc | Bytes=196 | Modified=2024-08-21 22:57:31 | Attributes=1052704
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\My Data Sources\DESKTOP.INI | Bytes=36 | Modified=2026-03-17 12:55:08 | Attributes=1572870
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\My Data Sources\FOLDER.ICO | Bytes=4710 | Modified=2024-08-21 22:57:31 | Attributes=Hidden, Archive, Offline
+[FILE] C:\Users\Hamilton Betancourt\Documents\Rush Paralegals - Rush Collections\hbetancourt@rushparalegals\xarchive\xArchive\Pictures\desktop.ini | Bytes=520 | Modified=2026-09-08 10:51:34 | Attributes=1572902
+[FILE] C:\Users\Hamilton Betancourt\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1 | Bytes=343 | Modified=2026-09-14 16:19:45 | Attributes=Archive
+
+====================================================================================================
+SUMMARY
+Folders: 56
+Files: 241
+Total file bytes: 337375358
+Access errors: 0

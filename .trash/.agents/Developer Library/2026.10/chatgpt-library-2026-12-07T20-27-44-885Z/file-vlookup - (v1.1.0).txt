@@ -1,0 +1,1808 @@
+
+# =============================================================================
+# SCRIPT NAME: file-vlookup.py
+# SCRIPT VERSION: v1.1.0
+# STAGE: Alpha
+#
+# PURPOSE:
+# Find physical files using identifiers stored in an Excel Rosetta workbook.
+#
+# WORKFLOW:
+# 1. Preload the Excel workbook and enumerate its worksheets.
+# 2. Select the worksheet containing the Rosetta.
+# 3. Validate the worksheet headers.
+# 4. Select the root folder to search.
+# 5. Enter one or more CASO ID / CASO CIVIL criteria.
+# 6. Search recursively for exact physical filenames.
+# 7. Copy matching files into a unique TEMP folder.
+#
+# SAFETY:
+# - Original files are never modified, moved, or renamed.
+# - Only copies are renamed.
+# - Existing TEMP folders are never deleted.
+# - Previous TEMP_FileLookup_ folders are excluded from indexing.
+#
+# DEPENDENCIES:
+#   py -m pip install openpyxl
+#
+# RUN:
+#   py file-vlookup.py
+# =============================================================================
+
+
+# =============================================================================
+# IMPORTS
+# =============================================================================
+
+import os
+import re
+import sys
+import queue
+import shutil
+import threading
+import unicodedata
+
+from pathlib import Path
+from datetime import datetime, date
+from collections import defaultdict
+
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+
+from openpyxl import load_workbook
+
+
+# =============================================================================
+# CONFIGURATION
+# =============================================================================
+
+SCRIPT_NAME = "file-vlookup.py"
+SCRIPT_VERSION = "v1.1.0"
+
+REQUIRED_COLUMNS = [
+    "CASO ID",
+    "CASO CIVIL",
+    "Categoria",
+    "Received Time",
+    "Archivo",
+]
+
+HEADER_SCAN_LIMIT = 30
+TEMP_PREFIX = "TEMP_FileLookup_"
+
+MAX_FILENAME_LENGTH = 180
+
+DATE_FORMAT = "%Y-%m-%d"
+
+
+# =============================================================================
+# NORMALIZATION
+# =============================================================================
+
+def normalize_key(value):
+    """Normalize identifiers and filenames for exact comparisons."""
+
+    if value is None:
+        return ""
+
+    value = unicodedata.normalize("NFKC", str(value))
+    return value.strip().casefold()
+
+
+def normalize_header(value):
+    """Normalize Excel column headers."""
+
+    return normalize_key(value)
+
+
+def split_values(value):
+    """
+    Split multiple identifiers stored in one Excel cell.
+
+    Supported separators:
+        comma
+        semicolon
+        newline
+        carriage return
+        vertical bar
+
+    Hyphens and slashes are intentionally preserved.
+    """
+
+    if value is None:
+        return []
+
+    text = unicodedata.normalize("NFKC", str(value))
+
+    values = re.split(r"[,;\n\r|]+", text)
+
+    return [
+        item.strip()
+        for item in values
+        if item.strip()
+    ]
+
+
+def safe_filename(value):
+    """Remove Windows-invalid filename characters."""
+
+    value = unicodedata.normalize("NFKC", str(value or ""))
+
+    value = re.sub(r'[<>:"/\\|?*\x00-\x1F]', "_", value)
+    value = re.sub(r"\s+", " ", value)
+    value = value.strip(" .")
+
+    return value
+
+
+# =============================================================================
+# DATE HANDLING
+# =============================================================================
+
+def parse_date(value):
+    """Convert common Excel date values into datetime."""
+
+    if value is None or value == "":
+        return None
+
+    if isinstance(value, datetime):
+        return value
+
+    if isinstance(value, date):
+        return datetime.combine(value, datetime.min.time())
+
+    if isinstance(value, (int, float)):
+        try:
+            from openpyxl.utils.datetime import from_excel
+            converted = from_excel(value)
+
+            if isinstance(converted, datetime):
+                return converted
+
+            if isinstance(converted, date):
+                return datetime.combine(
+                    converted,
+                    datetime.min.time()
+                )
+
+        except Exception:
+            return None
+
+    text = str(value).strip()
+
+    formats = [
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%d",
+        "%m/%d/%Y %H:%M:%S",
+        "%m/%d/%Y %H:%M",
+        "%m/%d/%Y",
+        "%m-%d-%Y",
+        "%d/%m/%Y",
+    ]
+
+    for fmt in formats:
+        try:
+            return datetime.strptime(text, fmt)
+        except ValueError:
+            continue
+
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+# =============================================================================
+# EXCEL PRELOAD AND WORKSHEET VALIDATION
+# =============================================================================
+
+def find_header_info(worksheet):
+    """
+    Find the Rosetta header row.
+
+    Returns:
+        (header_row_number, column_mapping)
+
+    The row number is Excel's 1-based row number.
+    """
+
+    required = {
+        normalize_header(name): name
+        for name in REQUIRED_COLUMNS
+    }
+
+    max_scan = min(
+        HEADER_SCAN_LIMIT,
+        worksheet.max_row or HEADER_SCAN_LIMIT
+    )
+
+    for row_number, row in enumerate(
+        worksheet.iter_rows(
+            min_row=1,
+            max_row=max_scan,
+            values_only=True
+        ),
+        start=1
+    ):
+
+        found = {}
+
+        for column_index, value in enumerate(row):
+
+            key = normalize_header(value)
+
+            if key in required:
+                canonical_name = required[key]
+                found[canonical_name] = column_index
+
+        if all(name in found for name in REQUIRED_COLUMNS):
+            return row_number, found
+
+    missing = [
+        name
+        for name in REQUIRED_COLUMNS
+        if name not in found
+    ]
+
+    raise ValueError(
+        "No se encontró una fila de encabezados válida.\n\n"
+        "Columnas requeridas:\n"
+        + "\n".join(REQUIRED_COLUMNS)
+        + "\n\nColumnas que no se encontraron en la última fila "
+          "analizada:\n"
+        + (
+            "\n".join(missing)
+            if missing
+            else "No se pudo identificar una fila completa."
+        )
+    )
+
+
+def preload_excel(excel_path):
+    """
+    Open the workbook in read-only mode.
+
+    The workbook remains open in memory for the application session.
+    Worksheet names and validation information are cached.
+    """
+
+    workbook = load_workbook(
+        filename=excel_path,
+        read_only=True,
+        data_only=True
+    )
+
+    sheet_info = {}
+
+    for sheet_name in workbook.sheetnames:
+
+        worksheet = workbook[sheet_name]
+
+        try:
+            header_row, column_mapping = find_header_info(worksheet)
+
+            sheet_info[sheet_name] = {
+                "valid": True,
+                "header_row": header_row,
+                "columns": column_mapping,
+                "message": "Rosetta válida",
+            }
+
+        except Exception as exc:
+
+            sheet_info[sheet_name] = {
+                "valid": False,
+                "header_row": None,
+                "columns": None,
+                "message": str(exc),
+            }
+
+    return workbook, sheet_info
+
+
+# =============================================================================
+# ROSETTA READER
+# =============================================================================
+
+def read_rosetta(workbook, sheet_name, sheet_info):
+    """
+    Read records from the already preloaded workbook.
+
+    The workbook is not reopened. The selected worksheet and its
+    previously validated header mapping are used directly.
+    """
+
+    if sheet_name not in workbook.sheetnames:
+        raise ValueError("La hoja seleccionada ya no está disponible.")
+
+    info = sheet_info.get(sheet_name)
+
+    if not info or not info["valid"]:
+        raise ValueError("La hoja seleccionada no contiene una Rosetta válida.")
+
+    worksheet = workbook[sheet_name]
+
+    header_row = info["header_row"]
+    columns = info["columns"]
+
+    records = []
+
+    for row in worksheet.iter_rows(
+        min_row=header_row + 1,
+        values_only=True
+    ):
+
+        def get_value(column_name):
+
+            index = columns[column_name]
+
+            if index >= len(row):
+                return None
+
+            return row[index]
+
+        caso_id = get_value("CASO ID")
+        caso_civil = get_value("CASO CIVIL")
+        categoria = get_value("Categoria")
+        received_time = get_value("Received Time")
+        archivo = get_value("Archivo")
+
+        if archivo is None or str(archivo).strip() == "":
+            continue
+
+        records.append({
+            "caso_id": str(caso_id).strip() if caso_id is not None else "",
+            "caso_civil": str(caso_civil).strip() if caso_civil is not None else "",
+            "categoria": str(categoria).strip() if categoria is not None else "",
+            "received_time": parse_date(received_time),
+            "archivo": str(archivo).strip(),
+        })
+
+    return records
+
+
+# =============================================================================
+# CRITERIA MATCHING
+# =============================================================================
+
+def category_matches(record_category, requested_category):
+    """Compare category tokens exactly."""
+
+    requested = split_values(requested_category)
+
+    if not requested:
+        return True
+
+    actual = {
+        normalize_key(item)
+        for item in split_values(record_category)
+    }
+
+    return any(
+        normalize_key(item) in actual
+        for item in requested
+    )
+
+
+def collect_matched_identifiers(record, criteria_rows):
+    """
+    Return every distinct identifier that matched this record.
+
+    CASO ID and CASO CIVIL are independent OR criteria.
+
+    A matching identifier generates its own copy.
+    The same identifier is not duplicated if it appears in
+    multiple criteria rows.
+    """
+
+    record_ids = split_values(record["caso_id"])
+    record_civil = split_values(record["caso_civil"])
+
+    normalized_ids = {
+        normalize_key(value): value
+        for value in record_ids
+    }
+
+    normalized_civil = {
+        normalize_key(value): value
+        for value in record_civil
+    }
+
+    matched = []
+    seen = set()
+
+    for criterion in criteria_rows:
+
+        requested_id = split_values(criterion.get("caso_id"))
+        requested_civil = split_values(criterion.get("caso_civil"))
+        requested_category = criterion.get("categoria", "")
+
+        if not requested_id and not requested_civil:
+            continue
+
+        if not category_matches(
+            record["categoria"],
+            requested_category
+        ):
+            continue
+
+        for requested in requested_id:
+
+            key = normalize_key(requested)
+
+            if key in normalized_ids:
+
+                identity = ("CASO ID", key)
+
+                if identity not in seen:
+                    seen.add(identity)
+
+                    matched.append({
+                        "type": "CASO ID",
+                        "value": normalized_ids[key],
+                    })
+
+        for requested in requested_civil:
+
+            key = normalize_key(requested)
+
+            if key in normalized_civil:
+
+                identity = ("CASO CIVIL", key)
+
+                if identity not in seen:
+                    seen.add(identity)
+
+                    matched.append({
+                        "type": "CASO CIVIL",
+                        "value": normalized_civil[key],
+                    })
+
+    return matched
+
+
+def record_matches_date(record, start_date, end_date, date_filter_enabled):
+    """Apply inclusive Received Time date filtering."""
+
+    if not date_filter_enabled:
+        return True
+
+    received = record["received_time"]
+
+    if received is None:
+        return False
+
+    if start_date and received.date() < start_date.date():
+        return False
+
+    if end_date and received.date() > end_date.date():
+        return False
+
+    return True
+
+
+# =============================================================================
+# PHYSICAL FILE INDEX
+# =============================================================================
+
+def build_file_index(root_folder):
+    """
+    Recursively index files under the selected root.
+
+    Exact filenames are indexed case-insensitively.
+    Duplicate filenames in different folders are preserved.
+
+    Previous TEMP_FileLookup_ folders are excluded.
+    """
+
+    index = defaultdict(list)
+
+    root_folder = os.path.abspath(root_folder)
+
+    for current_root, directories, filenames in os.walk(
+        root_folder,
+        topdown=True
+    ):
+
+        directories[:] = [
+            directory
+            for directory in directories
+            if not directory.startswith(TEMP_PREFIX)
+        ]
+
+        for filename in filenames:
+
+            full_path = os.path.join(current_root, filename)
+
+            key = normalize_key(filename)
+
+            index[key].append(full_path)
+
+    return index
+
+
+# =============================================================================
+# OUTPUT NAMING AND COPYING
+# =============================================================================
+
+def unique_destination_path(destination_folder, filename):
+    """Prevent overwriting files with the same generated name."""
+
+    path = Path(destination_folder) / filename
+
+    if not path.exists():
+        return str(path)
+
+    stem = path.stem
+    suffix = path.suffix
+    counter = 2
+
+    while True:
+
+        candidate = path.with_name(
+            f"{stem} ({counter}){suffix}"
+        )
+
+        if not candidate.exists():
+            return str(candidate)
+
+        counter += 1
+
+
+def build_output_filename(record, matched_identifier):
+    """
+    Build the output filename.
+
+    CASO ID match:
+        matched CASO ID + full CASO CIVIL cell + Categoria
+
+    CASO CIVIL match:
+        matched CASO CIVIL + full CASO ID cell + Categoria
+    """
+
+    if matched_identifier["type"] == "CASO ID":
+
+        parts = [
+            matched_identifier["value"],
+            record["caso_civil"],
+            record["categoria"],
+        ]
+
+    else:
+
+        parts = [
+            matched_identifier["value"],
+            record["caso_id"],
+            record["categoria"],
+        ]
+
+    name = " ".join(
+        part.strip()
+        for part in parts
+        if part and part.strip()
+    )
+
+    name = safe_filename(name)
+
+    if len(name) > MAX_FILENAME_LENGTH:
+        name = name[:MAX_FILENAME_LENGTH].rstrip(" .")
+
+    return name
+
+
+def create_temp_copies(records, file_index, root_folder):
+    """
+    Copy matching physical files into a unique TEMP directory.
+
+    Every matched identifier creates an independent copy.
+    Duplicate physical filenames in separate folders are preserved.
+    """
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    destination_folder = os.path.join(
+        root_folder,
+        f"{TEMP_PREFIX}{timestamp}"
+    )
+
+    counter = 1
+
+    while os.path.exists(destination_folder):
+
+        destination_folder = os.path.join(
+            root_folder,
+            f"{TEMP_PREFIX}{timestamp}_{counter}"
+        )
+
+        counter += 1
+
+    os.makedirs(destination_folder, exist_ok=False)
+
+    results = []
+
+    for record in records:
+
+        original_name = Path(
+            record["archivo"].replace("\\", "/")
+        ).name
+
+        filename_key = normalize_key(original_name)
+
+        physical_files = file_index.get(filename_key, [])
+
+        if not physical_files:
+            results.append({
+                "status": "NOT FOUND",
+                "source": original_name,
+                "destination": "",
+                "identifier": "",
+                "received_time": record["received_time"],
+            })
+            continue
+
+        matched_identifiers = record.get("matched_identifiers", [])
+
+        for matched_identifier in matched_identifiers:
+
+            base_name = build_output_filename(
+                record,
+                matched_identifier
+            )
+
+            for source_path in physical_files:
+
+                extension = Path(source_path).suffix
+
+                output_name = safe_filename(base_name) + extension
+
+                destination_path = unique_destination_path(
+                    destination_folder,
+                    output_name
+                )
+
+                try:
+
+                    shutil.copy2(
+                        source_path,
+                        destination_path
+                    )
+
+                    results.append({
+                        "status": "COPIED",
+                        "source": source_path,
+                        "destination": destination_path,
+                        "identifier": (
+                            matched_identifier["type"]
+                            + ": "
+                            + matched_identifier["value"]
+                        ),
+                        "received_time": record["received_time"],
+                    })
+
+                except Exception as exc:
+
+                    results.append({
+                        "status": "ERROR",
+                        "source": source_path,
+                        "destination": str(exc),
+                        "identifier": matched_identifier["value"],
+                        "received_time": record["received_time"],
+                    })
+
+    return destination_folder, results
+
+
+# =============================================================================
+# SEARCH ENGINE
+# =============================================================================
+
+def execute_search(
+    workbook,
+    sheet_name,
+    sheet_info,
+    root_folder,
+    criteria_rows,
+    start_date,
+    end_date,
+):
+    """Execute the complete Rosetta lookup and file-copy workflow."""
+
+    records = read_rosetta(
+        workbook,
+        sheet_name,
+        sheet_info
+    )
+
+    date_filter_enabled = bool(start_date or end_date)
+
+    matching_records = []
+
+    for record in records:
+
+        if not record_matches_date(
+            record,
+            start_date,
+            end_date,
+            date_filter_enabled
+        ):
+            continue
+
+        matched_identifiers = collect_matched_identifiers(
+            record,
+            criteria_rows
+        )
+
+        if not matched_identifiers:
+            continue
+
+        record["matched_identifiers"] = matched_identifiers
+
+        matching_records.append(record)
+
+    # Newest records first. Undated records sort last.
+    matching_records.sort(
+        key=lambda item: (
+            item["received_time"] is not None,
+            item["received_time"] or datetime.min,
+        ),
+        reverse=True
+    )
+
+    file_index = build_file_index(root_folder)
+
+    destination_folder, results = create_temp_copies(
+        matching_records,
+        file_index,
+        root_folder
+    )
+
+    return {
+        "records_read": len(records),
+        "records_matched": len(matching_records),
+        "files_copied": sum(
+            1 for item in results
+            if item["status"] == "COPIED"
+        ),
+        "files_not_found": sum(
+            1 for item in results
+            if item["status"] == "NOT FOUND"
+        ),
+        "errors": sum(
+            1 for item in results
+            if item["status"] == "ERROR"
+        ),
+        "destination_folder": destination_folder,
+        "results": results,
+    }
+
+
+# =============================================================================
+# GUI APPLICATION
+# =============================================================================
+
+class FileVLookupApp:
+
+    def __init__(self, root):
+
+        self.root = root
+
+        self.root.title(
+            f"File VLOOKUP — {SCRIPT_VERSION}"
+        )
+
+        self.root.geometry("1120x780")
+        self.root.minsize(900, 650)
+
+        self.excel_path = tk.StringVar()
+        self.search_folder = tk.StringVar()
+        self.sheet_name = tk.StringVar()
+
+        self.sheet_status = tk.StringVar(
+            value="Select an Excel workbook."
+        )
+
+        self.start_date = tk.StringVar()
+        self.end_date = tk.StringVar()
+
+        self.loaded_workbook = None
+        self.sheet_info = {}
+
+        self.worker_queue = queue.Queue()
+        self.search_running = False
+
+        self._build_interface()
+
+        self.root.protocol(
+            "WM_DELETE_WINDOW",
+            self.close_application
+        )
+
+        self.root.after(
+            150,
+            self._poll_worker_queue
+        )
+
+    # =========================================================================
+    # INTERFACE
+    # =========================================================================
+
+    def _build_interface(self):
+
+        main = ttk.Frame(
+            self.root,
+            padding=14
+        )
+
+        main.pack(
+            fill="both",
+            expand=True
+        )
+
+        # ---------------------------------------------------------------------
+        # EXCEL SELECTION
+        # ---------------------------------------------------------------------
+
+        excel_frame = ttk.LabelFrame(
+            main,
+            text="1. Rosetta Excel",
+            padding=10
+        )
+
+        excel_frame.pack(
+            fill="x",
+            pady=(0, 10)
+        )
+
+        excel_row = ttk.Frame(excel_frame)
+        excel_row.pack(fill="x")
+
+        ttk.Entry(
+            excel_row,
+            textvariable=self.excel_path,
+            state="readonly"
+        ).pack(
+            side="left",
+            fill="x",
+            expand=True,
+            padx=(0, 8)
+        )
+
+        self.excel_button = ttk.Button(
+            excel_row,
+            text="Select Excel",
+            command=self.select_excel
+        )
+
+        self.excel_button.pack(side="right")
+
+        sheet_row = ttk.Frame(excel_frame)
+        sheet_row.pack(
+            fill="x",
+            pady=(10, 0)
+        )
+
+        ttk.Label(
+            sheet_row,
+            text="Rosetta worksheet:"
+        ).pack(side="left")
+
+        self.sheet_combo = ttk.Combobox(
+            sheet_row,
+            textvariable=self.sheet_name,
+            state="disabled",
+            width=35
+        )
+
+        self.sheet_combo.pack(
+            side="left",
+            padx=8
+        )
+
+        self.sheet_combo.bind(
+            "<<ComboboxSelected>>",
+            self.on_sheet_selected
+        )
+
+        ttk.Label(
+            sheet_row,
+            textvariable=self.sheet_status
+        ).pack(
+            side="left",
+            padx=8
+        )
+
+        # ---------------------------------------------------------------------
+        # SEARCH FOLDER
+        # ---------------------------------------------------------------------
+
+        folder_frame = ttk.LabelFrame(
+            main,
+            text="2. Root search folder",
+            padding=10
+        )
+
+        folder_frame.pack(
+            fill="x",
+            pady=(0, 10)
+        )
+
+        folder_row = ttk.Frame(folder_frame)
+        folder_row.pack(fill="x")
+
+        ttk.Entry(
+            folder_row,
+            textvariable=self.search_folder,
+            state="readonly"
+        ).pack(
+            side="left",
+            fill="x",
+            expand=True,
+            padx=(0, 8)
+        )
+
+        ttk.Button(
+            folder_row,
+            text="Select folder",
+            command=self.select_folder
+        ).pack(side="right")
+
+        ttk.Label(
+            folder_frame,
+            text=(
+                "The search includes the selected folder and all "
+                "subfolders."
+            )
+        ).pack(
+            anchor="w",
+            pady=(6, 0)
+        )
+
+        # ---------------------------------------------------------------------
+        # CRITERIA TABLE
+        # ---------------------------------------------------------------------
+
+        criteria_frame = ttk.LabelFrame(
+            main,
+            text="3. Search criteria",
+            padding=10
+        )
+
+        criteria_frame.pack(
+            fill="both",
+            expand=True,
+            pady=(0, 10)
+        )
+
+        columns = (
+            "caso_id",
+            "caso_civil",
+            "categoria",
+        )
+
+        self.criteria_tree = ttk.Treeview(
+            criteria_frame,
+            columns=columns,
+            show="headings",
+            height=6,
+            selectmode="extended"
+        )
+
+        self.criteria_tree.heading(
+            "caso_id",
+            text="CASO ID"
+        )
+
+        self.criteria_tree.heading(
+            "caso_civil",
+            text="CASO CIVIL"
+        )
+
+        self.criteria_tree.heading(
+            "categoria",
+            text="Categoria"
+        )
+
+        self.criteria_tree.column(
+            "caso_id",
+            width=280,
+            anchor="w"
+        )
+
+        self.criteria_tree.column(
+            "caso_civil",
+            width=350,
+            anchor="w"
+        )
+
+        self.criteria_tree.column(
+            "categoria",
+            width=220,
+            anchor="w"
+        )
+
+        self.criteria_tree.pack(
+            fill="both",
+            expand=True
+        )
+
+        self.criteria_tree.bind(
+            "<Double-1>",
+            self.edit_criteria_cell
+        )
+
+        criteria_buttons = ttk.Frame(criteria_frame)
+        criteria_buttons.pack(
+            fill="x",
+            pady=(8, 0)
+        )
+
+        ttk.Button(
+            criteria_buttons,
+            text="+ Add row",
+            command=self.add_criteria_row
+        ).pack(side="left")
+
+        ttk.Button(
+            criteria_buttons,
+            text="Remove selected",
+            command=self.remove_criteria_rows
+        ).pack(
+            side="left",
+            padx=8
+        )
+
+        ttk.Label(
+            criteria_buttons,
+            text=(
+                "CASO ID and CASO CIVIL are independent OR criteria. "
+                "Double-click a cell to edit."
+            )
+        ).pack(
+            side="left",
+            padx=10
+        )
+
+        # ---------------------------------------------------------------------
+        # DATE FILTER
+        # ---------------------------------------------------------------------
+
+        date_frame = ttk.LabelFrame(
+            main,
+            text="4. Received Time filter (optional)",
+            padding=10
+        )
+
+        date_frame.pack(
+            fill="x",
+            pady=(0, 10)
+        )
+
+        ttk.Label(
+            date_frame,
+            text="From (YYYY-MM-DD):"
+        ).pack(
+            side="left"
+        )
+
+        ttk.Entry(
+            date_frame,
+            textvariable=self.start_date,
+            width=14
+        ).pack(
+            side="left",
+            padx=8
+        )
+
+        ttk.Label(
+            date_frame,
+            text="To (YYYY-MM-DD):"
+        ).pack(
+            side="left",
+            padx=(12, 0)
+        )
+
+        ttk.Entry(
+            date_frame,
+            textvariable=self.end_date,
+            width=14
+        ).pack(
+            side="left",
+            padx=8
+        )
+
+        # ---------------------------------------------------------------------
+        # ACTIONS
+        # ---------------------------------------------------------------------
+
+        action_frame = ttk.Frame(main)
+        action_frame.pack(
+            fill="x",
+            pady=(0, 10)
+        )
+
+        self.search_button = ttk.Button(
+            action_frame,
+            text="SEARCH AND COPY FILES",
+            command=self.start_search,
+            state="disabled"
+        )
+
+        self.search_button.pack(
+            side="left"
+        )
+
+        self.progress = ttk.Progressbar(
+            action_frame,
+            mode="indeterminate",
+            length=220
+        )
+
+        self.progress.pack(
+            side="left",
+            padx=12
+        )
+
+        self.status_label = ttk.Label(
+            action_frame,
+            text="Ready."
+        )
+
+        self.status_label.pack(
+            side="left",
+            padx=8
+        )
+
+        # ---------------------------------------------------------------------
+        # RESULTS
+        # ---------------------------------------------------------------------
+
+        results_frame = ttk.LabelFrame(
+            main,
+            text="5. Results",
+            padding=10
+        )
+
+        results_frame.pack(
+            fill="both",
+            expand=True
+        )
+
+        result_columns = (
+            "status",
+            "identifier",
+            "source",
+        )
+
+        self.results_tree = ttk.Treeview(
+            results_frame,
+            columns=result_columns,
+            show="headings",
+            height=8
+        )
+
+        self.results_tree.heading(
+            "status",
+            text="Status"
+        )
+
+        self.results_tree.heading(
+            "identifier",
+            text="Matched identifier"
+        )
+
+        self.results_tree.heading(
+            "source",
+            text="Original file / source"
+        )
+
+        self.results_tree.column(
+            "status",
+            width=100,
+            anchor="center"
+        )
+
+        self.results_tree.column(
+            "identifier",
+            width=220,
+            anchor="w"
+        )
+
+        self.results_tree.column(
+            "source",
+            width=650,
+            anchor="w"
+        )
+
+        result_scroll = ttk.Scrollbar(
+            results_frame,
+            orient="vertical",
+            command=self.results_tree.yview
+        )
+
+        self.results_tree.configure(
+            yscrollcommand=result_scroll.set
+        )
+
+        self.results_tree.pack(
+            side="left",
+            fill="both",
+            expand=True
+        )
+
+        result_scroll.pack(
+            side="right",
+            fill="y"
+        )
+
+        # Start with one editable criteria row.
+        self.add_criteria_row()
+
+    # =========================================================================
+    # EXCEL PRELOAD
+    # =========================================================================
+
+    def select_excel(self):
+
+        selected = filedialog.askopenfilename(
+            title="Select Rosetta Excel workbook",
+            filetypes=[
+                (
+                    "Excel workbooks",
+                    "*.xlsx *.xlsm"
+                ),
+                ("All files", "*.*"),
+            ]
+        )
+
+        if not selected:
+            return
+
+        self.status_label.config(
+            text="Preloading Excel..."
+        )
+
+        self.search_button.config(
+            state="disabled"
+        )
+
+        self.sheet_combo.config(
+            state="disabled"
+        )
+
+        try:
+
+            new_workbook, new_sheet_info = preload_excel(selected)
+
+        except Exception as exc:
+
+            messagebox.showerror(
+                "Excel preload error",
+                f"Could not load the workbook.\n\n{exc}"
+            )
+
+            self.status_label.config(
+                text="Excel preload failed."
+            )
+
+            return
+
+        # Close the previous workbook only after the new one loaded.
+        if self.loaded_workbook is not None:
+
+            try:
+                self.loaded_workbook.close()
+            except Exception:
+                pass
+
+        self.loaded_workbook = new_workbook
+        self.sheet_info = new_sheet_info
+
+        self.excel_path.set(selected)
+
+        sheet_names = list(new_workbook.sheetnames)
+
+        self.sheet_combo.config(
+            values=sheet_names,
+            state="readonly"
+        )
+
+        # Require an explicit worksheet selection.
+        self.sheet_name.set("")
+
+        valid_count = sum(
+            1
+            for info in new_sheet_info.values()
+            if info["valid"]
+        )
+
+        self.sheet_status.set(
+            f"{len(sheet_names)} worksheet(s) loaded — "
+            f"{valid_count} valid Rosetta candidate(s)."
+        )
+
+        self.status_label.config(
+            text="Select the worksheet containing the Rosetta."
+        )
+
+    def on_sheet_selected(self, event=None):
+
+        sheet_name = self.sheet_name.get()
+
+        if not sheet_name:
+            self.search_button.config(state="disabled")
+            return
+
+        info = self.sheet_info.get(sheet_name)
+
+        if not info:
+
+            self.sheet_status.set(
+                "Worksheet information unavailable."
+            )
+
+            self.search_button.config(state="disabled")
+            return
+
+        if info["valid"]:
+
+            self.sheet_status.set(
+                f"Valid Rosetta — header row {info['header_row']}."
+            )
+
+            self._update_search_button()
+
+        else:
+
+            self.sheet_status.set(
+                "Invalid Rosetta worksheet."
+            )
+
+            self.search_button.config(state="disabled")
+
+            messagebox.showwarning(
+                "Invalid worksheet",
+                f"The selected worksheet does not contain "
+                f"all required Rosetta columns.\n\n{info['message']}"
+            )
+
+    # =========================================================================
+    # FOLDER SELECTION
+    # =========================================================================
+
+    def select_folder(self):
+
+        selected = filedialog.askdirectory(
+            title="Select root search folder"
+        )
+
+        if selected:
+            self.search_folder.set(selected)
+            self._update_search_button()
+
+    # =========================================================================
+    # CRITERIA TABLE
+    # =========================================================================
+
+    def add_criteria_row(self):
+
+        self.criteria_tree.insert(
+            "",
+            "end",
+            values=("", "", "")
+        )
+
+    def remove_criteria_rows(self):
+
+        selected = self.criteria_tree.selection()
+
+        for item in selected:
+            self.criteria_tree.delete(item)
+
+    def edit_criteria_cell(self, event):
+
+        item = self.criteria_tree.identify_row(event.y)
+        column = self.criteria_tree.identify_column(event.x)
+
+        if not item or not column:
+            return
+
+        column_index = int(column.replace("#", "")) - 1
+
+        if column_index < 0 or column_index > 2:
+            return
+
+        x, y, width, height = self.criteria_tree.bbox(
+            item,
+            column
+        )
+
+        values = list(
+            self.criteria_tree.item(item, "values")
+        )
+
+        current_value = values[column_index]
+
+        editor = ttk.Entry(self.criteria_tree)
+
+        editor.place(
+            x=x,
+            y=y,
+            width=width,
+            height=height
+        )
+
+        editor.insert(0, current_value)
+        editor.focus_set()
+
+        def save_edit(event=None):
+
+            values[column_index] = editor.get()
+
+            self.criteria_tree.item(
+                item,
+                values=values
+            )
+
+            editor.destroy()
+
+        editor.bind(
+            "<Return>",
+            save_edit
+        )
+
+        editor.bind(
+            "<FocusOut>",
+            save_edit
+        )
+
+        editor.bind(
+            "<Escape>",
+            lambda event: editor.destroy()
+        )
+
+    def get_criteria_rows(self):
+
+        criteria = []
+
+        for item in self.criteria_tree.get_children():
+
+            values = self.criteria_tree.item(
+                item,
+                "values"
+            )
+
+            if len(values) < 3:
+                continue
+
+            caso_id, caso_civil, categoria = values
+
+            if not str(caso_id).strip() and not str(caso_civil).strip():
+                continue
+
+            criteria.append({
+                "caso_id": str(caso_id).strip(),
+                "caso_civil": str(caso_civil).strip(),
+                "categoria": str(categoria).strip(),
+            })
+
+        return criteria
+
+    # =========================================================================
+    # VALIDATION
+    # =========================================================================
+
+    def _update_search_button(self):
+
+        if self.search_running:
+            self.search_button.config(state="disabled")
+            return
+
+        sheet_name = self.sheet_name.get()
+
+        valid_sheet = (
+            self.loaded_workbook is not None
+            and sheet_name in self.sheet_info
+            and self.sheet_info[sheet_name]["valid"]
+        )
+
+        valid_folder = (
+            bool(self.search_folder.get())
+            and os.path.isdir(self.search_folder.get())
+        )
+
+        if valid_sheet and valid_folder:
+            self.search_button.config(state="normal")
+        else:
+            self.search_button.config(state="disabled")
+
+    def validate_search(self):
+
+        if self.loaded_workbook is None:
+            raise ValueError("Select and preload an Excel workbook first.")
+
+        sheet_name = self.sheet_name.get()
+
+        if not sheet_name:
+            raise ValueError("Select the worksheet containing the Rosetta.")
+
+        info = self.sheet_info.get(sheet_name)
+
+        if not info or not info["valid"]:
+            raise ValueError("The selected worksheet is not a valid Rosetta.")
+
+        root_folder = self.search_folder.get()
+
+        if not root_folder or not os.path.isdir(root_folder):
+            raise ValueError("Select a valid root search folder.")
+
+        criteria = self.get_criteria_rows()
+
+        if not criteria:
+            raise ValueError(
+                "Enter at least one CASO ID or CASO CIVIL criterion."
+            )
+
+        start_date = None
+        end_date = None
+
+        start_text = self.start_date.get().strip()
+        end_text = self.end_date.get().strip()
+
+        if start_text:
+
+            try:
+                start_date = datetime.strptime(
+                    start_text,
+                    DATE_FORMAT
+                )
+
+            except ValueError:
+                raise ValueError(
+                    "Invalid start date. Use YYYY-MM-DD."
+                )
+
+        if end_text:
+
+            try:
+                end_date = datetime.strptime(
+                    end_text,
+                    DATE_FORMAT
+                )
+
+            except ValueError:
+                raise ValueError(
+                    "Invalid end date. Use YYYY-MM-DD."
+                )
+
+        if start_date and end_date and start_date > end_date:
+            raise ValueError(
+                "The start date cannot be later than the end date."
+            )
+
+        return {
+            "sheet_name": sheet_name,
+            "root_folder": root_folder,
+            "criteria": criteria,
+            "start_date": start_date,
+            "end_date": end_date,
+        }
+
+    # =========================================================================
+    # SEARCH EXECUTION
+    # =========================================================================
+
+    def start_search(self):
+
+        try:
+            settings = self.validate_search()
+
+        except Exception as exc:
+
+            messagebox.showwarning(
+                "Check search settings",
+                str(exc)
+            )
+
+            return
+
+        self.search_running = True
+
+        self.search_button.config(
+            state="disabled"
+        )
+
+        self.excel_button.config(
+            state="disabled"
+        )
+
+        self.sheet_combo.config(
+            state="disabled"
+        )
+
+        self.progress.start(10)
+
+        self.status_label.config(
+            text="Searching Rosetta and physical files..."
+        )
+
+        for item in self.results_tree.get_children():
+            self.results_tree.delete(item)
+
+        # Keep the preloaded workbook and sheet cache for this run.
+        workbook = self.loaded_workbook
+        sheet_info = self.sheet_info
+
+        worker = threading.Thread(
+            target=self._search_worker,
+            args=(
+                workbook,
+                settings,
+                sheet_info,
+            ),
+            daemon=True
+        )
+
+        worker.start()
+
+    def _search_worker(
+        self,
+        workbook,
+        settings,
+        sheet_info
+    ):
+
+        try:
+
+            result = execute_search(
+                workbook=workbook,
+                sheet_name=settings["sheet_name"],
+                sheet_info=sheet_info,
+                root_folder=settings["root_folder"],
+                criteria_rows=settings["criteria"],
+                start_date=settings["start_date"],
+                end_date=settings["end_date"],
+            )
+
+            self.worker_queue.put({
+                "success": True,
+                "result": result,
+            })
+
+        except Exception as exc:
+
+            self.worker_queue.put({
+                "success": False,
+                "error": str(exc),
+            })
+
+    def _poll_worker_queue(self):
+
+        try:
+
+            while True:
+
+                message = self.worker_queue.get_nowait()
+
+                self._finish_search(message)
+
+        except queue.Empty:
+            pass
+
+        self.root.after(
+            150,
+            self._poll_worker_queue
+        )
+
+    def _finish_search(self, message):
+
+        self.search_running = False
+
+        self.progress.stop()
+
+        self.excel_button.config(
+            state="normal"
+        )
+
+        self.sheet_combo.config(
+            state="readonly"
+            if self.loaded_workbook is not None
+            else "disabled"
+        )
+
+        self._update_search_button()
+
+        if not message["success"]:
+
+            self.status_label.config(
+                text="Search failed."
+            )
+
+            messagebox.showerror(
+                "Search error",
+                message["error"]
+            )
+
+            return
+
+        result = message["result"]
+
+        for item in result["results"]:
+
+            source = item["source"]
+
+            self.results_tree.insert(
+                "",
+                "end",
+                values=(
+                    item["status"],
+                    item["identifier"],
+                    source,
+                )
+            )
+
+        self.status_label.config(
+            text=(
+                f"Copied: {result['files_copied']} | "
+                f"Not found: {result['files_not_found']} | "
+                f"Errors: {result['errors']}"
+            )
+        )
+
+        summary = (
+            f"Search completed.\n\n"
+            f"Script: {SCRIPT_NAME}\n"
+            f"Version: {SCRIPT_VERSION}\n\n"
+            f"Records read: {result['records_read']}\n"
+            f"Records matched: {result['records_matched']}\n"
+            f"Files copied: {result['files_copied']}\n"
+            f"Files not found: {result['files_not_found']}\n"
+            f"Errors: {result['errors']}\n\n"
+            f"Output folder:\n{result['destination_folder']}"
+        )
+
+        messagebox.showinfo(
+            "File VLOOKUP completed",
+            summary
+        )
+
+    # =========================================================================
+    # APPLICATION CLOSE
+    # =========================================================================
+
+    def close_application(self):
+
+        if self.search_running:
+
+            messagebox.showwarning(
+                "Search in progress",
+                "Wait for the current search to finish before closing."
+            )
+
+            return
+
+        if self.loaded_workbook is not None:
+
+            try:
+                self.loaded_workbook.close()
+            except Exception:
+                pass
+
+        self.root.destroy()
+
+
+# =============================================================================
+# MAIN
+# =============================================================================
+
+def main():
+
+    root = tk.Tk()
+
+    app = FileVLookupApp(root)
+
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

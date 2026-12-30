@@ -1,0 +1,1450 @@
+# GASPAR OS
+# WORD MAIL MERGE GENERATOR
+## TECHNICAL ARCHITECTURE & IMPLEMENTATION CONTRACT
+
+**Contract ID:** GASPAR-WMM-TC-001  
+**Version:** 1.0.0  
+**Date:** November 11, 2026  
+**Platform:** Windows 10/11  
+**Runtime:** Python 3.13  
+**GUI:** CustomTkinter  
+**Document Engine:** Microsoft Word COM Automation  
+**Spreadsheet Engine:** Microsoft Excel COM Automation  
+**Status:** ARCHITECTURAL BASELINE — VALIDATION GATES REQUIRED
+
+---
+
+# PART I — EXECUTIVE CONTRACT
+
+## 1. PROJECT DEFINITION
+
+GASPAR OS — WORD MAIL MERGE GENERATOR is a Windows desktop application that automates Microsoft Word's native Mail Merge workflow.
+
+The application accepts:
+
+1. One Microsoft Word DOCX template.
+2. One Microsoft Excel workbook containing recipient records.
+
+It provides an interactive record-selection interface and produces:
+
+- One individual DOCX per enabled recipient.
+- One individual PDF per enabled recipient.
+- One consolidated MASTER DOCX.
+- One consolidated MASTER PDF.
+
+All operations are initiated through one user action:
+
+**GENERATE ALL**
+
+The application must reproduce the functional behavior of:
+
+`Word → Mailings → Finish & Merge → Edit Individual Documents`
+
+Two native Word operations must be coordinated:
+
+**A. CURRENT RECORD**
+
+Generate one independent document for each enabled recipient.
+
+**B. FROM / TO**
+
+Generate one consolidated document containing every enabled recipient within the selected range.
+
+Both operations belong to the same generation transaction.
+
+The program must preserve the original Word template and use Word itself to resolve merge fields and produce documents.
+
+## 2. NON-NEGOTIABLE ARCHITECTURAL PRINCIPLES
+
+1. Native Word Mail Merge is mandatory.
+2. Native Word PDF export is mandatory.
+3. No manual reconstruction of merge fields using python-docx.
+4. No modification of the original DOCX template.
+5. No modification of the original Excel workbook until generation reaches its commit stage.
+6. Excluded records must remain visible in the GUI.
+7. Excluded records must not interrupt the processing of enabled records.
+8. MASTER output must preserve the original record ordering.
+9. PDF bookmarks must be generated exclusively from Word Heading styles.
+10. No additional recipient bookmarks.
+11. Excel COMMENT updates must be auditable and recoverable.
+12. No silent overwriting of existing files.
+13. Word and Excel COM operations must be sequential and controlled.
+14. One GENERATE ALL action must coordinate the complete operation.
+
+---
+
+# PART II — FUNCTIONAL REQUIREMENTS
+
+## 3. INPUT MANAGEMENT
+
+### FR-001 — WORD INPUT
+
+Provide a DOCX file selector.
+
+Example:
+
+`C:\Users\Hamilton Betancourt\Documents\Database\Departamento\Mociones\Projects\2026\51.1\Project_template.docx`
+
+Validate:
+
+- File exists.
+- File is accessible.
+- File is not corrupted.
+- File can be opened by Microsoft Word.
+- File contains a usable Mail Merge main document.
+- Required merge fields are available.
+
+The original file must never be modified.
+
+### FR-002 — EXCEL INPUT
+
+Provide an XLSX file selector.
+
+Example:
+
+`C:\Users\Hamilton Betancourt\Documents\Database\Departamento\Mociones\Projects\2026\51.1\51.1.xlsx`
+
+Required headers:
+
+| Header | Purpose |
+|---|---|
+| CASO ID* | Case identifier |
+| CONTROL | Control number |
+| COMMENT | Generation tracking and observations |
+
+Additional columns must remain available to Word.
+
+### FR-003 — WORKSHEET SELECTION
+
+Display all worksheets available in the selected workbook.
+
+Allow the user to select one worksheet.
+
+Validate that the selected worksheet is compatible with the Word data source connection.
+
+### FR-004 — HEADER DETECTION
+
+Identify the header row.
+
+Default to the first non-empty row when no Excel table is defined.
+
+Allow confirmation or adjustment of the detected header row.
+
+The selected record range must exclude the header row.
+
+### FR-005 — RANGE SELECTION
+
+Provide:
+
+- FROM RECORD
+- TO RECORD
+
+Record numbering is one-based and refers to the ordered data records, not physical Excel worksheet row numbers.
+
+Example:
+
+FROM: 1  
+TO: 93
+
+The range must preserve the ordering returned by the selected Word data source.
+
+The contract requires preflight validation that Word and Excel agree on record count and record identity.
+
+---
+
+# 4. RECORD PREVIEW AND CONTROL
+
+## FR-006 — SELECTED RECORDS TABLE
+
+After selecting the range, display:
+
+| ENABLE | CASO ID* | CONTROL | COMMENT |
+|---|---|---|---|
+| ON | 808 | 51.HGA101 | |
+| ON | 809 | 51.HGA102 | |
+| ON | 810 | 51.HGA103 | NO HAGAS ESTA |
+| ON | ... | ... | ... |
+| ON | 900 | 51.HGA193 | |
+
+The table must display actual workbook values.
+
+## FR-007 — RECORD ENABLE / DISABLE
+
+Each record must have an independent ON/OFF control.
+
+Provide:
+
+- SELECT ALL.
+- DESELECT ALL.
+- Individual ON/OFF.
+
+OFF records remain visible.
+
+OFF records are excluded from:
+
+- Individual DOCX generation.
+- Individual PDF generation.
+- MASTER DOCX generation.
+- MASTER PDF generation.
+
+Their exclusion must not affect other records.
+
+The user controls exclusion manually.
+
+The application must not automatically disable records based on COMMENT contents.
+
+## FR-008 — COMMENT EDITING
+
+COMMENT must be editable directly in the GUI.
+
+Maintain two separate internal values:
+
+- `comment_original`
+- `comment_current`
+
+The displayed value is calculated from the record state.
+
+### ENABLED
+
+Display the current observation without an exclusion prefix.
+
+### DISABLED
+
+Display:
+
+`excluded`
+
+Or:
+
+`excluded - original comment`
+
+Example:
+
+`excluded - NO HAGAS ESTA`
+
+### RE-ENABLED
+
+Restore the unprefixed current observation.
+
+Never duplicate the `excluded -` prefix.
+
+Editing COMMENT while OFF must update the underlying observation, not corrupt the exclusion prefix.
+
+The original observation must remain recoverable throughout the session.
+
+## FR-009 — DYNAMIC COUNTERS
+
+Display:
+
+- RECORDS FOUND.
+- ENABLED.
+- EXCLUDED.
+- EXPECTED INDIVIDUAL DOCX.
+- EXPECTED INDIVIDUAL PDF.
+- EXPECTED MASTER DOCX.
+- EXPECTED MASTER PDF.
+
+Example:
+
+93 records found.
+
+86 enabled.
+
+7 excluded.
+
+Expected total: 174 documents.
+
+---
+
+# PART III — WORD MAIL MERGE ENGINE
+
+## 5. WORD COM AUTOMATION
+
+### FR-010 — NATIVE WORD ENGINE
+
+Use Microsoft Word COM through `pywin32`.
+
+The application must:
+
+1. Create a dedicated Word automation instance.
+2. Open a working copy of the original template.
+3. Attach or validate the selected Excel data source.
+4. Validate the merge document type.
+5. Validate field mappings.
+6. Configure the record inclusion flags.
+7. Execute native Mail Merge operations.
+8. Save the resulting DOCX documents.
+9. Export corresponding PDFs.
+10. Close generated documents.
+11. Close only the Word instance owned by the application.
+
+The original template must remain untouched.
+
+### FR-011 — DATA SOURCE CONNECTION
+
+The selected Excel workbook and worksheet must be the authoritative source.
+
+If the original template is already connected to the selected workbook and worksheet, validate and reuse the connection.
+
+Otherwise, reattach the selected data source to a working copy of the template.
+
+Use Word's native `MailMerge.OpenDataSource` mechanism.
+
+The connection adapter must support the selected worksheet and preserve the Excel header names.
+
+The implementation must identify whether the available Office installation supports the required ACE OLE DB or ODBC provider.
+
+If the provider is unavailable, report the exact dependency problem.
+
+Do not silently substitute a different data source.
+
+### FR-012 — FIELD VALIDATION
+
+Enumerate the Word merge fields.
+
+Enumerate the Excel data source fields.
+
+Validate that every field used by the Word template exists in the selected worksheet.
+
+A missing merge field must block generation.
+
+Report:
+
+- Missing field.
+- Word field name.
+- Selected worksheet.
+- Input workbook.
+
+Do not automatically rename or replace merge fields.
+
+---
+
+# 6. RECORD EXCLUSION — NATIVE WORD SUPPORT
+
+This is a central architectural requirement.
+
+Use Word's native:
+
+`MailMergeDataSource.Included`
+
+This is a documented read/write Boolean property.
+
+Word also provides:
+
+`MailMergeDataSource.SetAllIncludedFlags`
+
+These methods allow records to be included or excluded from the Mail Merge without manually rebuilding documents.
+
+### REQUIRED IMPLEMENTATION LOGIC
+
+For every record in the Word data source:
+
+1. Identify its record position.
+2. Read its corresponding preview state.
+3. Set `Included = True` if the record is within the selected range and enabled.
+4. Set `Included = False` if the record is outside the selected range or disabled.
+
+The original record order must remain unchanged.
+
+Do not delete records from the source.
+
+Do not alter the original Excel workbook to perform the exclusion.
+
+Do not generate replacement worksheets solely to simulate the user's ON/OFF selection unless a documented Office compatibility limitation requires it.
+
+### IMPORTANT RECORD INDEXING RULE
+
+Word documents that `ActiveRecord` represents the position in the current query result, which may not always equal the original physical source row.
+
+Therefore:
+
+- Establish a deterministic data-source result set.
+- Validate that no unexpected query filtering or sorting is active.
+- Maintain a stable mapping between the GUI record, Word record, CONTROL, CASO ID, and Excel worksheet row.
+- Reject ambiguous mappings.
+
+The final implementation must validate this mapping against the installed Office version.
+
+---
+
+# 7. GENERATION OPERATION A — MASTER
+
+## FR-013 — MASTER DOCX
+
+Equivalent to:
+
+`Mailings → Finish & Merge → Edit Individual Documents → From: X → To: Y`
+
+Configure:
+
+- Destination: `wdSendToNewDocument`.
+- FirstRecord: selected first record.
+- LastRecord: selected last record.
+- Included flags: only selected and enabled records.
+
+Execute the native Word Mail Merge.
+
+Save the resulting document as one consolidated MASTER DOCX.
+
+### MASTER REQUIREMENTS
+
+- Include all enabled records in the selected range.
+- Exclude disabled records.
+- Preserve record ordering.
+- Preserve template formatting.
+- Preserve headers and footers.
+- Preserve applicable section settings.
+- Preserve the original Word heading styles.
+- Begin each recipient on a new page.
+- Do not create additional recipient bookmarks.
+
+The document type must be validated as a Word Letter/Form Letters merge, not a Directory/Catalogue merge.
+
+The native form-letter merge is expected to create separate recipient sections. Verify actual pagination in the installed Office version.
+
+---
+
+# 8. GENERATION OPERATION B — INDIVIDUALS
+
+## FR-014 — INDIVIDUAL DOCX
+
+Equivalent to:
+
+`Mailings → Finish & Merge → Edit Individual Documents → Current Record`
+
+For each enabled record:
+
+1. Configure the record's Word merge position.
+2. Set FirstRecord equal to the record position.
+3. Set LastRecord equal to the same record position.
+4. Execute native Word Mail Merge.
+5. Capture the resulting document.
+6. Save it under its individual filename.
+7. Export its PDF.
+8. Verify both files.
+9. Close the resulting document.
+
+The source template must remain available for subsequent records.
+
+### EXECUTION MODEL
+
+Use sequential COM execution.
+
+Do not run multiple Word Mail Merge operations simultaneously against the same working document.
+
+---
+
+# 9. ONE GENERATION SESSION
+
+## FR-015 — GENERATE ALL
+
+The GUI must provide exactly one primary generation action:
+
+`GENERATE ALL`
+
+This action coordinates:
+
+1. Preflight validation.
+2. Working template initialization.
+3. Data source attachment.
+4. Record inclusion configuration.
+5. MASTER DOCX generation.
+6. MASTER PDF generation.
+7. Individual DOCX generation.
+8. Individual PDF generation.
+9. Output verification.
+10. Excel backup.
+11. Excel COMMENT update.
+12. Final report.
+
+The individual records must be processed sequentially.
+
+### IMPORTANT TECHNICAL DISTINCTION
+
+ONE GENERATION SESSION does not mean one COM `MailMerge.Execute` call.
+
+To preserve the exact Current Record behavior, the implementation performs:
+
+- One native merge execution for the MASTER.
+- One native merge execution per enabled individual record.
+
+These calls are coordinated automatically under one GENERATE ALL action.
+
+This is intentional and preserves the user's requested Word behavior.
+
+---
+
+# PART IV — PDF EXPORT
+
+## 10. NATIVE PDF EXPORT
+
+### FR-016 — PDF GENERATION
+
+Use:
+
+`Document.ExportAsFixedFormat`
+
+The export format must be PDF.
+
+Use print-quality optimization.
+
+The application must not use third-party PDF conversion as its primary export engine.
+
+## 10.1 MASTER BOOKMARKS
+
+Use:
+
+`wdExportCreateHeadingBookmarks`
+
+Equivalent to:
+
+`Word → File → Export → Create PDF/XPS Document → Options → Create Bookmarks using: Headings`
+
+Required behavior:
+
+- Export Heading 1 bookmarks.
+- Export Heading 2 bookmarks.
+- Export Heading 3 bookmarks.
+- Preserve additional supported heading levels.
+- Preserve the hierarchy.
+- Use original Word Heading styles.
+- Do not create bookmarks based on CONTROL.
+- Do not create recipient bookmarks.
+- Do not introduce artificial heading styles.
+
+The resulting PDF must contain bookmarks originating from the merged document's actual heading paragraphs.
+
+The contract explicitly rejects any additional recipient bookmark mechanism.
+
+The implementation must inspect the resulting PDF outline during acceptance testing.
+
+Repeated heading titles across different recipients are permitted because they originate from the original template's heading structure.
+
+## 10.2 INDIVIDUAL PDFS
+
+Use the same native Word export mechanism.
+
+Apply Heading bookmarks where applicable.
+
+## 10.3 BOOKMARK VALIDATION
+
+Verify:
+
+- PDF exists.
+- PDF opens.
+- Expected page count is nonzero.
+- Heading bookmarks exist when the source contains supported Heading paragraphs.
+- No artificial CONTROL bookmarks were introduced.
+
+If the source contains no Heading paragraphs, a PDF without bookmarks is valid.
+
+---
+
+# PART V — OUTPUT MANAGEMENT
+
+## 11. OUTPUT DIRECTORY STRUCTURE
+
+Both folders must be siblings beside the Word input.
+
+Example:
+
+`51.1\Project_template.docx`
+
+`51.1\51.1.xlsx`
+
+Outputs:
+
+`51.1\Docx\`
+
+`51.1\Pdf\`
+
+They must never be nested inside one another.
+
+Create them automatically when missing.
+
+## 11.1 INDIVIDUAL FILE NAMING
+
+Convention:
+
+`WORD NAME - CONTROL - CASO ID - YYYY_MM_DD`
+
+Example:
+
+`Project_template - 51.HGA101 - 808 - 2026_11_11.docx`
+
+Corresponding PDF:
+
+`Project_template - 51.HGA101 - 808 - 2026_11_11.pdf`
+
+## 11.2 MASTER FILE NAMING
+
+Convention:
+
+`WORD NAME - FIRST CONTROL - LAST CONTROL - YYYY_MM_DD`
+
+Example:
+
+`Project_template - 51.HGA101 - 51.HGA193 - 2026_11_11.docx`
+
+Corresponding PDF:
+
+`Project_template - 51.HGA101 - 51.HGA193 - 2026_11_11.pdf`
+
+The MASTER filename must not include CASO ID.
+
+FIRST CONTROL and LAST CONTROL refer to the first and last enabled records actually included in the MASTER.
+
+Use the Windows local date.
+
+Format:
+
+`YYYY_MM_DD`
+
+## 11.3 FILE SAFETY
+
+Requirements:
+
+- Sanitize invalid Windows filename characters.
+- Trim invalid trailing spaces and periods.
+- Detect duplicate filenames.
+- Detect missing CONTROL and CASO ID.
+- Never overwrite an existing output silently.
+- Never create a misleading filename for a missing identifier.
+
+If a collision exists, stop before generation and present a clear resolution.
+
+The user must approve an alternate filename or resolve the conflict.
+
+Do not silently append random suffixes.
+
+---
+
+# PART VI — EXCEL TRACKING
+
+## 12. COMMENT UPDATE CONTRACT
+
+### FR-017 — ENABLED RECORDS
+
+After successful generation:
+
+`Generado MM/DD/YYYY`
+
+Example:
+
+`Generado 11/11/2026`
+
+The generated status replaces the prior COMMENT value for enabled records.
+
+### FR-018 — EXCLUDED RECORDS
+
+Persist:
+
+`excluded`
+
+Or:
+
+`excluded - original comment`
+
+Example:
+
+`excluded - NO HAGAS ESTA`
+
+Use the current editable observation, not an outdated original value.
+
+### FR-019 — RE-ENABLED RECORDS
+
+When re-enabled, restore the unprefixed observation in the GUI.
+
+If subsequently generated successfully, update the Excel COMMENT cell to:
+
+`Generado MM/DD/YYYY`
+
+### FR-020 — UPDATE SCOPE
+
+Only update the COMMENT cells corresponding to records in the selected range.
+
+Records outside the range must remain untouched.
+
+Do not modify:
+
+- Other worksheets.
+- Other columns.
+- Other workbook records.
+- Workbook formulas.
+- Existing formatting.
+- Unrelated workbook properties.
+
+## 12.1 EXCEL AUTOMATION
+
+Use Microsoft Excel COM Automation for workbook updates.
+
+Prefer COM over a library that may alter unsupported Excel workbook features.
+
+Open a dedicated Excel automation instance.
+
+Do not terminate or close unrelated Excel instances.
+
+Use a backup before modifying the original workbook.
+
+### BACKUP NAMING
+
+Example:
+
+`51.1_backup_20261111_101530.xlsx`
+
+The backup must preserve the original workbook state before COMMENT modifications.
+
+### SAVE SEQUENCE
+
+1. Finish Word processing.
+2. Close the working Word documents.
+3. Close the application's owned Word instance.
+4. Create the Excel backup.
+5. Open the selected workbook in a dedicated Excel instance.
+6. Validate the worksheet and COMMENT column again.
+7. Apply the prepared updates.
+8. Save.
+9. Verify the saved cell values.
+10. Close the workbook and owned Excel instance.
+
+If Excel is locked or cannot be safely updated, report that document generation and Excel update have different statuses.
+
+Do not report full success when the workbook update failed.
+
+---
+
+# PART VII — TRANSACTION AND RECOVERY
+
+## 13. GENERATION MANIFEST
+
+Every generation session must have a unique RUN ID.
+
+Maintain a manifest containing:
+
+- RUN ID.
+- Start timestamp.
+- Completion timestamp.
+- Input DOCX path.
+- Input XLSX path.
+- Worksheet.
+- Header row.
+- Selected range.
+- Enabled records.
+- Excluded records.
+- CONTROL values.
+- CASO ID values.
+- Individual DOCX results.
+- Individual PDF results.
+- MASTER DOCX result.
+- MASTER PDF result.
+- Excel backup.
+- Excel update result.
+- Error details.
+
+Suggested status values:
+
+- PENDING
+- PROCESSING
+- GENERATED
+- FAILED
+- EXCLUDED
+- COMMITTED
+
+## 13.1 TRANSACTION STAGES
+
+Use these stages:
+
+`PRECHECK → PREPARE → MASTER → INDIVIDUALS → VERIFY → EXCEL COMMIT → FINALIZE`
+
+### PRECHECK
+
+Validate all inputs and output collisions.
+
+### PREPARE
+
+Create working copies and configure Word.
+
+### MASTER
+
+Generate MASTER DOCX and PDF.
+
+### INDIVIDUALS
+
+Generate all enabled individual pairs.
+
+### VERIFY
+
+Verify all expected artifacts.
+
+### EXCEL COMMIT
+
+Back up and update Excel.
+
+### FINALIZE
+
+Publish the final generation report.
+
+## 13.2 STAGING
+
+Generate documents in temporary staging directories on the same volume as the final output folders.
+
+Suggested structure:
+
+`Docx\.staging\RUN_ID\`
+
+`Pdf\.staging\RUN_ID\`
+
+Do not expose incomplete files as completed final outputs.
+
+After verification, move outputs into their final locations.
+
+Keep a manifest of each committed file.
+
+## 13.3 PARTIAL FAILURE
+
+Do not discard successfully generated documents because another record failed.
+
+Preserve successful artifacts in the run's recovery workspace.
+
+Do not mark the complete run successful.
+
+Do not update enabled-record COMMENT values to `Generado` when the required complete output set is missing.
+
+A partial run must be clearly identified as PARTIAL / FAILED.
+
+Provide a recovery mechanism that identifies missing outputs without overwriting completed files.
+
+Excluded COMMENT changes must also remain pending until the transaction reaches its defined commit stage.
+
+## 13.4 COM RECOVERY
+
+Handle:
+
+- COM disconnection.
+- Word not responding.
+- Excel not responding.
+- Document lock.
+- PDF export error.
+- Save failure.
+- User cancellation.
+- GUI shutdown.
+
+Do not kill unrelated WINWORD.EXE or EXCEL.EXE processes.
+
+Only close or terminate application-owned instances after determining their ownership.
+
+---
+
+# PART VIII — GUI CONTRACT
+
+## 14. GASPAR OS VISUAL IDENTITY
+
+Framework:
+
+CustomTkinter.
+
+Font:
+
+Segoe UI.
+
+Typography:
+
+| Element | Size | Weight |
+|---|---:|---|
+| TITLE | 11 | Bold |
+| SECTION | 12 | Bold |
+| BODY | 11 | Normal |
+| SMALL | 10 | Normal |
+| BUTTON | 13 | Bold |
+| MENU | 9 | Normal |
+
+Visible interface labels must be uppercase.
+
+Primary color:
+
+`#245A81`
+
+Secondary color:
+
+`#193F5C`
+
+Appearance:
+
+- LIGHT
+- DARK
+- SYSTEM
+
+Persist appearance settings.
+
+Use explicit color tuples for Light/Dark.
+
+Use rounded panels and a compact layout.
+
+## 14.1 APPLICATION SECTIONS
+
+### HEADER
+
+- Application name.
+- Version.
+- Appearance selector.
+
+### INPUTS
+
+- WORD INPUT.
+- EXCEL INPUT.
+- WORKSHEET.
+- Test connection status.
+
+### RECORD RANGE
+
+- FROM RECORD.
+- TO RECORD.
+- LOAD RANGE.
+
+### SELECTED RECORDS
+
+Columns:
+
+- ENABLE.
+- CASO ID*.
+- CONTROL.
+- COMMENT.
+
+Requirements:
+
+- Independent ON/OFF.
+- Bulk ON/OFF.
+- Editable COMMENT.
+- Scrollable records.
+- Visual distinction for excluded records.
+- Dynamic counters.
+
+### GENERATION OPTIONS
+
+Default enabled:
+
+- INDIVIDUAL DOCX.
+- INDIVIDUAL PDF.
+- MASTER DOCX.
+- MASTER PDF.
+- HEADING BOOKMARKS.
+
+These options must be displayed clearly.
+
+The default behavior must generate all four output categories.
+
+### OUTPUT SUMMARY
+
+Show:
+
+- Destination folders.
+- Number of enabled records.
+- Number of excluded records.
+- Expected file count.
+
+### GENERATION CONTROL
+
+One primary button:
+
+`GENERATE ALL`
+
+### PROGRESS
+
+Display:
+
+- Current stage.
+- Current recipient.
+- Current CONTROL.
+- Current CASO ID.
+- Files completed.
+- Files pending.
+- Failures.
+- Percentage progress.
+
+### LOG
+
+Include timestamps and severity levels.
+
+The UI must remain responsive throughout COM execution.
+
+---
+
+# PART IX — SOFTWARE ARCHITECTURE
+
+## 15. PROPOSED MODULE STRUCTURE
+
+The architect adopts the following initial module boundaries:
+
+| Module | Responsibility |
+|---|---|
+| MAIL_MERGE_GENERATOR.py | Application entry point |
+| MAIL_MERGE_GUI.py | CustomTkinter interface |
+| MAIL_MERGE_WORD_ENGINE.py | Native Word Mail Merge |
+| MAIL_MERGE_EXCEL_PROVIDER.py | Excel input and data mapping |
+| MAIL_MERGE_OUTPUT_MANAGER.py | Naming and output directories |
+| MAIL_MERGE_PDF_EXPORTER.py | Native Word PDF export |
+| MAIL_MERGE_TRANSACTION.py | Run state and recovery |
+| MAIL_MERGE_CONFIG.py | Application configuration |
+| MAIL_MERGE_LOGGER.py | Structured logging |
+
+The implementation may consolidate modules where appropriate, but must preserve the separation of responsibilities.
+
+## 15.1 DEPENDENCY INJECTION
+
+GUI must not contain Word COM business logic.
+
+The GUI communicates with the generation service through a defined interface.
+
+Suggested interfaces:
+
+- `ExcelProvider`
+- `WordMergeEngine`
+- `OutputManager`
+- `PdfExporter`
+- `TransactionManager`
+- `Logger`
+
+## 15.2 THREADING
+
+All COM operations must execute in a controlled worker thread with COM initialization.
+
+The GUI must communicate with the worker through a thread-safe queue.
+
+Do not execute blocking Word or Excel operations on the GUI event loop.
+
+Do not perform concurrent Word operations.
+
+## 15.3 SHUTDOWN
+
+The application must:
+
+1. Stop accepting new generation requests.
+2. Allow or request cancellation at a safe boundary.
+3. Finish or safely close the current operation.
+4. Close application-owned documents.
+5. Release COM references.
+6. Quit owned Office instances.
+7. Persist the transaction state.
+8. Shut down the GUI.
+
+---
+
+# PART X — TECHNICAL API CONTRACT
+
+## 16. MICROSOFT WORD COM
+
+The implementation must validate the following documented APIs:
+
+| API | Purpose |
+|---|---|
+| `Document.MailMerge` | Access merge engine |
+| `MailMerge.State` | Validate merge state |
+| `MailMerge.Execute` | Execute native merge |
+| `MailMerge.DataSource` | Access data source |
+| `DataSource.RecordCount` | Determine records |
+| `DataSource.FirstRecord` | Select first record |
+| `DataSource.LastRecord` | Select last record |
+| `DataSource.ActiveRecord` | Navigate records |
+| `DataSource.Included` | Include/exclude record |
+| `DataSource.SetAllIncludedFlags` | Bulk inclusion |
+| `MailMerge.Destination` | Set merge destination |
+| `MailMerge.OpenDataSource` | Attach selected workbook |
+| `Document.ExportAsFixedFormat` | Export PDF |
+
+### IMPORTANT CONSTANTS
+
+Use Word's registered type library constants where available.
+
+Relevant documented constants include:
+
+- `wdSendToNewDocument`
+- `wdExportFormatPDF`
+- `wdExportOptimizeForPrint`
+- `wdExportAllDocument`
+- `wdExportCreateHeadingBookmarks`
+- `wdFormLetters`
+
+Do not use guessed numeric constants.
+
+The implementation must validate the installed Word type library.
+
+### EXECUTION RULE
+
+Use:
+
+`MailMerge.Execute(Pause=False)`
+
+The application must explicitly handle Word-generated errors and dialogs.
+
+No hidden modal dialog may leave the worker permanently blocked.
+
+## 16.1 TECHNICAL REFERENCES
+
+Microsoft Learn:
+
+- MailMerge object: https://learn.microsoft.com/en-us/office/vba/api/word.mailmerge
+- MailMerge.Execute: https://learn.microsoft.com/en-us/office/vba/api/word.mailmerge.execute
+- MailMergeDataSource.Included: https://learn.microsoft.com/en-us/office/vba/api/word.mailmergedatasource.included
+- MailMergeDataSource.FirstRecord: https://learn.microsoft.com/en-us/office/vba/api/word.mailmergedatasource.firstrecord
+- MailMergeDataSource.LastRecord: https://learn.microsoft.com/en-us/office/vba/api/word.mailmergedatasource.lastrecord
+- MailMerge.OpenDataSource: https://learn.microsoft.com/en-us/office/vba/api/word.mailmerge.opendatasource
+- Document.ExportAsFixedFormat: https://learn.microsoft.com/en-us/office/vba/api/word.document.exportasfixedformat
+- WdExportCreateBookmarks: https://learn.microsoft.com/en-us/office/vba/api/word.wdexportcreatebookmarks
+
+---
+
+# PART XI — VALIDATION AND TESTING
+
+## 17. ACCEPTANCE TEST MATRIX
+
+### A. INPUT
+
+| ID | Test | Expected result |
+|---|---|---|
+| T-001 | Valid DOCX | Opens successfully |
+| T-002 | Valid XLSX | Loads successfully |
+| T-003 | Missing CONTROL | Preflight error |
+| T-004 | Missing CASO ID* | Preflight error |
+| T-005 | Missing COMMENT | Preflight error |
+| T-006 | Missing worksheet | Clear error |
+| T-007 | Invalid merge fields | Generation blocked |
+| T-008 | Empty range | Generation blocked |
+
+### B. RECORD SELECTION
+
+| ID | Test | Expected result |
+|---|---|---|
+| T-009 | All enabled | All included |
+| T-010 | One excluded | Only that record omitted |
+| T-011 | Multiple excluded | All omitted |
+| T-012 | First excluded | Remaining records preserved |
+| T-013 | Last excluded | Remaining records preserved |
+| T-014 | Re-enable record | Original comment restored |
+| T-015 | Repeated toggling | No duplicate prefix |
+| T-016 | Empty COMMENT | Correct `excluded` result |
+| T-017 | Edited COMMENT | Correct updated observation |
+| T-018 | All excluded | No empty MASTER generated |
+
+### C. DOCUMENT GENERATION
+
+| ID | Test | Expected result |
+|---|---|---|
+| T-019 | Current Record | One DOCX per enabled record |
+| T-020 | Individual PDF | One PDF per enabled record |
+| T-021 | From / To | One consolidated MASTER |
+| T-022 | Page separation | Each recipient begins on a new page |
+| T-023 | Merge fields | Correct substitution |
+| T-024 | MASTER order | Original order preserved |
+| T-025 | Exclusions | No excluded recipient in MASTER |
+| T-026 | Filename | Exact convention |
+| T-027 | Collision | No silent overwrite |
+
+### D. PDF
+
+| ID | Test | Expected result |
+|---|---|---|
+| T-028 | Individual PDF | Opens correctly |
+| T-029 | MASTER PDF | Opens correctly |
+| T-030 | Heading 1 | Bookmark present |
+| T-031 | Heading 2 | Hierarchy preserved |
+| T-032 | Heading 3 | Hierarchy preserved |
+| T-033 | No Heading styles | No artificial bookmarks |
+| T-034 | Recipient bookmarks | None created |
+
+### E. EXCEL
+
+| ID | Test | Expected result |
+|---|---|---|
+| T-035 | Enabled record | `Generado MM/DD/YYYY` |
+| T-036 | Disabled record | `excluded - comment` |
+| T-037 | Empty excluded comment | `excluded` |
+| T-038 | Outside range | Unchanged |
+| T-039 | Other worksheets | Unchanged |
+| T-040 | Backup | Created before modification |
+| T-041 | Workbook locked | Safe failure |
+| T-042 | Save failure | No false success |
+
+### F. RECOVERY
+
+| ID | Test | Expected result |
+|---|---|---|
+| T-043 | Word COM disconnect | Controlled failure |
+| T-044 | Word crash | Recoverable manifest |
+| T-045 | PDF failure | Record marked failed |
+| T-046 | Disk full | No false completion |
+| T-047 | Partial individual failure | Other outputs preserved |
+| T-048 | MASTER failure | Run not committed |
+| T-049 | User cancellation | Safe shutdown |
+| T-050 | Restart | Previous run recoverable |
+
+---
+
+# PART XII — IMPLEMENTATION GATES
+
+## 18. PHASE 1 — TECHNICAL PROOF OF CONCEPT
+
+Before full GUI development, validate actual Microsoft Office behavior.
+
+Mandatory experiments:
+
+1. Open a copied Word merge template through COM.
+2. Attach the selected Excel worksheet.
+3. Read `RecordCount`.
+4. Read CONTROL and CASO ID.
+5. Exclude one record using `Included=False`.
+6. Execute a native merge.
+7. Confirm that the excluded record does not appear.
+8. Execute a single-record merge.
+9. Generate a multi-record MASTER.
+10. Verify page and section separation.
+11. Export the MASTER PDF with Heading bookmarks.
+12. Inspect the resulting PDF outline.
+13. Verify the original template remains unchanged.
+14. Verify the Excel source remains unchanged before commit.
+
+Record Office version, build, Python version, provider version, and test results.
+
+## 18.1 PHASE 2 — CORE ENGINE
+
+Implement:
+
+- Excel data provider.
+- Word COM lifecycle.
+- Native record exclusion.
+- MASTER generation.
+- Individual generation.
+- PDF export.
+- Output manager.
+
+## 18.2 PHASE 3 — GUI
+
+Implement the GASPAR OS interface.
+
+Integrate:
+
+- File selection.
+- Worksheet selection.
+- Range selection.
+- Record preview.
+- Enable/disable.
+- COMMENT editing.
+- Dynamic counters.
+- Progress and log.
+
+## 18.3 PHASE 4 — TRANSACTION SYSTEM
+
+Implement:
+
+- Run manifest.
+- Staging.
+- Output verification.
+- Excel backup.
+- Excel COMMENT commit.
+- Recovery.
+
+## 18.4 PHASE 5 — ASSURANCE
+
+Perform static validation, API compatibility verification, Office integration tests, and end-to-end tests.
+
+Deliver a complete validation report.
+
+Never claim tests that were not executed.
+
+---
+
+# PART XIII — OPEN TECHNICAL DECISIONS AND RISKS
+
+## 19. CRITICAL VALIDATION ITEMS
+
+The following items must be resolved through local Office testing before production deployment.
+
+### RISK-001 — EXCEL DATA SOURCE PROVIDER
+
+The installed Office environment may use different data-source providers.
+
+Validate the available ACE/ODBC configuration and the selected worksheet connection.
+
+### RISK-002 — WORD RECORD INDEXING
+
+`ActiveRecord` is based on the current query result and may not equal the physical Excel row.
+
+The implementation must maintain a verified mapping.
+
+### RISK-003 — INCLUDED FLAGS AND RANGE
+
+Verify that `Included` flags remain correctly applied across sequential MASTER and individual executions.
+
+Verify that `FirstRecord` and `LastRecord` select the intended original records.
+
+### RISK-004 — HEADING BOOKMARKS
+
+Verify that headings in each merged recipient are preserved in the consolidated PDF outline.
+
+Do not assume that Word's export operation produces an ideal hierarchy without inspecting the result.
+
+### RISK-005 — PAGE AND SECTION BREAKS
+
+Verify that the selected Word document is configured as a Letters/Form Letters merge.
+
+Verify the actual page start for every recipient.
+
+Do not substitute a Directory/Catalogue merge.
+
+### RISK-006 — EXCEL COMMIT
+
+Verify backup creation, COMMENT updates, workbook locking, and recovery.
+
+### RISK-007 — WORD AND EXCEL LIFECYCLE
+
+Verify that closing application-owned Office instances does not affect unrelated user sessions.
+
+---
+
+# PART XIV — ARCHITECTURAL DECISION REGISTER
+
+| ID | Decision | Status |
+|---|---|---|
+| ADR-001 | Native Word Mail Merge | CONFIRMED |
+| ADR-002 | Native Word PDF export | CONFIRMED |
+| ADR-003 | One GENERATE ALL action | CONFIRMED |
+| ADR-004 | Individual Current Record | CONFIRMED |
+| ADR-005 | MASTER From / To | CONFIRMED |
+| ADR-006 | Word Included property for exclusion | TECHNICAL DECISION |
+| ADR-007 | Sequential COM execution | TECHNICAL DECISION |
+| ADR-008 | Heading bookmarks only | CONFIRMED |
+| ADR-009 | No CONTROL bookmarks | CONFIRMED |
+| ADR-010 | Editable COMMENT | CONFIRMED |
+| ADR-011 | Exclusion prefix | CONFIRMED |
+| ADR-012 | Excel backup before update | CONFIRMED |
+| ADR-013 | Sibling Docx/Pdf folders | CONFIRMED |
+| ADR-014 | Exact individual/master naming | CONFIRMED |
+| ADR-015 | MASTER starts each recipient on new page | CONFIRMED |
+| ADR-016 | Transaction manifest | TECHNICAL DECISION |
+| ADR-017 | Staging and recovery | TECHNICAL DECISION |
+| ADR-018 | Office provider compatibility | OPEN VALIDATION |
+| ADR-019 | COM record-index mapping | OPEN VALIDATION |
+| ADR-020 | Heading bookmark preservation | OPEN VALIDATION |
+
+---
+
+# PART XV — REQUIREMENT TRACEABILITY
+
+| Requirement | Implementation | Acceptance |
+|---|---|---|
+| FR-001 | Word input selector | T-001 |
+| FR-002 | Excel input selector | T-002 |
+| FR-003 | Worksheet selector | T-006 |
+| FR-004 | Header detection | T-003–T-005 |
+| FR-005 | Range selector | T-008 |
+| FR-006 | Preview table | T-009–T-018 |
+| FR-007 | Record inclusion flags | T-010–T-013 |
+| FR-008 | COMMENT state manager | T-014–T-018 |
+| FR-009 | Dynamic counters | GUI validation |
+| FR-010 | Word COM engine | T-019–T-027 |
+| FR-011 | Data-source adapter | POC |
+| FR-012 | Merge-field validator | T-007 |
+| FR-013 | MASTER generator | T-021–T-025 |
+| FR-014 | Individual generator | T-019–T-020 |
+| FR-015 | Generation orchestrator | T-019–T-027 |
+| FR-016 | PDF exporter | T-028–T-034 |
+| FR-017 | Excel status writer | T-035 |
+| FR-018 | Exclusion status writer | T-036–T-037 |
+| FR-019 | Comment restoration | T-014 |
+| FR-020 | Excel update scope | T-038–T-042 |
+
+---
+
+# PART XVI — FINAL ACCEPTANCE CONTRACT
+
+## 20. DEFINITION OF DONE
+
+The application may be considered production-ready only when all the following conditions are satisfied.
+
+### FUNCTIONAL
+
+- User selects Word and Excel.
+- User selects worksheet.
+- User selects FROM / TO.
+- GUI displays actual selected records.
+- User can disable individual records.
+- User can edit COMMENT.
+- Disabled comments use the correct exclusion prefix.
+- Re-enabled records restore the observation.
+- One GENERATE ALL action produces both individual and MASTER outputs.
+
+### DOCUMENTS
+
+- Individual DOCX files are generated.
+- Individual PDF files are generated.
+- One MASTER DOCX is generated.
+- One MASTER PDF is generated.
+- All merge fields are correctly resolved.
+- Each MASTER recipient starts on a new page.
+- All excluded records are absent.
+- Word Heading bookmarks are preserved.
+- No artificial recipient bookmarks are created.
+
+### EXCEL
+
+- Backup exists.
+- Enabled records receive `Generado MM/DD/YYYY`.
+- Disabled records receive `excluded - original comment`.
+- Records outside the range remain unchanged.
+- Other worksheets remain unchanged.
+- Failed transactions do not report false generation success.
+
+### OPERATIONAL
+
+- GUI remains responsive.
+- Office COM execution is controlled.
+- No unrelated Office processes are terminated.
+- Recovery information is available.
+- Logs identify the application and run.
+- Installation requires no administrator privileges.
+
+### ASSURANCE
+
+The development agent must deliver:
+
+1. Complete source code.
+2. Configuration files.
+3. Dependency installation instructions.
+4. Application launch instructions.
+5. Test report.
+6. API compatibility report.
+7. Runtime validation report.
+8. Known limitations.
+9. Recovery instructions.
+10. Final implementation manifest.
+
+---
+
+# FINAL ARCHITECTURAL DIRECTIVE
+
+GASPAR OS — WORD MAIL MERGE GENERATOR must operate as a dedicated, controlled automation layer over Microsoft Word's native Mail Merge system.
+
+It must not become an alternative document-generation engine.
+
+The original Word template remains authoritative for formatting and merge behavior.
+
+The original Excel workbook remains authoritative for recipient data and generation tracking.
+
+The application is responsible for controlling the workflow, record inclusion, output naming, document production, PDF export, and auditability.
+
+**ONE GUI.**
+
+**ONE RANGE SELECTION.**
+
+**ONE RECORD REVIEW.**
+
+**ONE GENERATE ALL ACTION.**
+
+**TWO NATIVE WORD MERGE MODES.**
+
+**COMPLETE INDIVIDUAL AND MASTER OUTPUTS.**
+
+**VERIFIED EXCEL TRACKING.**
+
+**NO SILENT DATA LOSS.**
+
+END OF TECHNICAL CONTRACT.

@@ -1,0 +1,3 @@
+$origin = Split-Path -Leaf (Get-Location)
+$timestamp = Get-Date -Format "M-d-yyyy_h-mm-ss_tt"
+tree /F /A > "C:\Users\Hamilton Betancourt\_C-ROOT ARCHIVE\_coder\_logs_bak\_folder_trees\${origin}_${timestamp}.txt"

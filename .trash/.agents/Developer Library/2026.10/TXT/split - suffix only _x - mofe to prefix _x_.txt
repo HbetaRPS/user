@@ -1,0 +1,27 @@
+Get-ChildItem -File -Filter "*.pdf" | ForEach-Object {
+
+    $oldName = $_.Name
+
+    # Busca un patrón _números inmediatamente antes de .pdf
+    if ($oldName -match '^(.*)_(\d+)\.pdf$') {
+
+        $base = $matches[1]
+        $number = $matches[2]
+
+        $newName = "_${number}_${base}.pdf"
+
+        # Evita hacer nada si ya existe ese nombre
+        if ($oldName -ne $newName) {
+
+            $target = Join-Path $_.DirectoryName $newName
+
+            if (Test-Path -LiteralPath $target) {
+                Write-Host "SKIP - ya existe: $newName" -ForegroundColor Yellow
+            }
+            else {
+                Rename-Item -LiteralPath $_.FullName -NewName $newName
+                Write-Host "$oldName  ->  $newName" -ForegroundColor Green
+            }
+        }
+    }
+}

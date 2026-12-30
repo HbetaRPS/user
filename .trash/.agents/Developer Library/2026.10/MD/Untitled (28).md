@@ -1,0 +1,1 @@
+30 factorias me tomaron 30 minutos, alrededor de 1 minuto por mocion, calculamos a 2-3 minutos si incluimos lo que es fechado

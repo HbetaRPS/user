@@ -1,0 +1,15 @@
+Borra todos los archivos con este texto "_"
+
+
+
+Add-Type -AssemblyName Microsoft.VisualBasic
+
+Get-ChildItem *.pdf |
+Where-Object { $_.BaseName -match 'NUM_4$' } |
+ForEach-Object {
+    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile(
+        $_.FullName,
+        'OnlyErrorDialogs',
+        'SendToRecycleBin'
+    )
+}

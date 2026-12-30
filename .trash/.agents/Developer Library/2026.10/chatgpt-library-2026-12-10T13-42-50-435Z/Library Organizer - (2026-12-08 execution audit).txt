@@ -1,0 +1,78 @@
+LIBRARY ORGANIZER — EXECUTION AUDIT
+Date: 2026-12-08
+Scope: Recursive ChatGPT Library organization, evidence-based program grouping, extension classification, and non-destructive changes.
+
+CONFIRMED CHANGES
+1) Root loose file Pasted text.txt was read and identified as a GASPAR EMPTY FOLDER CLEANER 2.1.1 execution log (quarantine progress, scan totals, and paths). It was moved to /Programs/GASPAR Empty Folder Cleaner and renamed:
+   GASPAR EMPTY FOLDER CLEANER - (2.1.1 execution log).txt
+2) Root image.webp was moved to /WEBP/image.webp. Its content was not confidently attributed to a program, so its basename was preserved.
+3) Created /Programs/GASPAR PDF File VLOOKUP and moved 7 related artifacts:
+   - file-vlookup.pyw
+   - file-vlookup-v1.4.0.pyw
+   - file-vlookup-v1.4.0(1).pyw
+   - file-vlookup-v1.4.1.pyw
+   - file-vlookup-v1.4.2.pyw
+   - file-vlookup - (v1.1.0).txt
+   - file-vlookup - (v1.2.1).txt
+   Evidence: explicit GASPAR OS project header, PDF filename keyword matching / PDF merge and scan-only purpose, shared file-vlookup preferences/output naming, and version lineage.
+4) Created /Programs/GASPAR Batch Sanitizer and moved 3 artifacts:
+   - batch_sanitizer.py
+   - batch_sanitizer(1).py
+   - batch_sanitizer - (3.0.0).txt
+   Evidence: explicit project header, same APP_NAME, purpose (batch PDF sanitization and SSN redaction), matching requirements and output conventions. Two 3.0.1 files have the same reported size but were not byte-hash compared; both retained.
+5) Created /Programs/RUA Contact Matcher and moved 2 files:
+   - rua-contact-matcher.py
+   - rua-contact-matcher(1).py
+   Evidence: matching explicit purpose and identical program header (Excel lawyer-name matching against RUA contacts). Suffix preserved; no duplicate deletion.
+6) Moved NOTIFICACIONES_DATABANK.py into /Programs/OCR Rename Notificaciones.
+   Evidence: its source header explicitly calls it an upgrade of OCR_RENAME_NOTIFICACIONES and describes the Notificaciones OCR workflow.
+7) Added 4 companion utilities to /Programs/C-ROOT Master:
+   - Nitro_PDF_Rename_MASTER_Compatible.py
+   - Nitro PDF - Rename Files - bookmark - Caso ID.py
+   - convertir_texto_a_numero_MASTER.py
+   - convertir_texto_a_numero.py
+   Evidence: C-ROOT MASTER launcher entry references Nitro PDF rename script; conversion scripts explicitly document C-ROOT MASTER compatibility and MASTER_PROGRESS protocol.
+8) Created /Programs/Extractor de Mociones a Excel and moved:
+   - Extraer_Mociones_a_Excel.py
+   - Extraer_Mociones_a_Excel_RELACIONAL.py
+   Evidence: matching title, extraction purpose, output suffix, PDF extraction workflow and shared data fields. Variant distinction retained.
+9) Created /Programs/GASPAR Ponchador and moved:
+   - ponchador.py
+   - ponchador(1).py
+   - ponchador_24_7.py
+   - PONCHADOR_README.txt
+   Evidence: README identifies PONCHADOR — GASPAR / C-ROOT MASTER and documents the command interface and Windows event integration.
+
+TOTAL CHANGES
+- 1 root text file moved and descriptively renamed.
+- 1 root WEBP file classified by extension and moved.
+- 5 new program folders created.
+- 25 file move operations succeeded (including the two root moves and all program-group moves; count excludes folder creation).
+- No files deleted.
+- No files overwritten.
+- Existing filenames, version labels and duplicate suffixes preserved except the explicitly renamed execution log.
+
+RECURSIVE INVENTORY AFTER CHANGES
+- Files: 505
+- Folders: 58
+- Pages: 6
+- Warnings: 0
+- Loose files at Library root: 0
+- Extension counts: TXT 114; WEBP 3; XLSX 13; BAS 8; PY 151; PNG 88; ZIP 37; MD 49; PYW 12; MHT 1; JS 1; PDF 12; HTML 2; CSV 2; TOML 1; JSON 7; PS1 2; DOCX 2.
+
+REMAINING / NOT MOVED
+- gaspar_theme.py: not attributed to a specific app/package with sufficient evidence; possible shared theme editor/module. Needs content and import-reference correlation.
+- RUA_PASS_THROUGH_WORKER.py and RUA_LOAD_PROBE_UPDATED.py: not grouped with RUA Contact Matcher because ownership/dependency relation is not established.
+- email-to-excel-rosetta.py and excel-link-attachment-downloader.py: likely email/Outlook tools, but no sufficiently explicit common program identity was established in this pass.
+- OCR_SCANNER_PARTE_DEMANDANTE.py, DATABANK.py, DATABANK(1).py: related domain terms alone are insufficient to establish package ownership.
+- Nitro scripts, scan-folder utilities, ponchador, and other C-ROOT tools have not had their original directory tree reconstructed; only evidence-backed program grouping was performed.
+- Remaining files in /PY and /PYW remain pending; generic filenames were not moved by name alone.
+- Generic images such as chart-*.png were not renamed because semantic identity and program ownership remain uncertain.
+- ZIP files were not extracted or duplicated.
+- No byte-level hash comparison or runtime/import execution tests were performed.
+
+VALIDATION
+- Every requested move/rename returned status=succeeded with a final path.
+- Target folders were listed after changes and expected filenames were present.
+- Full recursive Library listing completed across 6 pages with 505 files, 58 folders, no warnings, and no loose root files.
+- This verifies Library organization only; it does not prove program runtime correctness.

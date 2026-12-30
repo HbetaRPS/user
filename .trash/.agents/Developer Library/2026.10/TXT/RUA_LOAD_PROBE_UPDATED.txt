@@ -1,0 +1,428 @@
+import asyncio
+import csv
+import json
+import os
+import hashlib
+import time
+from datetime import datetime
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Font
+from RUA_PASS_THROUGH_WORKER import advance_after_read, get_pagination_state
+
+START_URL = "https://tribunalelectronico.poderjudicial.pr/dirabogados/Search.aspx"
+BASE_DIR = Path(__file__).resolve().parent
+PROBE_CSV = BASE_DIR / "RUA_LOAD_PROBE.csv"
+POLL_SECONDS = 0.5
+
+PROBE_FIELDS = [
+    "sample", "start_time", "stop_time", "duration_seconds",
+    "start_url", "end_url", "document_requests", "document_responses",
+    "last_document_status", "domcontentloaded_seconds", "load_event_seconds",
+    "table_first_seen_seconds", "visible_tables_count", "largest_table_rows",
+    "largest_table_columns", "table_headers", "ajax_requests", "ajax_responses",
+    "failed_requests", "total_responses", "errors"
+]
+META_FIELDS = ["_sample", "_captured_at", "_page_url", "_table_index", "_row_number"]
+
+
+def timestamp():
+    return datetime.now().astimezone().isoformat(timespec="milliseconds")
+
+
+def ensure_csv(path, fields):
+    if not path.exists():
+        with path.open("w", newline="", encoding="utf-8-sig") as f:
+            csv.DictWriter(f, fieldnames=fields).writeheader()
+
+
+def append_probe(row):
+    ensure_csv(PROBE_CSV, PROBE_FIELDS)
+    with PROBE_CSV.open("a", newline="", encoding="utf-8-sig") as f:
+        writer = csv.DictWriter(f, fieldnames=PROBE_FIELDS, extrasaction="ignore")
+        writer.writerow(row)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def safe_name(value):
+    text = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in value)
+    return text[:50] or "COLUMN"
+
+
+def unique_headers(headers, count):
+    result, used = [], set()
+    for i in range(count):
+        name = str(headers[i]).strip() if i < len(headers) else ""
+        if not name:
+            name = f"COLUMN_{i + 1}"
+        if name in META_FIELDS:
+            name = f"DATA_{name}"
+        base, suffix = name, 2
+        while name in used:
+            name = f"{base}_{suffix}"
+            suffix += 1
+        used.add(name)
+        result.append(name)
+    return result
+
+
+async def read_tables(page):
+    """Lee tablas HTML visibles y conserva el número de columnas encontrado."""
+    raw = await page.evaluate("""
+    () => {
+      const visible = e => {
+        const s = getComputedStyle(e), r = e.getBoundingClientRect();
+        return s.display !== 'none' && s.visibility !== 'hidden' &&
+               r.width > 0 && r.height > 0;
+      };
+      return [...document.querySelectorAll('table')].filter(visible).map((t, ix) => {
+        const trs = [...t.rows];
+        const hi = trs.findIndex(tr => tr.querySelectorAll('th').length > 0);
+        const headers = hi >= 0 ? [...trs[hi].cells].map(c => c.innerText.trim()) : [];
+        const dataTrs = hi >= 0
+          ? trs.filter((tr, i) => i !== hi && !tr.querySelector('th'))
+          : trs;
+        const rows = dataTrs.map(tr => ({
+          values: [...tr.cells].map(c => c.innerText.trim()),
+          column3_urls: tr.cells[2]
+            ? [...tr.cells[2].querySelectorAll('a[href]')].map(a => a.href)
+            : []
+        }));
+        const cols = Math.max(headers.length, ...rows.map(r => r.values.length), 0);
+        return {table_index: ix + 1, headers, rows, cols};
+      });
+    }
+    """)
+
+    result = []
+    for table in raw:
+        headers = unique_headers(table["headers"], table["cols"])
+        url_header = None
+        if table["cols"] >= 3:
+            url_header = "COLUMN_3_URL"
+            base_url_header = url_header
+            suffix = 2
+            while url_header in headers:
+                url_header = f"{base_url_header}_{suffix}"
+                suffix += 1
+            headers.append(url_header)
+
+        rows = []
+        for row_data in table["rows"]:
+            values = row_data["values"]
+            row = {h: values[i] if i < len(values) else "" for i, h in enumerate(headers[:table["cols"]])}
+            if url_header:
+                row[url_header] = " | ".join(row_data["column3_urls"])
+            rows.append(row)
+        result.append({
+            "table_index": table["table_index"],
+            "headers": headers,
+            "rows": rows,
+            "row_count": len(rows),
+            "column_count": len(headers),
+        })
+    return result
+
+
+def append_table_rows(sample_no, page_url, tables, seen_records):
+    """Append newly detected rows to Excel workbooks, preserving previous rows."""
+    total_added = 0
+    captured_at = timestamp()
+
+    for table in tables:
+        if not table["headers"] or not table["rows"]:
+            continue
+
+        schema_text = "|".join(table["headers"])
+        schema_tag = hashlib.sha1(schema_text.encode("utf-8")).hexdigest()[:10]
+        data_path = BASE_DIR / f"RUA_TABLE_DATA_{len(table['headers'])}COLS_{schema_tag}.xlsx"
+        fields = META_FIELDS + table["headers"]
+        new_rows = []
+
+        for row_number, values in enumerate(table["rows"], start=1):
+            row_values = tuple(values.get(h, "") for h in table["headers"])
+            if not any(str(v).strip() for v in row_values):
+                continue
+            dedupe_key = (page_url, table["table_index"], schema_text, row_values)
+            if dedupe_key in seen_records:
+                continue
+            seen_records.add(dedupe_key)
+            record = {
+                "_sample": sample_no,
+                "_captured_at": captured_at,
+                "_page_url": page_url,
+                "_table_index": table["table_index"],
+                "_row_number": row_number,
+            }
+            record.update(values)
+            new_rows.append(record)
+
+        if not new_rows:
+            continue
+
+        try:
+            if data_path.exists():
+                workbook = load_workbook(data_path)
+                worksheet = workbook.active
+            else:
+                workbook = Workbook()
+                worksheet = workbook.active
+                worksheet.title = "RUA Data"
+                worksheet.append(fields)
+                for cell in worksheet[1]:
+                    cell.font = Font(bold=True)
+                worksheet.freeze_panes = "A2"
+                worksheet.auto_filter.ref = worksheet.dimensions
+
+            existing_headers = [cell.value for cell in worksheet[1]]
+            if existing_headers != fields:
+                raise ValueError(
+                    f"Excel schema mismatch in {data_path.name}; existing file was preserved."
+                )
+
+            for record in new_rows:
+                values_to_write = [record.get(field, "") for field in fields]
+                worksheet.append(values_to_write)
+                # Make the COLUMN_3_URL value a clickable Excel hyperlink.
+                for col_idx, field in enumerate(fields, start=1):
+                    if field == "COLUMN_3_URL":
+                        cell = worksheet.cell(row=worksheet.max_row, column=col_idx)
+                        url = str(cell.value or "").strip()
+                        if url.startswith(("http://", "https://")):
+                            # Multiple URLs are preserved as text; a single URL is clickable.
+                            if " | " not in url:
+                                cell.hyperlink = url
+                                cell.style = "Hyperlink"
+
+            worksheet.auto_filter.ref = worksheet.dimensions
+            workbook.save(data_path)
+            workbook.close()
+        except PermissionError:
+            print(
+                f"ERROR: No se pudo escribir {data_path.name}. Cierra el archivo en Excel y vuelve a intentar.",
+                flush=True,
+            )
+            continue
+
+        total_added += len(new_rows)
+        print(f"\nAPPEND: {len(new_rows)} filas -> {data_path.name}", flush=True)
+
+    return total_added
+
+
+
+async def main():
+    ensure_csv(PROBE_CSV, PROBE_FIELDS)
+    sample_no = 0
+    active = None
+    seen_records = set()
+    monitor_task = None
+
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(headless=False)
+        context = await browser.new_context()
+        page = await context.new_page()
+
+        print("Abriendo el directorio RUA...", flush=True)
+        try:
+            await page.goto(START_URL, wait_until="domcontentloaded", timeout=120000)
+        except Exception as exc:
+            print(f"Aviso de apertura: {exc}", flush=True)
+            print("Puedes continuar si Chromium muestra la página.", flush=True)
+
+        def elapsed():
+            return round(time.perf_counter() - active["started_perf"], 3) if active else ""
+
+        def on_request(request):
+            if active is None:
+                return
+            if request.resource_type == "document":
+                active["document_requests"] += 1
+            elif request.resource_type in ("xhr", "fetch"):
+                active["ajax_requests"] += 1
+
+        def on_response(response):
+            if active is None:
+                return
+            active["total_responses"] += 1
+            if response.request.resource_type == "document":
+                active["document_responses"] += 1
+                active["last_document_status"] = response.status
+            elif response.request.resource_type in ("xhr", "fetch"):
+                active["ajax_responses"] += 1
+
+        def on_failed(request):
+            if active is not None:
+                active["failed_requests"] += 1
+                active["errors"].append(f"REQUEST FAILED: {request.url}")
+
+        def on_dcl():
+            if active and active["domcontentloaded_seconds"] == "":
+                active["domcontentloaded_seconds"] = elapsed()
+
+        def on_load():
+            if active and active["load_event_seconds"] == "":
+                active["load_event_seconds"] = elapsed()
+
+        def on_page_error(error):
+            if active:
+                active["errors"].append(f"PAGE ERROR: {error}")
+
+        page.on("request", on_request)
+        page.on("response", on_response)
+        page.on("requestfailed", on_failed)
+        page.on("domcontentloaded", on_dcl)
+        page.on("load", on_load)
+        page.on("pageerror", on_page_error)
+
+        print("\nSTART/STOP MANUAL", flush=True)
+        print("ENTER = START; navega o busca en Chromium.", flush=True)
+        print("Las filas nuevas se guardan automáticamente en Excel al detectarse.", flush=True)
+        print("Tras leer/guardar una página, el worker usa el dropdown independiente “Página 0001 de 0245” para seleccionar la página siguiente.", flush=True)
+        print("ENTER = STOP; los datos se guardan y el worker avanza automáticamente tras cada lectura.", flush=True)
+        print("Escribe q en el menú START para salir.", flush=True)
+
+        try:
+            while True:
+                command = await asyncio.to_thread(input, "\nENTER = START | q = salir: ")
+                if command.strip().lower() == "q":
+                    break
+
+                sample_no += 1
+                active = {
+                    "number": sample_no,
+                    "start_time": timestamp(),
+                    "started_perf": time.perf_counter(),
+                    "start_url": page.url,
+                    "document_requests": 0,
+                    "document_responses": 0,
+                    "last_document_status": "",
+                    "domcontentloaded_seconds": "",
+                    "load_event_seconds": "",
+                    "table_first_seen_seconds": "",
+                    "ajax_requests": 0,
+                    "ajax_responses": 0,
+                    "failed_requests": 0,
+                    "total_responses": 0,
+                    "errors": [],
+                    "latest_tables": [],
+                }
+                sample = active
+                stop_event = asyncio.Event()
+
+                async def monitor():
+                    previous_signature = None
+                    last_processed_page_label = None
+                    while not stop_event.is_set():
+                        try:
+                            page_url = page.url
+                            tables = await read_tables(page)
+                            populated = [t for t in tables if t["column_count"] > 0 and t["row_count"] > 0]
+                            signature = json.dumps(
+                                {"url": page_url, "tables": [
+                                    {"index": t["table_index"], "headers": t["headers"], "rows": t["rows"]}
+                                    for t in populated
+                                ]},
+                                ensure_ascii=False, sort_keys=True
+                            )
+                            if populated:
+                                if sample["table_first_seen_seconds"] == "":
+                                    sample["table_first_seen_seconds"] = round(
+                                        time.perf_counter() - sample["started_perf"], 3
+                                    )
+                                sample["latest_tables"] = populated
+                                if signature != previous_signature:
+                                    added = append_table_rows(sample_no, page_url, populated, seen_records)
+                                    if added:
+                                        print(f"APPEND: {added} filas nuevas; URL={page_url}", flush=True)
+                                    previous_signature = signature
+
+                                # Advance based on the site's pagination dropdown, not the URL.
+                                # RUA may change pages without changing the address.
+                                try:
+                                    pagination = await get_pagination_state(page)
+                                    page_label = pagination["label"]
+                                except Exception:
+                                    page_label = None
+
+                                if page_label and page_label != last_processed_page_label:
+                                    last_processed_page_label = page_label
+                                    try:
+                                        await advance_after_read(page)
+                                        # The next loop detects the next dropdown label, even if URL is unchanged.
+                                        previous_signature = None
+                                    except Exception as exc:
+                                        message = f"RUA AUTO-ADVANCE: {type(exc).__name__}: {exc}"
+                                        sample["errors"].append(message)
+                                        print(message, flush=True)
+                                        stop_event.set()
+                                        break
+                        except Exception as exc:
+                            message = f"TABLE MONITOR: {type(exc).__name__}: {exc}"
+                            if message not in sample["errors"]:
+                                sample["errors"].append(message)
+                                print(message, flush=True)
+                        try:
+                            await asyncio.wait_for(stop_event.wait(), timeout=POLL_SECONDS)
+                        except asyncio.TimeoutError:
+                            pass
+
+                monitor_task = asyncio.create_task(monitor())
+                print(f"Muestra {sample_no}: START. Realiza la acción en Chromium.", flush=True)
+                await asyncio.to_thread(input, "ENTER = STOP: ")
+
+                stop_perf = time.perf_counter()
+                stop_time = timestamp()
+                end_url = page.url
+                stop_event.set()
+                await monitor_task
+                monitor_task = None
+
+                tables = sample["latest_tables"]
+                largest = max(tables, key=lambda t: t["row_count"], default=None)
+                row = {
+                    "sample": sample_no,
+                    "start_time": sample["start_time"],
+                    "stop_time": stop_time,
+                    "duration_seconds": round(stop_perf - sample["started_perf"], 3),
+                    "start_url": sample["start_url"],
+                    "end_url": end_url,
+                    "document_requests": sample["document_requests"],
+                    "document_responses": sample["document_responses"],
+                    "last_document_status": sample["last_document_status"],
+                    "domcontentloaded_seconds": sample["domcontentloaded_seconds"],
+                    "load_event_seconds": sample["load_event_seconds"],
+                    "table_first_seen_seconds": sample["table_first_seen_seconds"],
+                    "visible_tables_count": len(tables),
+                    "largest_table_rows": largest["row_count"] if largest else 0,
+                    "largest_table_columns": largest["column_count"] if largest else 0,
+                    "table_headers": json.dumps(largest["headers"], ensure_ascii=False) if largest else "",
+                    "ajax_requests": sample["ajax_requests"],
+                    "ajax_responses": sample["ajax_responses"],
+                    "failed_requests": sample["failed_requests"],
+                    "total_responses": sample["total_responses"],
+                    "errors": " | ".join(sample["errors"]),
+                }
+                try:
+                    append_probe(row)
+                    print(f"STOP. Medición guardada en {PROBE_CSV.name}", flush=True)
+                except Exception as exc:
+                    print(f"ERROR guardando medición: {type(exc).__name__}: {exc}", flush=True)
+                active = None
+
+        except KeyboardInterrupt:
+            print("\nInterrupción solicitada.", flush=True)
+        finally:
+            if monitor_task:
+                monitor_task.cancel()
+            active = None
+            await browser.close()
+            print(f"\nMediciones: {PROBE_CSV}", flush=True)
+            print("Datos: RUA_TABLE_DATA_*COLS_*.xlsx", flush=True)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

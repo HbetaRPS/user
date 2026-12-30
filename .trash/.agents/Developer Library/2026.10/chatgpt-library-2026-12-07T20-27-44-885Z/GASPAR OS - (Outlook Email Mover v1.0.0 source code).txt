@@ -1,0 +1,3229 @@
+
+# =====================================================================
+# EMAIL-LOOKUP - (OUTLOOK EMAIL MOVER).py
+# VERSION: 1.0.0
+# PROJECT: GASPAR OS
+# AUTHOR: Hamilton R. Betancourt
+# AGENT: ChatGPT OpenAI
+#
+# DERIVED FROM: EMAIL-LOOKUP v1.3.0
+# PURPOSE: SEARCH AND MOVE OUTLOOK EMAILS BY CONTACT INTO A SELECTED
+#          FOLDER, WITH INBOUND AND OUTBOUND QUEUES.
+#
+# INSTALL:
+#   py -3.13 -m pip install tksheet==7.6.0 pywin32
+#
+# REQUIREMENTS:
+#   WINDOWS | PYTHON 3.10+ | OUTLOOK CLASSIC | TKSHEET 7.6.0 | PYWIN32
+# =====================================================================
+
+from __future__ import annotations
+
+import logging
+import queue
+import re
+import threading
+import tkinter as tk
+
+from dataclasses import dataclass, field
+from datetime import datetime, date
+from pathlib import Path
+from typing import Any
+from tkinter import ttk, messagebox
+
+try:
+    from tksheet import Sheet
+    import pythoncom
+    import win32com.client
+except ImportError as exc:
+    raise SystemExit(
+        f"EMAIL-LOOKUP MOVER | MISSING DEPENDENCY: {exc}\n\n"
+        "INSTALL:\npy -3.13 -m pip install tksheet==7.6.0 pywin32"
+    )
+
+# =====================================================================
+# -- CONFIGURATION --
+# =====================================================================
+
+APP_NAME = "EMAIL-LOOKUP MOVER"
+APP_VERSION = "1.0.0"
+BASE_DIR = Path(__file__).resolve().parent
+LOG_FILE = BASE_DIR / "EMAIL-LOOKUP-MOVER.log"
+INITIAL_ROWS = 100
+
+OL_MAIL_ITEM = 43
+OL_SMTP_ADDRESS = "http://schemas.microsoft.com/mapi/proptag/0x39FE001E"
+OL_SENDER_SMTP_ADDRESS = "http://schemas.microsoft.com/mapi/proptag/0x5D01001E"
+
+COLORS = {
+    "navy": "#193F5C",
+    "blue": "#245A81",
+    "background": "#F0F2F5",
+    "white": "#FFFFFF",
+    "text": "#263746",
+    "muted": "#687987",
+    "border": "#D7DEE5",
+    "green": "#26734D",
+    "red": "#8B3434",
+}
+
+logger = logging.getLogger(APP_NAME)
+logger.setLevel(logging.INFO)
+
+if not logger.handlers:
+    handler = logging.FileHandler(
+        LOG_FILE,
+        encoding="utf-8"
+    )
+
+    handler.setFormatter(
+        logging.Formatter(
+            "%(asctime)s | %(levelname)s | %(message)s"
+        )
+    )
+
+    logger.addHandler(handler)
+
+
+# =====================================================================
+# -- DATA STRUCTURES --
+# =====================================================================
+
+@dataclass
+class StoreInfo:
+    name: str
+    store_id: str
+    display_name: str
+
+
+@dataclass
+class SearchRow:
+    row_number: int
+    email: str
+    from_date: date | None
+    to_date: date | None
+    emails_found: int = 0
+    emails_moved: int = 0
+    errors: int = 0
+
+
+@dataclass
+class FolderInfo:
+    path: str
+    entry_id: str
+    store_id: str
+
+
+@dataclass
+class MailRecord:
+    entry_id: str
+    store_id: str
+    source_folder: str
+    source_folder_entry_id: str
+    message_date: datetime
+    subject: str
+    sender: str
+    recipients: str
+    matched_rows: list[int] = field(default_factory=list)
+    status: str = "PREVIEWED"
+
+
+# =====================================================================
+# -- HELPERS --
+# =====================================================================
+
+def safe_text(value: Any) -> str:
+    try:
+        return str(value or "").strip()
+    except Exception:
+        return ""
+
+
+def normalize_email(value: Any) -> str:
+    text = safe_text(value)
+
+    match = re.search(
+        r"[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}",
+        text,
+        re.I
+    )
+
+    return match.group(0).lower() if match else ""
+
+
+def parse_date(value: Any) -> date | None:
+    text = safe_text(value)
+
+    if not text:
+        return None
+
+    for fmt in (
+        "%Y-%m-%d",
+        "%m/%d/%Y",
+        "%d/%m/%Y",
+        "%m-%d-%Y",
+        "%d-%m-%Y",
+    ):
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+
+    raise ValueError(
+        f"INVALID DATE: {text}. USE YYYY-MM-DD OR MM/DD/YYYY."
+    )
+
+
+def date_matches(
+    value: datetime,
+    start: date | None,
+    end: date | None
+) -> bool:
+
+    day = value.date()
+
+    return not (
+        (start and day < start)
+        or (end and day > end)
+    )
+
+
+def get_message_date(
+    mail: Any,
+    direction: str
+) -> datetime | None:
+
+    fields = (
+        ("ReceivedTime", "CreationTime")
+        if direction == "INBOUND"
+        else ("SentOn", "ReceivedTime", "CreationTime")
+    )
+
+    for name in fields:
+
+        try:
+            value = getattr(mail, name)
+
+            if isinstance(value, datetime):
+                return value
+
+        except Exception:
+            pass
+
+    return None
+
+
+# =====================================================================
+# -- OUTLOOK SENDER RESOLUTION --
+# -- BASED ON EMAIL-LOOKUP 1.3.0 --
+# =====================================================================
+
+def get_sender_smtp(mail: Any) -> str:
+
+    try:
+
+        address_type = safe_text(
+            getattr(mail, "SenderEmailType", "")
+        ).upper()
+
+        address = safe_text(
+            getattr(mail, "SenderEmailAddress", "")
+        )
+
+        if address_type == "SMTP" and "@" in address:
+            return address.lower()
+
+        try:
+
+            sender = mail.Sender
+
+            if sender:
+
+                user = sender.GetExchangeUser()
+
+                if user and safe_text(user.PrimarySmtpAddress):
+                    return safe_text(
+                        user.PrimarySmtpAddress
+                    ).lower()
+
+                distribution = (
+                    sender.GetExchangeDistributionList()
+                )
+
+                if (
+                    distribution
+                    and safe_text(distribution.PrimarySmtpAddress)
+                ):
+                    return safe_text(
+                        distribution.PrimarySmtpAddress
+                    ).lower()
+
+        except Exception:
+            pass
+
+        try:
+
+            value = mail.PropertyAccessor.GetProperty(
+                OL_SENDER_SMTP_ADDRESS
+            )
+
+            if value:
+                return safe_text(value).lower()
+
+        except Exception:
+            pass
+
+        return address.lower() if "@" in address else ""
+
+    except Exception:
+        return ""
+
+
+def get_sender_display(mail: Any) -> str:
+
+    try:
+
+        value = safe_text(mail.SenderName)
+
+        if value:
+            return value
+
+    except Exception:
+        pass
+
+    return get_sender_smtp(mail) or "UNKNOWN"
+
+
+# =====================================================================
+# -- OUTLOOK RECIPIENT RESOLUTION --
+# =====================================================================
+
+def get_recipient_smtp(recipient: Any) -> str:
+
+    try:
+        entry = recipient.AddressEntry
+    except Exception:
+        entry = None
+
+    if entry is not None:
+
+        try:
+
+            user = entry.GetExchangeUser()
+
+            if user:
+
+                address = normalize_email(
+                    user.PrimarySmtpAddress
+                )
+
+                if address:
+                    return address
+
+        except Exception:
+            pass
+
+        try:
+
+            group = entry.GetExchangeDistributionList()
+
+            if group:
+
+                address = normalize_email(
+                    group.PrimarySmtpAddress
+                )
+
+                if address:
+                    return address
+
+        except Exception:
+            pass
+
+        try:
+
+            address = normalize_email(
+                entry.PropertyAccessor.GetProperty(
+                    OL_SMTP_ADDRESS
+                )
+            )
+
+            if address:
+                return address
+
+        except Exception:
+            pass
+
+    try:
+        return normalize_email(recipient.Address)
+    except Exception:
+        return ""
+
+
+def get_recipients(mail: Any) -> list[str]:
+
+    found = set()
+
+    try:
+
+        recipients = mail.Recipients
+
+        for index in range(1, recipients.Count + 1):
+
+            try:
+
+                address = get_recipient_smtp(
+                    recipients.Item(index)
+                )
+
+                if address:
+                    found.add(address)
+
+            except Exception:
+                continue
+
+    except Exception:
+        pass
+
+    return sorted(found)
+
+
+# =====================================================================
+# -- OUTLOOK STORE ENUMERATION --
+# -- SAME COM CONNECTION PATTERN AS VERSION 1.3.0 --
+# =====================================================================
+
+def enumerate_outlook_stores() -> list[StoreInfo]:
+
+    pythoncom.CoInitialize()
+
+    try:
+
+        outlook = win32com.client.Dispatch(
+            "Outlook.Application"
+        )
+
+        namespace = outlook.GetNamespace("MAPI")
+
+        stores = namespace.Stores
+
+        results = []
+
+        for index in range(1, stores.Count + 1):
+
+            try:
+
+                store = stores.Item(index)
+
+                name = (
+                    safe_text(store.DisplayName)
+                    or f"OUTLOOK STORE {index}"
+                )
+
+                store_id = safe_text(store.StoreID)
+
+                if store_id:
+
+                    results.append(
+                        StoreInfo(
+                            name,
+                            store_id,
+                            name
+                        )
+                    )
+
+            except Exception as exc:
+
+                logger.warning(
+                    "STORE ENUMERATION ERROR | %s",
+                    exc
+                )
+
+        return results
+
+    finally:
+        pythoncom.CoUninitialize()
+
+
+# =====================================================================
+# -- OUTLOOK ENGINE --
+# -- DERIVED FROM OUTLOOKDOWNLOADER 1.3.0 --
+# =====================================================================
+
+class OutlookMoveEngine:
+
+    def __init__(
+        self,
+        events: queue.Queue,
+        stop_event: threading.Event,
+        rows: list[SearchRow],
+        store_id: str,
+        direction: str,
+        all_email_scans: bool,
+        global_from: date | None,
+        global_to: date | None,
+    ):
+
+        self.events = events
+        self.stop_event = stop_event
+
+        self.rows = rows
+        self.selected_store_id = store_id
+        self.direction = direction
+
+        self.all_email_scans = all_email_scans
+
+        self.global_from = global_from
+        self.global_to = global_to
+
+        self.outlook = None
+        self.namespace = None
+        self.selected_store = None
+
+        self.total_messages_scanned = 0
+        self.total_folders_scanned = 0
+
+        self.records: list[MailRecord] = []
+
+        self.email_index: dict[str, list[SearchRow]] = {}
+
+        for row in rows:
+
+            self.email_index.setdefault(
+                row.email,
+                []
+            ).append(row)
+
+        self.store_smtp_addresses: set[str] = set()
+
+    # =================================================================
+    # -- EVENTS --
+    # =================================================================
+
+    def emit(self, event: str, **data):
+
+        self.events.put({
+            "event": event,
+            "direction": self.direction,
+            **data
+        })
+
+    # =================================================================
+    # -- CONNECTION --
+    # =================================================================
+
+    def connect(self):
+
+        self.emit(
+            "LOG",
+            message="CONNECTING TO OUTLOOK CLASSIC..."
+        )
+
+        # ORIGINAL 1.3.0 CONNECTION PATTERN:
+        # DISPATCH -> GETNAMESPACE("MAPI") -> STORES.
+
+        self.outlook = win32com.client.Dispatch(
+            "Outlook.Application"
+        )
+
+        self.namespace = self.outlook.GetNamespace("MAPI")
+
+        stores = self.namespace.Stores
+
+        for index in range(1, stores.Count + 1):
+
+            if self.stop_event.is_set():
+                break
+
+            store = stores.Item(index)
+
+            try:
+
+                if (
+                    safe_text(store.StoreID)
+                    == self.selected_store_id
+                ):
+
+                    self.selected_store = store
+                    break
+
+            except Exception:
+                continue
+
+        if self.selected_store is None:
+
+            raise RuntimeError(
+                "SELECTED OUTLOOK STORE NOT FOUND. "
+                "REFRESH THE STORE LIST."
+            )
+
+        self._resolve_store_addresses()
+
+        self.emit(
+            "LOG",
+            message=(
+                "OUTLOOK CONNECTED | "
+                f"{self.selected_store.DisplayName}"
+            )
+        )
+
+    # =================================================================
+    # -- ACCOUNT ADDRESS RESOLUTION --
+    # =====================================================================
+
+    def _resolve_store_addresses(self):
+
+        try:
+
+            accounts = self.namespace.Accounts
+
+            for index in range(1, accounts.Count + 1):
+
+                try:
+
+                    account = accounts.Item(index)
+
+                    delivery_store = account.DeliveryStore
+
+                    if (
+                        safe_text(delivery_store.StoreID)
+                        == self.selected_store_id
+                    ):
+
+                        address = normalize_email(
+                            account.SmtpAddress
+                        )
+
+                        if address:
+                            self.store_smtp_addresses.add(address)
+
+                except Exception:
+                    continue
+
+        except Exception:
+            pass
+
+        try:
+
+            display_address = normalize_email(
+                self.selected_store.DisplayName
+            )
+
+            if display_address:
+                self.store_smtp_addresses.add(display_address)
+
+        except Exception:
+            pass
+
+    # =================================================================
+    # -- RECURSIVE FOLDER TRAVERSAL --
+    # -- SAME ITERATIVE MODEL AS VERSION 1.3.0 --
+    # =================================================================
+
+    def get_all_folders(self, root_folder):
+
+        stack = [root_folder]
+
+        while stack and not self.stop_event.is_set():
+
+            folder = stack.pop()
+
+            yield folder
+
+            try:
+
+                children = folder.Folders
+
+                for index in range(
+                    children.Count,
+                    0,
+                    -1
+                ):
+
+                    try:
+
+                        stack.append(
+                            children.Item(index)
+                        )
+
+                    except Exception as exc:
+
+                        logger.warning(
+                            "SUBFOLDER ERROR | %s",
+                            exc
+                        )
+
+            except Exception as exc:
+
+                logger.warning(
+                    "FOLDER TRAVERSAL ERROR | %s",
+                    exc
+                )
+
+    # =================================================================
+    # -- OUTBOUND FOLDER / ACCOUNT DETECTION --
+    # =================================================================
+
+    def _is_sent_folder(self, folder_path: str) -> bool:
+
+        value = folder_path.lower()
+
+        tokens = (
+            "sent items",
+            "sent mail",
+            "sent",
+            "elementos enviados",
+            "correo enviado",
+            "enviados",
+        )
+
+        return any(
+            token in value
+            for token in tokens
+        )
+
+    def _is_outbound_item(
+        self,
+        mail: Any,
+        folder_path: str
+    ) -> bool:
+
+        sender = get_sender_smtp(mail)
+
+        if self.store_smtp_addresses:
+            return sender in self.store_smtp_addresses
+
+        # FALLBACK ONLY TO RECOGNIZABLE SENT FOLDERS.
+        return self._is_sent_folder(folder_path)
+
+    # =================================================================
+    # -- GLOBAL MESSAGE COLLECTION --
+    # =================================================================
+
+    def collect_messages(self):
+
+        root_folder = self.selected_store.GetRootFolder()
+
+        self.emit(
+            "LOG",
+            message=(
+                "SCANNING ALL STORE FOLDERS | "
+                f"{root_folder.Name}"
+            )
+        )
+
+        for folder in self.get_all_folders(root_folder):
+
+            if self.stop_event.is_set():
+                break
+
+            self.total_folders_scanned += 1
+
+            folder_path = safe_text(
+                getattr(
+                    folder,
+                    "FolderPath",
+                    getattr(folder, "Name", "UNKNOWN")
+                )
+            )
+
+            folder_entry_id = safe_text(
+                getattr(folder, "EntryID", "")
+            )
+
+            self.emit(
+                "FOLDER",
+                count=self.total_folders_scanned
+            )
+
+            try:
+
+                items = folder.Items
+
+                sort_field = (
+                    "[ReceivedTime]"
+                    if self.direction == "INBOUND"
+                    else "[SentOn]"
+                )
+
+                try:
+
+                    items.Sort(
+                        sort_field,
+                        True
+                    )
+
+                except Exception:
+
+                    try:
+                        items.Sort("[ReceivedTime]", True)
+                    except Exception:
+                        pass
+
+                count = items.Count
+
+                for index in range(1, count + 1):
+
+                    if self.stop_event.is_set():
+                        break
+
+                    try:
+
+                        mail = items.Item(index)
+
+                        if int(
+                            getattr(mail, "Class", 0)
+                        ) != OL_MAIL_ITEM:
+                            continue
+
+                        message_date = get_message_date(
+                            mail,
+                            self.direction
+                        )
+
+                        if not message_date:
+                            continue
+
+                        if (
+                            self.global_from
+                            and message_date.date() < self.global_from
+                        ):
+                            continue
+
+                        if (
+                            self.global_to
+                            and message_date.date() > self.global_to
+                        ):
+                            continue
+
+                        if (
+                            self.direction == "OUTBOUND"
+                            and not self._is_outbound_item(
+                                mail,
+                                folder_path
+                            )
+                        ):
+                            continue
+
+                        entry_id = safe_text(
+                            getattr(mail, "EntryID", "")
+                        )
+
+                        if not entry_id:
+                            continue
+
+                        self.records.append(
+                            MailRecord(
+                                entry_id=entry_id,
+                                store_id=self.selected_store_id,
+                                source_folder=folder_path,
+                                source_folder_entry_id=folder_entry_id,
+                                message_date=message_date,
+                                subject=safe_text(
+                                    getattr(mail, "Subject", "")
+                                ),
+                                sender=get_sender_display(mail),
+                                recipients="; ".join(
+                                    get_recipients(mail)
+                                ),
+                            )
+                        )
+
+                        self.total_messages_scanned += 1
+
+                        if self.total_messages_scanned % 250 == 0:
+
+                            self.emit(
+                                "SCAN_PROGRESS",
+                                scanned=self.total_messages_scanned,
+                                folders=self.total_folders_scanned
+                            )
+
+                    except Exception as exc:
+
+                        logger.warning(
+                            "MESSAGE COLLECTION ERROR | %s",
+                            exc
+                        )
+
+            except Exception as exc:
+
+                logger.warning(
+                    "FOLDER ACCESS ERROR | %s | %s",
+                    folder_path,
+                    exc
+                )
+
+        # GLOBAL NEWEST-TO-OLDEST ORDER.
+
+        self.records.sort(
+            key=lambda item: item.message_date,
+            reverse=True
+        )
+
+        self.emit(
+            "SCAN_COMPLETE",
+            scanned=self.total_messages_scanned,
+            folders=self.total_folders_scanned
+        )
+
+    # =================================================================
+    # -- CONTACT MATCHING --
+    # =================================================================
+
+    def _match_rows(
+        self,
+        mail: Any,
+        message_date: datetime
+    ) -> list[int]:
+
+        if self.direction == "INBOUND":
+
+            address = get_sender_smtp(mail)
+
+            candidates = self.email_index.get(
+                address,
+                []
+            )
+
+        else:
+
+            addresses = set(
+                get_recipients(mail)
+            )
+
+            candidates = []
+
+            for address in addresses:
+
+                candidates.extend(
+                    self.email_index.get(address, [])
+                )
+
+        matches = []
+        seen_rows = set()
+
+        for row in candidates:
+
+            if row.row_number in seen_rows:
+                continue
+
+            if date_matches(
+                message_date,
+                row.from_date,
+                row.to_date
+            ):
+
+                matches.append(row.row_number)
+                row.emails_found += 1
+
+                seen_rows.add(row.row_number)
+
+        return matches
+
+    # =================================================================
+    # -- PREVIEW BUILDING --
+    # =================================================================
+
+    def build_preview(self):
+
+        preview = []
+
+        for position, record in enumerate(
+            self.records,
+            1
+        ):
+
+            if self.stop_event.is_set():
+                break
+
+            try:
+
+                mail = self.namespace.GetItemFromID(
+                    record.entry_id,
+                    self.selected_store_id
+                )
+
+                matched_rows = (
+                    []
+                    if self.all_email_scans
+                    else self._match_rows(
+                        mail,
+                        record.message_date
+                    )
+                )
+
+                if self.all_email_scans or matched_rows:
+
+                    record.matched_rows = matched_rows
+
+                    if self.direction == "INBOUND":
+
+                        record.sender = (
+                            get_sender_smtp(mail)
+                            or record.sender
+                        )
+
+                    else:
+
+                        record.recipients = (
+                            "; ".join(get_recipients(mail))
+                            or record.recipients
+                        )
+
+                    preview.append(record)
+
+            except Exception as exc:
+
+                logger.warning(
+                    "PREVIEW ITEM ERROR | %s | %s",
+                    record.entry_id,
+                    exc
+                )
+
+            if position % 100 == 0 or position == len(self.records):
+
+                self.emit(
+                    "MATCH_PROGRESS",
+                    position=position,
+                    total=len(self.records),
+                    matches=len(preview)
+                )
+
+        self.emit(
+            "PREVIEW_COMPLETE",
+            records=preview,
+            scanned=self.total_messages_scanned,
+            folders=self.total_folders_scanned,
+            stopped=self.stop_event.is_set(),
+            row_counts={
+                row.row_number: row.emails_found
+                for row in self.rows
+            }
+        )
+
+    # =================================================================
+    # -- EXECUTION --
+    # =================================================================
+
+    def run(self):
+
+        pythoncom.CoInitialize()
+
+        try:
+
+            self.emit(
+                "LOG",
+                message=f"{self.direction} MOVE SEARCH INITIALIZED."
+            )
+
+            self.connect()
+
+            self.collect_messages()
+
+            if not self.stop_event.is_set():
+
+                self.build_preview()
+
+            else:
+
+                self.emit(
+                    "PREVIEW_COMPLETE",
+                    records=[],
+                    scanned=self.total_messages_scanned,
+                    folders=self.total_folders_scanned,
+                    stopped=True,
+                    row_counts={}
+                )
+
+        except Exception as exc:
+
+            logger.exception(
+                "OUTLOOK SCAN FAILURE"
+            )
+
+            self.emit(
+                "FATAL",
+                message=str(exc)
+            )
+
+        finally:
+
+            self.selected_store = None
+            self.namespace = None
+            self.outlook = None
+
+            pythoncom.CoUninitialize()
+
+
+# =====================================================================
+# -- OUTLOOK MOVE WORKER --
+# =====================================================================
+
+class OutlookMoveWorker:
+
+    def __init__(
+        self,
+        events: queue.Queue,
+        stop_event: threading.Event,
+        store_id: str,
+        destination: FolderInfo,
+        records: list[MailRecord],
+        direction: str
+    ):
+
+        self.events = events
+        self.stop_event = stop_event
+
+        self.store_id = store_id
+        self.destination = destination
+        self.records = records
+        self.direction = direction
+
+    def emit(self, event: str, **data):
+
+        self.events.put({
+            "event": event,
+            "direction": self.direction,
+            **data
+        })
+
+    def run(self):
+
+        pythoncom.CoInitialize()
+
+        moved = 0
+        errors = 0
+        skipped = 0
+
+        try:
+
+            self.emit(
+                "LOG",
+                message="RECONNECTING TO OUTLOOK FOR MOVE OPERATION..."
+            )
+
+            outlook = win32com.client.Dispatch(
+                "Outlook.Application"
+            )
+
+            namespace = outlook.GetNamespace("MAPI")
+
+            selected_store = None
+
+            stores = namespace.Stores
+
+            for index in range(1, stores.Count + 1):
+
+                try:
+
+                    candidate = stores.Item(index)
+
+                    if (
+                        safe_text(candidate.StoreID)
+                        == self.store_id
+                    ):
+
+                        selected_store = candidate
+                        break
+
+                except Exception:
+                    continue
+
+            if selected_store is None:
+
+                raise RuntimeError(
+                    "SELECTED OUTLOOK STORE NOT FOUND. MOVE CANCELLED."
+                )
+
+            # EXACT DESTINATION STOREID.
+            # NO STORE FALLBACK.
+
+            destination = namespace.GetFolderFromID(
+                self.destination.entry_id,
+                self.store_id
+            )
+
+            if safe_text(destination.StoreID) != self.store_id:
+
+                raise RuntimeError(
+                    "DESTINATION STOREID MISMATCH. MOVE BLOCKED."
+                )
+
+            for position, record in enumerate(
+                self.records,
+                1
+            ):
+
+                if self.stop_event.is_set():
+                    break
+
+                try:
+
+                    if record.store_id != self.store_id:
+
+                        raise RuntimeError(
+                            "MESSAGE STOREID MISMATCH. MOVE BLOCKED."
+                        )
+
+                    if (
+                        record.source_folder_entry_id
+                        == self.destination.entry_id
+                    ):
+
+                        skipped += 1
+
+                        self.emit(
+                            "MOVE_ITEM",
+                            entry_id=record.entry_id,
+                            matched_rows=record.matched_rows,
+                            status="ALREADY IN DESTINATION",
+                            moved=moved,
+                            total=len(self.records)
+                        )
+
+                        continue
+
+                    mail = namespace.GetItemFromID(
+                        record.entry_id,
+                        self.store_id
+                    )
+
+                    if int(
+                        getattr(mail, "Class", 0)
+                    ) != OL_MAIL_ITEM:
+
+                        raise RuntimeError(
+                            "ITEM IS NOT AN OUTLOOK MAIL ITEM."
+                        )
+
+                    mail.Move(destination)
+
+                    moved += 1
+
+                    self.emit(
+                        "MOVE_ITEM",
+                        entry_id=record.entry_id,
+                        matched_rows=record.matched_rows,
+                        status="MOVED",
+                        moved=moved,
+                        total=len(self.records)
+                    )
+
+                except Exception as exc:
+
+                    errors += 1
+
+                    logger.exception(
+                        "MOVE ERROR | %s",
+                        record.entry_id
+                    )
+
+                    self.emit(
+                        "MOVE_ITEM",
+                        entry_id=record.entry_id,
+                        matched_rows=record.matched_rows,
+                        status="ERROR",
+                        message=str(exc),
+                        moved=moved,
+                        total=len(self.records)
+                    )
+
+            self.emit(
+                "MOVE_COMPLETE",
+                moved=moved,
+                errors=errors,
+                skipped=skipped,
+                stopped=self.stop_event.is_set()
+            )
+
+        except Exception as exc:
+
+            logger.exception(
+                "MOVE PIPELINE FAILURE"
+            )
+
+            self.emit(
+                "FATAL",
+                message=str(exc)
+            )
+
+        finally:
+
+            pythoncom.CoUninitialize()
+
+
+# =====================================================================
+# -- DIRECTION TAB --
+# =====================================================================
+
+class DirectionTab:
+
+    def __init__(
+        self,
+        app: "EmailMoverApp",
+        parent: ttk.Frame,
+        direction: str
+    ):
+
+        self.app = app
+        self.parent = parent
+        self.direction = direction
+
+        self.records: list[MailRecord] = []
+
+        self.preview_by_iid: dict[str, MailRecord] = {}
+        self.preview_by_entry: dict[str, str] = {}
+
+        self.destination_map: dict[str, FolderInfo] = {}
+
+        self.status = tk.StringVar(value="READY")
+        self.destination = tk.StringVar()
+
+        self.all_scans = tk.BooleanVar(value=False)
+
+        self.global_from = tk.StringVar()
+        self.global_to = tk.StringVar()
+
+        self._build()
+
+    # =================================================================
+    # -- BUILD --
+    # =================================================================
+
+    def _build(self):
+
+        outer = ttk.Frame(
+            self.parent,
+            padding=12
+        )
+
+        outer.pack(
+            fill="both",
+            expand=True
+        )
+
+        # CONTACT GRID
+
+        queue_panel = ttk.LabelFrame(
+            outer,
+            text="CONTACT SEARCH QUEUE | TKSHEET 7.6.0",
+            padding=8
+        )
+
+        queue_panel.pack(
+            fill="both",
+            expand=True,
+            pady=(0, 8)
+        )
+
+        first_header = (
+            "EMAIL / SENDER"
+            if self.direction == "INBOUND"
+            else "EMAIL / RECIPIENT"
+        )
+
+        headers = [
+            first_header,
+            "FROM DATE",
+            "TO DATE",
+            "STATUS",
+            "EMAILS FOUND",
+            "EMAILS MOVED",
+        ]
+
+        initial = [
+            ["", "", "", "READY", "", ""]
+            for _ in range(INITIAL_ROWS)
+        ]
+
+        self.sheet = Sheet(
+            queue_panel,
+            data=initial,
+            headers=headers,
+            show_x_scrollbar=True,
+            show_y_scrollbar=True,
+            height=300
+        )
+
+        self.sheet.pack(
+            fill="both",
+            expand=True
+        )
+
+        self.sheet.enable_bindings((
+            "single_select",
+            "row_select",
+            "column_select",
+            "drag_select",
+            "select_all",
+            "copy",
+            "cut",
+            "paste",
+            "delete",
+            "undo",
+            "edit_cell",
+            "right_click_popup_menu",
+            "rc_select",
+            "arrowkeys",
+            "tab",
+            "enter",
+            "column_width_resize",
+            "row_height_resize",
+        ))
+
+        self.sheet.set_column_widths([
+            300, 115, 115, 165, 110, 110
+        ])
+
+        # QUEUE CONTROLS
+
+        queue_bar = ttk.Frame(outer)
+
+        queue_bar.pack(
+            fill="x",
+            pady=(0, 8)
+        )
+
+        self._button(
+            queue_bar,
+            "ADD 100 ROWS",
+            self.add_rows
+        ).pack(side="left", padx=(0, 6))
+
+        self._button(
+            queue_bar,
+            "DELETE SELECTED",
+            self.delete_selected
+        ).pack(side="left", padx=6)
+
+        self._button(
+            queue_bar,
+            "CLEAR INPUT",
+            self.clear_input
+        ).pack(side="left", padx=6)
+
+        ttk.Checkbutton(
+            queue_bar,
+            text="ALL EMAIL SCANS | IGNORE CONTACT QUEUE",
+            variable=self.all_scans
+        ).pack(side="right", padx=5)
+
+        # GLOBAL DATE RANGE
+
+        filters = ttk.LabelFrame(
+            outer,
+            text="GLOBAL DATA RANGE",
+            padding=8
+        )
+
+        filters.pack(
+            fill="x",
+            pady=(0, 8)
+        )
+
+        ttk.Label(
+            filters,
+            text="FROM DATE"
+        ).pack(side="left", padx=(0, 5))
+
+        ttk.Entry(
+            filters,
+            textvariable=self.global_from,
+            width=14
+        ).pack(side="left", padx=(0, 15))
+
+        ttk.Label(
+            filters,
+            text="TO DATE"
+        ).pack(side="left", padx=(0, 5))
+
+        ttk.Entry(
+            filters,
+            textvariable=self.global_to,
+            width=14
+        ).pack(side="left")
+
+        ttk.Label(
+            filters,
+            text="FORMAT: YYYY-MM-DD",
+            foreground=COLORS["muted"]
+        ).pack(side="right")
+
+        # DESTINATION
+
+        dest_panel = ttk.LabelFrame(
+            outer,
+            text="OUTLOOK DESTINATION FOLDER | SAME SELECTED STORE",
+            padding=8
+        )
+
+        dest_panel.pack(
+            fill="x",
+            pady=(0, 8)
+        )
+
+        self.destination_combo = ttk.Combobox(
+            dest_panel,
+            textvariable=self.destination,
+            state="readonly"
+        )
+
+        self.destination_combo.pack(
+            side="left",
+            fill="x",
+            expand=True,
+            padx=(0, 8)
+        )
+
+        self._button(
+            dest_panel,
+            "REFRESH FOLDERS",
+            self.app.refresh_folders
+        ).pack(side="right")
+
+        # ACTIONS
+
+        actions = ttk.Frame(outer)
+
+        actions.pack(
+            fill="x",
+            pady=(0, 8)
+        )
+
+        self._button(
+            actions,
+            "1. PREVIEW MATCHES",
+            self.start_preview,
+            background=COLORS["blue"],
+            foreground="white"
+        ).pack(side="left", padx=(0, 8))
+
+        self._button(
+            actions,
+            "2. MOVE SELECTED EMAILS",
+            self.move_selected,
+            background=COLORS["green"],
+            foreground="white"
+        ).pack(side="left", padx=8)
+
+        self._button(
+            actions,
+            "STOP",
+            self.app.stop,
+            background=COLORS["red"],
+            foreground="white"
+        ).pack(side="left", padx=8)
+
+        ttk.Label(
+            actions,
+            textvariable=self.status,
+            font=("Segoe UI", 10, "bold")
+        ).pack(side="right")
+
+        # PREVIEW TABLE
+
+        preview_panel = ttk.LabelFrame(
+            outer,
+            text="EMAIL PREVIEW | SELECT EMAILS TO MOVE",
+            padding=8
+        )
+
+        preview_panel.pack(
+            fill="both",
+            expand=True
+        )
+
+        columns = (
+            "DATE",
+            "SUBJECT",
+            "SENDER",
+            "RECIPIENTS",
+            "SOURCE FOLDER",
+            "STATUS"
+        )
+
+        self.tree = ttk.Treeview(
+            preview_panel,
+            columns=columns,
+            show="headings",
+            selectmode="extended"
+        )
+
+        widths = {
+            "DATE": 135,
+            "SUBJECT": 260,
+            "SENDER": 190,
+            "RECIPIENTS": 230,
+            "SOURCE FOLDER": 250,
+            "STATUS": 145
+        }
+
+        for column in columns:
+
+            self.tree.heading(
+                column,
+                text=column
+            )
+
+            self.tree.column(
+                column,
+                width=widths[column],
+                minwidth=90,
+                stretch=True
+            )
+
+        ybar = ttk.Scrollbar(
+            preview_panel,
+            orient="vertical",
+            command=self.tree.yview
+        )
+
+        xbar = ttk.Scrollbar(
+            preview_panel,
+            orient="horizontal",
+            command=self.tree.xview
+        )
+
+        self.tree.configure(
+            yscrollcommand=ybar.set,
+            xscrollcommand=xbar.set
+        )
+
+        self.tree.pack(
+            side="left",
+            fill="both",
+            expand=True
+        )
+
+        ybar.pack(
+            side="right",
+            fill="y"
+        )
+
+        xbar.pack(
+            side="bottom",
+            fill="x"
+        )
+
+        preview_bar = ttk.Frame(outer)
+
+        preview_bar.pack(
+            fill="x",
+            pady=(6, 0)
+        )
+
+        self._button(
+            preview_bar,
+            "SELECT ALL PREVIEW",
+            self.select_all_preview
+        ).pack(side="left", padx=(0, 6))
+
+        self._button(
+            preview_bar,
+            "CLEAR PREVIEW",
+            self.clear_preview
+        ).pack(side="left", padx=6)
+
+    # =================================================================
+    # -- BUTTON HELPER --
+    # =================================================================
+
+    def _button(
+        self,
+        parent,
+        text,
+        command,
+        background=None,
+        foreground=None
+    ):
+
+        return tk.Button(
+            parent,
+            text=text,
+            command=command,
+            font=("Segoe UI", 9, "bold"),
+            padx=10,
+            pady=6,
+            relief="flat",
+            bd=0,
+            cursor="hand2",
+            bg=background or "#E1E7EC",
+            fg=foreground or COLORS["navy"],
+            activebackground=COLORS["blue"],
+            activeforeground="white"
+        )
+
+    # =================================================================
+    # -- GRID DATA ACCESS --
+    # =================================================================
+
+    def get_sheet_data(self):
+        return self.sheet.get_sheet_data()
+
+    def set_sheet_data(self, data):
+
+        self.sheet.set_sheet_data(
+            data,
+            reset_col_positions=False,
+            reset_row_positions=False
+        )
+
+        self.sheet.set_column_widths([
+            300, 115, 115, 165, 110, 110
+        ])
+
+    # =================================================================
+    # -- QUEUE OPERATIONS --
+    # =================================================================
+
+    def add_rows(self):
+
+        if self.app.running:
+            return
+
+        data = self.get_sheet_data()
+
+        data.extend([
+            ["", "", "", "READY", "", ""]
+            for _ in range(INITIAL_ROWS)
+        ])
+
+        self.set_sheet_data(data)
+
+    def delete_selected(self):
+
+        if self.app.running:
+            return
+
+        selected = self.sheet.get_selected_rows()
+
+        if not selected:
+            return
+
+        data = self.get_sheet_data()
+
+        for index in sorted(
+            set(selected),
+            reverse=True
+        ):
+
+            if 0 <= index < len(data):
+                data.pop(index)
+
+        if not data:
+
+            data = [
+                ["", "", "", "READY", "", ""]
+                for _ in range(INITIAL_ROWS)
+            ]
+
+        self.set_sheet_data(data)
+
+    def clear_input(self):
+
+        if self.app.running:
+            return
+
+        if not messagebox.askyesno(
+            "CLEAR INPUT",
+            f"CLEAR THE {self.direction} CONTACT QUEUE?"
+        ):
+            return
+
+        data = self.get_sheet_data()
+
+        for row in data:
+            row[:] = ["", "", "", "READY", "", ""]
+
+        self.set_sheet_data(data)
+        self.clear_preview()
+
+    # =================================================================
+    # -- CONTACT VALIDATION --
+    # =================================================================
+
+    def collect_rows(self) -> list[SearchRow]:
+
+        rows = []
+
+        for index, values in enumerate(
+            self.get_sheet_data(),
+            1
+        ):
+
+            values = list(values)
+
+            while len(values) < 3:
+                values.append("")
+
+            email = normalize_email(values[0])
+
+            if not safe_text(values[0]):
+                continue
+
+            if not email:
+
+                raise ValueError(
+                    f"ROW {index}: INVALID EMAIL: {values[0]}"
+                )
+
+            start = parse_date(values[1])
+            end = parse_date(values[2])
+
+            if start and end and start > end:
+
+                raise ValueError(
+                    f"ROW {index}: FROM DATE IS AFTER TO DATE."
+                )
+
+            rows.append(
+                SearchRow(
+                    index,
+                    email,
+                    start,
+                    end
+                )
+            )
+
+        return rows
+
+    def reset_queue_status(self):
+
+        data = self.get_sheet_data()
+
+        for row in data:
+
+            while len(row) < 6:
+                row.append("")
+
+            if normalize_email(row[0]):
+
+                row[3] = "QUEUED"
+                row[4] = "0"
+                row[5] = "0"
+
+            else:
+                row[3] = "READY"
+
+        self.set_sheet_data(data)
+
+    def update_found_counts(
+        self,
+        counts: dict[int, int]
+    ):
+
+        data = self.get_sheet_data()
+
+        for row in data:
+
+            while len(row) < 6:
+                row.append("")
+
+            if normalize_email(row[0]):
+                row[4] = "0"
+
+        for row_number, count in counts.items():
+
+            index = row_number - 1
+
+            if 0 <= index < len(data):
+
+                data[index][4] = str(count)
+
+                data[index][3] = (
+                    "PREVIEWED"
+                    if count
+                    else "NO EMAILS FOUND"
+                )
+
+        self.set_sheet_data(data)
+
+    def update_moved_rows(
+        self,
+        row_numbers: list[int]
+    ):
+
+        if not row_numbers:
+            return
+
+        data = self.get_sheet_data()
+
+        for row_number in row_numbers:
+
+            index = row_number - 1
+
+            if 0 <= index < len(data):
+
+                try:
+
+                    data[index][5] = str(
+                        int(data[index][5] or 0) + 1
+                    )
+
+                except Exception:
+                    data[index][5] = "1"
+
+                data[index][3] = "MOVED"
+
+        self.set_sheet_data(data)
+
+    # =================================================================
+    # -- PREVIEW OPERATIONS --
+    # =================================================================
+
+    def clear_preview(self):
+
+        for iid in self.tree.get_children():
+            self.tree.delete(iid)
+
+        self.records.clear()
+        self.preview_by_iid.clear()
+        self.preview_by_entry.clear()
+
+    def populate_preview(
+        self,
+        records: list[MailRecord]
+    ):
+
+        self.clear_preview()
+
+        self.records = records
+
+        for index, record in enumerate(records):
+
+            iid = str(index)
+
+            self.preview_by_iid[iid] = record
+            self.preview_by_entry[record.entry_id] = iid
+
+            self.tree.insert(
+                "",
+                "end",
+                iid=iid,
+                values=(
+                    record.message_date.strftime(
+                        "%Y-%m-%d %H:%M:%S"
+                    ),
+                    record.subject,
+                    record.sender,
+                    record.recipients,
+                    record.source_folder,
+                    record.status,
+                )
+            )
+
+    def select_all_preview(self):
+
+        children = self.tree.get_children()
+
+        if children:
+            self.tree.selection_set(children)
+
+    def mark_preview_item(
+        self,
+        entry_id: str,
+        status: str
+    ):
+
+        iid = self.preview_by_entry.get(entry_id)
+
+        if iid and self.tree.exists(iid):
+
+            values = list(
+                self.tree.item(iid, "values")
+            )
+
+            values[-1] = status
+
+            self.tree.item(
+                iid,
+                values=values
+            )
+
+            if iid in self.preview_by_iid:
+                self.preview_by_iid[iid].status = status
+
+    # =================================================================
+    # -- DATE RANGE --
+    # =================================================================
+
+    def get_date_range(self):
+
+        start = parse_date(
+            self.global_from.get()
+        )
+
+        end = parse_date(
+            self.global_to.get()
+        )
+
+        if start and end and start > end:
+
+            raise ValueError(
+                "GLOBAL FROM DATE IS AFTER TO DATE."
+            )
+
+        return start, end
+
+    # =================================================================
+    # -- PREVIEW --
+    # =================================================================
+
+    def start_preview(self):
+
+        if self.app.running:
+            return
+
+        try:
+
+            store_id = self.app.get_selected_store_id()
+
+            rows = self.collect_rows()
+
+            all_scans = self.all_scans.get()
+
+            if not rows and not all_scans:
+
+                raise ValueError(
+                    "THE CONTACT QUEUE IS EMPTY. "
+                    "ADD CONTACTS OR ENABLE ALL EMAIL SCANS."
+                )
+
+            start, end = self.get_date_range()
+
+            self.reset_queue_status()
+            self.clear_preview()
+
+            self.status.set(
+                "CONNECTING TO OUTLOOK..."
+            )
+
+            self.app.start_scan(
+                self.direction,
+                store_id,
+                rows,
+                all_scans,
+                start,
+                end
+            )
+
+        except Exception as exc:
+
+            messagebox.showerror(
+                "INPUT VALIDATION",
+                str(exc)
+            )
+
+    # =================================================================
+    # -- MOVE SELECTED --
+    # =================================================================
+
+    def move_selected(self):
+
+        if self.app.running:
+            return
+
+        try:
+
+            store_id = self.app.get_selected_store_id()
+
+            destination_path = self.destination.get().strip()
+
+            destination = self.destination_map.get(
+                destination_path
+            )
+
+            if not destination:
+
+                raise ValueError(
+                    "SELECT A DESTINATION FOLDER FIRST."
+                )
+
+            if destination.store_id != store_id:
+
+                raise ValueError(
+                    "DESTINATION STOREID DOES NOT MATCH SELECTED STORE."
+                )
+
+            selected = self.tree.selection()
+
+            if not selected:
+
+                raise ValueError(
+                    "SELECT EMAILS IN THE PREVIEW FIRST."
+                )
+
+            records = [
+                self.preview_by_iid[iid]
+                for iid in selected
+                if iid in self.preview_by_iid
+            ]
+
+            if not records:
+
+                raise ValueError(
+                    "NO VALID EMAILS SELECTED."
+                )
+
+            if not messagebox.askyesno(
+                "CONFIRM MOVE",
+                (
+                    f"DIRECTION: {self.direction}\n"
+                    f"EMAILS SELECTED: {len(records)}\n\n"
+                    f"DESTINATION:\n{destination.path}\n\n"
+                    "MOVE THE SELECTED EMAILS?"
+                )
+            ):
+                return
+
+            self.status.set(
+                "MOVING EMAILS..."
+            )
+
+            self.app.start_move(
+                self.direction,
+                store_id,
+                destination,
+                records
+            )
+
+        except Exception as exc:
+
+            messagebox.showerror(
+                "MOVE VALIDATION",
+                str(exc)
+            )
+
+
+# =====================================================================
+# -- MAIN APPLICATION --
+# -- STORE / EVENT / THREAD MODEL DERIVED FROM 1.3.0 --
+# =====================================================================
+
+class EmailMoverApp:
+
+    def __init__(self, root: tk.Tk):
+
+        self.root = root
+
+        self.root.title(
+            f"{APP_NAME} | v{APP_VERSION}"
+        )
+
+        screen_width = root.winfo_screenwidth()
+        screen_height = root.winfo_screenheight()
+
+        width = min(
+            1450,
+            max(1050, screen_width - 80)
+        )
+
+        height = min(
+            950,
+            max(700, screen_height - 100)
+        )
+
+        root.geometry(
+            f"{width}x{height}"
+        )
+
+        root.minsize(
+            1000,
+            650
+        )
+
+        root.configure(
+            bg=COLORS["background"]
+        )
+
+        self.events = queue.Queue()
+        self.stop_event = threading.Event()
+
+        self.worker: threading.Thread | None = None
+
+        self.running = False
+        self.closing = False
+
+        self.stores: list[StoreInfo] = []
+
+        self.store_display_map: dict[str, str] = {}
+
+        self.selected_store = tk.StringVar()
+
+        self.store_status = tk.StringVar(
+            value="LOADING STORES"
+        )
+
+        self.status_text = tk.StringVar(
+            value="READY"
+        )
+
+        self.progress_text = tk.StringVar(
+            value="FOLDERS: 0 | MESSAGES: 0"
+        )
+
+        self._build_style()
+        self._build_interface()
+
+        self.root.after(
+            100,
+            self._process_events
+        )
+
+        self.root.after(
+            300,
+            self._refresh_stores
+        )
+
+        self.root.protocol(
+            "WM_DELETE_WINDOW",
+            self._on_close
+        )
+
+        logger.info(
+            "%s v%s INITIALIZED | DERIVED FROM EMAIL-LOOKUP 1.3.0",
+            APP_NAME,
+            APP_VERSION
+        )
+
+    # =================================================================
+    # -- STYLE --
+    # =================================================================
+
+    def _build_style(self):
+
+        style = ttk.Style()
+
+        try:
+            style.theme_use("clam")
+        except Exception:
+            pass
+
+        style.configure(
+            "TFrame",
+            background=COLORS["background"]
+        )
+
+        style.configure(
+            "TLabel",
+            background=COLORS["background"],
+            foreground=COLORS["text"]
+        )
+
+        style.configure(
+            "TLabelframe",
+            background=COLORS["background"],
+            bordercolor=COLORS["border"]
+        )
+
+        style.configure(
+            "TLabelframe.Label",
+            background=COLORS["background"],
+            foreground=COLORS["navy"],
+            font=("Segoe UI", 10, "bold")
+        )
+
+        style.configure(
+            "TNotebook",
+            background=COLORS["background"]
+        )
+
+        style.configure(
+            "TNotebook.Tab",
+            font=("Segoe UI", 10, "bold"),
+            padding=(18, 8)
+        )
+
+        style.configure(
+            "Treeview",
+            font=("Segoe UI", 9),
+            rowheight=24
+        )
+
+        style.configure(
+            "Treeview.Heading",
+            font=("Segoe UI", 9, "bold")
+        )
+
+    # =================================================================
+    # -- INTERFACE --
+    # =================================================================
+
+    def _build_interface(self):
+
+        main = ttk.Frame(
+            self.root,
+            padding=12
+        )
+
+        main.pack(
+            fill="both",
+            expand=True
+        )
+
+        # HEADER
+
+        header = tk.Frame(
+            main,
+            bg=COLORS["navy"],
+            padx=16,
+            pady=12
+        )
+
+        header.pack(
+            fill="x",
+            pady=(0, 10)
+        )
+
+        tk.Label(
+            header,
+            text="EMAIL-LOOKUP",
+            font=("Segoe UI", 16, "bold"),
+            fg="white",
+            bg=COLORS["navy"]
+        ).pack(side="left")
+
+        tk.Label(
+            header,
+            text=(
+                f"OUTLOOK EMAIL MOVER | VERSION {APP_VERSION} | "
+                "DERIVED FROM 1.3.0"
+            ),
+            font=("Segoe UI", 9),
+            fg="#D5E5F0",
+            bg=COLORS["navy"]
+        ).pack(side="right")
+
+        # STORE PANEL
+
+        store_panel = ttk.LabelFrame(
+            main,
+            text="OUTLOOK STORE SELECTION",
+            padding=9
+        )
+
+        store_panel.pack(
+            fill="x",
+            pady=(0, 8)
+        )
+
+        ttk.Label(
+            store_panel,
+            text="SELECT STORE",
+            font=("Segoe UI", 10, "bold")
+        ).pack(side="left", padx=(0, 8))
+
+        self.store_combo = ttk.Combobox(
+            store_panel,
+            textvariable=self.selected_store,
+            state="readonly",
+            width=65
+        )
+
+        self.store_combo.pack(
+            side="left",
+            fill="x",
+            expand=True,
+            padx=(0, 8)
+        )
+
+        self.store_combo.bind(
+            "<<ComboboxSelected>>",
+            self._on_store_selected
+        )
+
+        ttk.Button(
+            store_panel,
+            text="REFRESH STORES",
+            command=self._refresh_stores
+        ).pack(side="left", padx=4)
+
+        ttk.Label(
+            store_panel,
+            textvariable=self.store_status,
+            font=("Segoe UI", 9, "bold"),
+            foreground=COLORS["blue"]
+        ).pack(side="right", padx=8)
+
+        # INBOUND / OUTBOUND
+
+        self.notebook = ttk.Notebook(main)
+
+        self.notebook.pack(
+            fill="both",
+            expand=True
+        )
+
+        self.tabs: dict[str, DirectionTab] = {}
+
+        for direction in ("INBOUND", "OUTBOUND"):
+
+            frame = ttk.Frame(
+                self.notebook
+            )
+
+            self.notebook.add(
+                frame,
+                text=direction
+            )
+
+            self.tabs[direction] = DirectionTab(
+                self,
+                frame,
+                direction
+            )
+
+        # STATUS FOOTER
+
+        footer = ttk.Frame(
+            main,
+            padding=(2, 8, 2, 0)
+        )
+
+        footer.pack(
+            fill="x"
+        )
+
+        ttk.Label(
+            footer,
+            textvariable=self.status_text,
+            font=("Segoe UI", 10, "bold")
+        ).pack(side="left")
+
+        ttk.Label(
+            footer,
+            textvariable=self.progress_text,
+            font=("Segoe UI", 9)
+        ).pack(side="right")
+
+        # ACTIVITY LOG
+
+        log_panel = ttk.LabelFrame(
+            main,
+            text="ACTIVITY LOG",
+            padding=8
+        )
+
+        log_panel.pack(
+            fill="x",
+            pady=(6, 0)
+        )
+
+        self.log_text = tk.Text(
+            log_panel,
+            height=5,
+            font=("Consolas", 9),
+            bg="#17212B",
+            fg="#D8E4EC",
+            insertbackground="white",
+            relief="flat",
+            wrap="word",
+            state="disabled"
+        )
+
+        self.log_text.pack(
+            fill="both",
+            expand=True
+        )
+
+        self._log(
+            f"{APP_NAME} v{APP_VERSION} READY."
+        )
+
+        self._log(
+            "DERIVED FROM EMAIL-LOOKUP 1.3.0 | STOREID-STRICT OUTLOOK CONNECTION."
+        )
+
+        self._log(
+            "SELECT A STORE, ENTER CONTACTS IN THE TKSHEET GRID, PREVIEW, THEN MOVE."
+        )
+
+    # =================================================================
+    # -- LOG --
+    # =================================================================
+
+    def _log(self, message: str):
+
+        logger.info(message)
+
+        self.log_text.configure(
+            state="normal"
+        )
+
+        self.log_text.insert(
+            "end",
+            f"{datetime.now():%H:%M:%S} | {message}\n"
+        )
+
+        self.log_text.see("end")
+
+        self.log_text.configure(
+            state="disabled"
+        )
+
+    # =================================================================
+    # -- THREAD MANAGEMENT --
+    # =================================================================
+
+    def _start_worker(
+        self,
+        target,
+        name: str
+    ):
+
+        if self.running:
+            return
+
+        self.stop_event.clear()
+        self.running = True
+
+        self.worker = threading.Thread(
+            target=target,
+            name=name,
+            daemon=True
+        )
+
+        self.worker.start()
+
+    # =================================================================
+    # -- STORE REFRESH --
+    # =================================================================
+
+    def _refresh_stores(self):
+
+        if self.running:
+            return
+
+        previous = self.store_display_map.get(
+            self.selected_store.get()
+        )
+
+        self.status_text.set(
+            "LOADING OUTLOOK STORES..."
+        )
+
+        self._log(
+            "REFRESHING OUTLOOK STORE LIST..."
+        )
+
+        self._start_worker(
+            lambda: self._store_worker(previous),
+            "EMAIL-MOVER-STORE-REFRESH"
+        )
+
+    def _store_worker(self, previous_id):
+
+        try:
+
+            stores = enumerate_outlook_stores()
+
+            self.events.put({
+                "event": "STORES_LOADED",
+                "stores": stores,
+                "previous_id": previous_id
+            })
+
+        except Exception as exc:
+
+            self.events.put({
+                "event": "FATAL",
+                "message": str(exc)
+            })
+
+    def _on_store_selected(self, event=None):
+
+        if self.running:
+            return
+
+        try:
+
+            self.get_selected_store_id()
+
+            self.store_status.set(
+                "STORE SELECTED"
+            )
+
+            self._log(
+                f"SELECTED STORE | {self.selected_store.get()}"
+            )
+
+            self.refresh_folders()
+
+        except Exception as exc:
+
+            self.store_status.set(
+                "INVALID STORE"
+            )
+
+            self._log(
+                f"STORE SELECTION ERROR | {exc}"
+            )
+
+    def get_selected_store_id(self) -> str:
+
+        store_id = self.store_display_map.get(
+            self.selected_store.get()
+        )
+
+        if not store_id:
+
+            raise ValueError(
+                "SELECT A VALID OUTLOOK STORE."
+            )
+
+        return store_id
+
+    # =================================================================
+    # -- FOLDER ENUMERATION --
+    # =================================================================
+
+    def refresh_folders(self):
+
+        if self.running:
+            return
+
+        try:
+            store_id = self.get_selected_store_id()
+
+        except Exception as exc:
+
+            messagebox.showwarning(
+                "SELECT STORE",
+                str(exc)
+            )
+
+            return
+
+        self.status_text.set(
+            "LOADING STORE FOLDERS..."
+        )
+
+        self._start_worker(
+            lambda: self._folder_worker(store_id),
+            "EMAIL-MOVER-FOLDER-REFRESH"
+        )
+
+    def _folder_worker(self, store_id):
+
+        pythoncom.CoInitialize()
+
+        try:
+
+            outlook = win32com.client.Dispatch(
+                "Outlook.Application"
+            )
+
+            namespace = outlook.GetNamespace("MAPI")
+
+            selected_store = None
+
+            stores = namespace.Stores
+
+            for index in range(1, stores.Count + 1):
+
+                store = stores.Item(index)
+
+                if safe_text(store.StoreID) == store_id:
+
+                    selected_store = store
+                    break
+
+            if selected_store is None:
+
+                raise RuntimeError(
+                    "SELECTED OUTLOOK STORE NOT FOUND."
+                )
+
+            root = selected_store.GetRootFolder()
+
+            folders = []
+
+            stack = [(root, "")]
+
+            while stack:
+
+                folder, parent = stack.pop()
+
+                name = safe_text(folder.Name)
+
+                path = (
+                    f"{parent}\\{name}"
+                    if parent
+                    else name
+                )
+
+                entry_id = safe_text(folder.EntryID)
+
+                if entry_id:
+
+                    folders.append(
+                        FolderInfo(
+                            path,
+                            entry_id,
+                            store_id
+                        )
+                    )
+
+                try:
+
+                    children = folder.Folders
+
+                    for index in range(
+                        children.Count,
+                        0,
+                        -1
+                    ):
+
+                        stack.append(
+                            (
+                                children.Item(index),
+                                path
+                            )
+                        )
+
+                except Exception as exc:
+
+                    logger.warning(
+                        "FOLDER ENUMERATION ERROR | %s",
+                        exc
+                    )
+
+            folders.sort(
+                key=lambda item: item.path.lower()
+            )
+
+            self.events.put({
+                "event": "FOLDERS_LOADED",
+                "store_id": store_id,
+                "folders": folders
+            })
+
+        except Exception as exc:
+
+            self.events.put({
+                "event": "FATAL",
+                "message": str(exc)
+            })
+
+        finally:
+            pythoncom.CoUninitialize()
+
+    # =================================================================
+    # -- START SCAN --
+    # =================================================================
+
+    def start_scan(
+        self,
+        direction,
+        store_id,
+        rows,
+        all_scans,
+        global_from,
+        global_to
+    ):
+
+        if self.running:
+            return
+
+        tab = self.tabs[direction]
+
+        data = tab.get_sheet_data()
+
+        for row in rows:
+
+            index = row.row_number - 1
+
+            if 0 <= index < len(data):
+
+                while len(data[index]) < 6:
+                    data[index].append("")
+
+                data[index][3] = "QUEUED"
+                data[index][4] = "0"
+                data[index][5] = "0"
+
+        tab.set_sheet_data(data)
+
+        self.status_text.set(
+            f"{direction}: CONNECTING TO OUTLOOK"
+        )
+
+        self.progress_text.set(
+            "FOLDERS: 0 | MESSAGES: 0"
+        )
+
+        self._log(
+            f"STARTING {direction} SEARCH | CONTACT ROWS: {len(rows)}"
+        )
+
+        self._log(
+            f"SELECTED STORE | {self.selected_store.get()}"
+        )
+
+        self._log(
+            "SEARCH SCOPE | ALL FOLDERS IN SELECTED STORE."
+        )
+
+        self._log(
+            "SEARCH ORDER | GLOBAL NEWEST TO OLDEST."
+        )
+
+        engine = OutlookMoveEngine(
+            self.events,
+            self.stop_event,
+            rows,
+            store_id,
+            direction,
+            all_scans,
+            global_from,
+            global_to
+        )
+
+        self._start_worker(
+            engine.run,
+            f"EMAIL-MOVER-{direction}-WORKER"
+        )
+
+    # =================================================================
+    # -- START MOVE --
+    # =================================================================
+
+    def start_move(
+        self,
+        direction,
+        store_id,
+        destination,
+        records
+    ):
+
+        if self.running:
+            return
+
+        self.status_text.set(
+            f"{direction}: MOVING EMAILS..."
+        )
+
+        self._log(
+            f"MOVE STARTED | {direction} | SELECTED: {len(records)}"
+        )
+
+        self._log(
+            f"DESTINATION | {destination.path}"
+        )
+
+        worker = OutlookMoveWorker(
+            self.events,
+            self.stop_event,
+            store_id,
+            destination,
+            records,
+            direction
+        )
+
+        self._start_worker(
+            worker.run,
+            f"EMAIL-MOVER-{direction}-MOVE"
+        )
+
+    # =================================================================
+    # -- STOP --
+    # =================================================================
+
+    def stop(self):
+
+        if not self.running:
+            return
+
+        self.stop_event.set()
+
+        self.status_text.set(
+            "STOP REQUESTED..."
+        )
+
+        self._log(
+            "STOP REQUESTED BY USER."
+        )
+
+    # =================================================================
+    # -- EVENT PROCESSING --
+    # =================================================================
+
+    def _process_events(self):
+
+        if self.closing:
+            return
+
+        try:
+
+            while True:
+
+                event = self.events.get_nowait()
+
+                name = event.get("event")
+                direction = event.get("direction")
+
+                tab = self.tabs.get(direction)
+
+                if name == "STORES_LOADED":
+
+                    self.running = False
+
+                    stores = event["stores"]
+
+                    self.stores = stores
+                    self.store_display_map.clear()
+
+                    values = []
+
+                    for index, store in enumerate(
+                        stores,
+                        1
+                    ):
+
+                        display = (
+                            f"{index:02d} | {store.display_name}"
+                        )
+
+                        values.append(display)
+
+                        self.store_display_map[display] = (
+                            store.store_id
+                        )
+
+                    self.store_combo["values"] = values
+
+                    selected = None
+                    previous_id = event.get("previous_id")
+
+                    if previous_id:
+
+                        selected = next(
+                            (
+                                name
+                                for name, sid
+                                in self.store_display_map.items()
+                                if sid == previous_id
+                            ),
+                            None
+                        )
+
+                    if selected is None and values:
+                        selected = values[0]
+
+                    self.selected_store.set(
+                        selected or ""
+                    )
+
+                    self.store_status.set(
+                        f"{len(stores)} STORE(S) AVAILABLE"
+                        if stores
+                        else "NO STORES FOUND"
+                    )
+
+                    self.status_text.set("READY")
+
+                    if selected:
+                        self._on_store_selected()
+                    else:
+                        self._log("NO OUTLOOK STORES FOUND.")
+
+                elif name == "FOLDERS_LOADED":
+
+                    self.running = False
+
+                    folders = event["folders"]
+
+                    for direction_tab in self.tabs.values():
+
+                        direction_tab.destination_map = {
+                            folder.path: folder
+                            for folder in folders
+                        }
+
+                        direction_tab.destination_combo["values"] = [
+                            folder.path
+                            for folder in folders
+                        ]
+
+                    self.status_text.set(
+                        f"FOLDERS LOADED: {len(folders)}"
+                    )
+
+                    self._log(
+                        f"STORE FOLDERS LOADED | {len(folders)}"
+                    )
+
+                elif name == "LOG":
+
+                    self._log(
+                        event.get("message", "")
+                    )
+
+                elif name == "FOLDER":
+
+                    self.progress_text.set(
+                        f"FOLDERS: {event['count']} | MESSAGES: 0"
+                    )
+
+                elif name == "SCAN_PROGRESS":
+
+                    self.progress_text.set(
+                        f"FOLDERS: {event['folders']} | "
+                        f"MESSAGES: {event['scanned']}"
+                    )
+
+                elif name == "SCAN_COMPLETE":
+
+                    self.progress_text.set(
+                        f"FOLDERS: {event['folders']} | "
+                        f"MESSAGES: {event['scanned']}"
+                    )
+
+                    self._log(
+                        f"COLLECTION COMPLETE | "
+                        f"FOLDERS: {event['folders']} | "
+                        f"MESSAGES: {event['scanned']}"
+                    )
+
+                elif name == "MATCH_PROGRESS":
+
+                    self.progress_text.set(
+                        f"MATCHING: {event['position']} / "
+                        f"{event['total']} | FOUND: {event['matches']}"
+                    )
+
+                elif name == "PREVIEW_COMPLETE":
+
+                    self.running = False
+
+                    if tab:
+
+                        records = event["records"]
+
+                        tab.populate_preview(records)
+
+                        tab.update_found_counts(
+                            event.get("row_counts", {})
+                        )
+
+                        tab.status.set(
+                            "STOPPED"
+                            if event["stopped"]
+                            else f"PREVIEW: {len(records)} EMAILS"
+                        )
+
+                    self.status_text.set(
+                        f"{direction}: PREVIEW COMPLETE"
+                    )
+
+                    self.progress_text.set(
+                        f"FOLDERS: {event['folders']} | "
+                        f"SCANNED: {event['scanned']} | "
+                        f"MATCHES: {len(event['records'])}"
+                    )
+
+                    self._log(
+                        f"PREVIEW COMPLETE | {direction} | "
+                        f"MATCHES: {len(event['records'])}"
+                    )
+
+                elif name == "MOVE_ITEM":
+
+                    if tab:
+
+                        tab.mark_preview_item(
+                            event["entry_id"],
+                            event["status"]
+                        )
+
+                        if event["status"] == "MOVED":
+
+                            tab.update_moved_rows(
+                                event.get("matched_rows", [])
+                            )
+
+                    self.progress_text.set(
+                        f"MOVED: {event['moved']} / {event['total']}"
+                    )
+
+                    if event.get("message"):
+
+                        self._log(
+                            f"MOVE ERROR | {event['message']}"
+                        )
+
+                elif name == "MOVE_COMPLETE":
+
+                    self.running = False
+
+                    if tab:
+
+                        tab.status.set(
+                            "STOPPED"
+                            if event["stopped"]
+                            else "MOVE COMPLETE"
+                        )
+
+                    self.status_text.set(
+                        f"{direction}: MOVE COMPLETE"
+                    )
+
+                    self.progress_text.set(
+                        f"MOVED: {event['moved']} | "
+                        f"SKIPPED: {event['skipped']} | "
+                        f"ERRORS: {event['errors']}"
+                    )
+
+                    self._log(
+                        f"MOVE COMPLETE | MOVED: {event['moved']} | "
+                        f"SKIPPED: {event['skipped']} | "
+                        f"ERRORS: {event['errors']}"
+                    )
+
+                    messagebox.showinfo(
+                        "MOVE COMPLETE",
+                        (
+                            f"DIRECTION: {direction}\n"
+                            f"MOVED: {event['moved']}\n"
+                            f"SKIPPED: {event['skipped']}\n"
+                            f"ERRORS: {event['errors']}\n"
+                            f"STOPPED: {event['stopped']}"
+                        )
+                    )
+
+                elif name == "FATAL":
+
+                    self.running = False
+
+                    self.status_text.set("FAILED")
+
+                    if tab:
+                        tab.status.set("FAILED")
+
+                    self._log(
+                        f"FATAL ERROR | {event['message']}"
+                    )
+
+                    messagebox.showerror(
+                        "OUTLOOK EMAIL MOVER",
+                        event["message"]
+                    )
+
+                    if self.closing:
+                        self.root.destroy()
+                        return
+
+        except queue.Empty:
+            pass
+
+        if not self.closing:
+
+            self.root.after(
+                100,
+                self._process_events
+            )
+
+    # =================================================================
+    # -- SHUTDOWN --
+    # =================================================================
+
+    def _on_close(self):
+
+        if self.running:
+
+            if not messagebox.askyesno(
+                "EXIT",
+                "A PROCESS IS RUNNING. STOP AND CLOSE WHEN IT FINISHES?"
+            ):
+                return
+
+            self.closing = True
+            self.stop_event.set()
+
+            self.status_text.set(
+                "STOPPING BEFORE EXIT..."
+            )
+
+            self._wait_for_close()
+
+            return
+
+        self.root.destroy()
+
+    def _wait_for_close(self):
+
+        if self.worker and self.worker.is_alive():
+
+            self.root.after(
+                250,
+                self._wait_for_close
+            )
+
+        else:
+            self.root.destroy()
+
+
+# =====================================================================
+# -- ENTRY POINT --
+# =====================================================================
+
+def enable_windows_dpi_awareness():
+
+    try:
+
+        import ctypes
+
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            ctypes.windll.user32.SetProcessDPIAware()
+
+    except Exception:
+        pass
+
+
+def main():
+
+    enable_windows_dpi_awareness()
+
+    root = tk.Tk()
+
+    EmailMoverApp(root)
+
+    root.mainloop()
+
+
+if __name__ == "__main__":
+
+    try:
+        main()
+
+    except KeyboardInterrupt:
+
+        logger.warning(
+            "APPLICATION INTERRUPTED BY USER"
+        )
+
+    except Exception as exc:
+
+        logger.exception(
+            "FATAL APPLICATION ERROR"
+        )
+
+        try:
+
+            root = tk.Tk()
+            root.withdraw()
+
+            messagebox.showerror(
+                "FATAL ERROR",
+                f"{exc}\n\nLOG FILE:\n{LOG_FILE}"
+            )
+
+            root.destroy()
+
+        except Exception:
+
+            print(
+                f"FATAL ERROR: {exc}\nLOG: {LOG_FILE}"
+            )

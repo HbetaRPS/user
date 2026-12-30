@@ -1,0 +1,280 @@
+# GASPAR OS — CONTRACT-FAITHFUL DEVELOPER
+## ACTUALIZACIÓN OUTLOOK URL PDF DOWNLOADER — v1.0.1
+
+### 1. CONTEXTO Y PUNTO DE PARTIDA
+
+Continúa el desarrollo directamente desde el código fuente de `OUTLOOK_URL_PDF_DOWNLOADER.py` v1.0.0, entregado anteriormente en esta conversación.
+
+**IMPORTANTE:** Este Branch parte del mensaje inmediatamente anterior, donde se establecieron los dos cambios solicitados.
+
+No solicites al usuario que vuelva a adjuntar el script si el código está disponible en el historial del Branch. Recupera el código original de la conversación y trabaja sobre él.
+
+No reconstruyas el programa desde cero. No sustituyas su arquitectura por otra implementación. No elimines funcionalidades que ya están funcionando.
+
+La versión actual ha sido probada por el usuario y su funcionamiento general es satisfactorio.
+
+### 2. OBJETIVO
+
+Generar una versión completa y actualizada:
+
+`OUTLOOK_URL_PDF_DOWNLOADER.py`
+
+**VERSION: 1.0.1**
+
+Implementar exclusivamente dos mejoras funcionales prioritarias, conservando el comportamiento existente.
+
+---
+
+### 3. CAMBIO 1 — ORDEN CRONOLÓGICO DE LOS CORREOS
+
+El programa debe comenzar siempre por los correos más recientes.
+
+Regla obligatoria:
+
+`ReceivedTime DESCENDING`
+
+Esto significa:
+
+1. Obtener los mensajes disponibles en la carpeta o ámbito configurado.
+2. Leer la fecha real de recepción de cada mensaje mediante Outlook COM.
+3. Ordenar los mensajes por fecha de recepción, de más reciente a más antiguo.
+4. Procesar primero el mensaje más reciente.
+5. Continuar progresivamente hacia los mensajes anteriores.
+
+Consideraciones:
+
+- No confiar en el orden natural devuelto por Outlook.
+- No confundir fecha de envío, fecha de modificación o fecha de descarga con `ReceivedTime`.
+- Los mensajes sin fecha válida deben ubicarse al final.
+- Mantener la identificación única de los correos.
+- Evitar procesamientos duplicados.
+- Preservar los mecanismos existentes de reanudación, registro y trazabilidad.
+- Los nuevos correos deben tener prioridad sobre los pendientes más antiguos, sin perder los trabajos previamente registrados.
+
+La prioridad cronológica debe aplicarse de manera consistente tanto en la carga inicial como en las nuevas rondas de procesamiento.
+
+### 4. CAMBIO 2 — MÚLTIPLES VISORES PDF EN UNA MISMA URL SUMAC
+
+#### Problema observado
+
+El usuario proporcionó una captura real de una notificación de SUMAC.
+
+Una misma página URL contiene dos visores PDF independientes:
+
+**VISOR 1**
+- Nombre visible: DOCUMENTO PRINCIPAL.
+- Identificador propio.
+- Archivo PDF propio.
+- Navegación y páginas independientes.
+
+**VISOR 2**
+- Nombre visible: ORDEN.
+- Identificador propio.
+- Archivo PDF propio.
+- Navegación y páginas independientes.
+
+En el ejemplo, ambos documentos tienen cuatro páginas.
+
+La página contenedora es la misma, pero los documentos son diferentes.
+
+#### Comportamiento obligatorio
+
+El descargador debe detectar y procesar todos los visores PDF independientes presentes en una misma página.
+
+No debe asumir que:
+
+- Una URL equivale a un único PDF.
+- El primer PDF encontrado representa todos los documentos.
+- Dos visores que comparten una página contienen el mismo archivo.
+- Descargar el primer documento significa completar la notificación.
+
+#### Detección
+
+Inspeccionar la estructura real de la página utilizando Playwright.
+
+Identificar los visores y sus recursos asociados, considerando los mecanismos que realmente utilice la página:
+
+- `iframe`
+- `embed`
+- `object`
+- PDF.js y sus recursos.
+- URLs internas de documentos.
+- Identificadores de documentos.
+- Endpoints de descarga.
+- Respuestas de red asociadas a cada visor.
+
+No depender exclusivamente de selectores genéricos ni de nombres de elementos.
+
+Si el visor utiliza una arquitectura diferente, investigar su funcionamiento antes de declarar que no existe otro documento.
+
+#### Asociación de documentos
+
+Cada visor debe tener una identidad independiente.
+
+Crear una relación inequívoca entre:
+
+- URL de la notificación.
+- Nombre o título del documento.
+- Identificador del visor.
+- URL o endpoint del documento.
+- Respuesta de red correspondiente.
+- Archivo PDF descargado.
+- Resultado de validación.
+
+La asociación debe impedir que la respuesta PDF del primer visor sea atribuida al segundo.
+
+#### Orden de procesamiento
+
+Cuando sea posible determinarlo, respetar el orden visual de la página:
+
+1. DOCUMENTO PRINCIPAL.
+2. ORDEN.
+3. Otros documentos adicionales, siguiendo su orden visual.
+
+No limitar la implementación a estos dos nombres. La solución debe admitir dos o más visores independientes.
+
+#### Descarga
+
+Cada visor debe producir un resultado independiente.
+
+Para cada documento:
+
+1. Identificar el recurso.
+2. Ejecutar el mecanismo de descarga apropiado.
+3. Capturar el archivo correspondiente.
+4. Verificar que sea un PDF válido.
+5. Comprobar que no esté vacío o incompleto.
+6. Calcular SHA-256.
+7. Registrar el nombre, identificador, origen y resultado.
+8. Evitar duplicados sin confundir documentos diferentes.
+
+Si un visor falla, continuar con los demás.
+
+Un fallo parcial no debe provocar que toda la notificación se marque como completada.
+
+La notificación solo puede considerarse completamente procesada cuando todos los visores detectados hayan alcanzado un resultado terminal válido conforme a las reglas del programa.
+
+### 5. EXCEL MAESTRO Y TRAZABILIDAD
+
+Inspeccionar el formato existente antes de modificarlo.
+
+Conservar las hojas, columnas, formatos y registros existentes.
+
+Incorporar la identificación individual de cada documento cuando sea necesario.
+
+Debe ser posible determinar:
+
+- Qué correo originó el trabajo.
+- Qué URL fue procesada.
+- Cuántos visores se detectaron.
+- Cuántos documentos se descargaron.
+- Qué documento corresponde a cada archivo.
+- Qué documentos fallaron.
+- Cuáles necesitan reintento.
+- Cuáles se completaron correctamente.
+
+No sobrescribir el registro de un documento con el resultado de otro.
+
+Las modificaciones al Excel maestro deben preservar los datos anteriores.
+
+### 6. REGLAS DE CONSERVACIÓN
+
+Está prohibido:
+
+- Reescribir el programa completo sin necesidad.
+- Eliminar la interfaz existente.
+- Cambiar innecesariamente los controles de usuario.
+- Modificar la configuración de Chrome persistente.
+- Cambiar los tiempos de espera del contrato sin justificación.
+- Eliminar mecanismos de recuperación.
+- Eliminar diagnósticos.
+- Cambiar los directorios de salida sin necesidad.
+- Sustituir Playwright por Selenium u otra tecnología.
+- Cambiar Outlook COM por otro mecanismo.
+- Introducir procesamiento paralelo que pueda generar conflictos con Chrome.
+- Eliminar funcionalidades existentes para simplificar la implementación.
+
+Mantener el procesamiento secuencial cuando el diseño original lo requiera.
+
+Conservar los contratos y comportamientos que ya funcionan.
+
+### 7. PROTOCOLO DE DESARROLLO Y VERIFICACIÓN
+
+Antes de modificar el código:
+
+1. Recuperar la versión original del Branch.
+2. Leer el programa completo.
+3. Identificar sus componentes y flujo real.
+4. Revisar el contrato técnico Playwright utilizado.
+5. Localizar los puntos exactos donde se controla el orden de correos y la descarga de documentos.
+6. Identificar los riesgos de regresión.
+
+Después de implementar:
+
+**A. VALIDACIÓN ESTÁTICA**
+- Compilar con `py_compile`.
+- Revisar imports.
+- Revisar referencias y funciones.
+- Revisar nombres y rutas.
+- Comprobar consistencia de las estructuras de datos.
+
+**B. COMPATIBILIDAD**
+- Verificar las versiones instaladas.
+- Comprobar las firmas de las APIs utilizadas.
+- Verificar compatibilidad con Python y Playwright del entorno.
+- No inventar métodos ni propiedades.
+
+**C. PRUEBAS FUNCIONALES**
+- Verificar que el correo más reciente se procese primero.
+- Verificar el orden cuando existen fechas iguales.
+- Verificar mensajes sin fecha válida.
+- Simular una URL con dos visores PDF.
+- Confirmar que cada visor produce un archivo independiente.
+- Confirmar que un fallo en un visor no impide descargar el otro.
+- Confirmar que los reintentos no generan duplicados.
+- Confirmar que el Excel refleja ambos documentos.
+
+**D. PRUEBA REAL**
+Cuando el entorno lo permita, probar con Outlook Classic, Chrome persistente y una página SUMAC real.
+
+No declarar una prueba aprobada si solamente se inspeccionó el código.
+
+Distinguir claramente entre pruebas ejecutadas, aprobadas y pendientes.
+
+### 8. ENTREGA
+
+Entregar el programa completo:
+
+`OUTLOOK_URL_PDF_DOWNLOADER.py`
+
+Versión 1.0.1.
+
+La entrega debe incluir:
+
+1. Código completo, no fragmentos.
+2. Encabezado de identificación del programa y versión.
+3. Descripción breve de los cambios.
+4. Resumen de los componentes conservados.
+5. Validaciones ejecutadas y sus resultados.
+6. Limitaciones o pruebas pendientes.
+7. Instrucciones de ejecución, únicamente si cambiaron.
+
+No entregar instrucciones del tipo «busca esta función y reemplázala por este fragmento».
+
+No solicitar al usuario que complete manualmente modificaciones que pueden integrarse directamente.
+
+### 9. CRITERIO DE ACEPTACIÓN FINAL
+
+La actualización será satisfactoria cuando se cumplan simultáneamente estas condiciones:
+
+- El programa sigue funcionando como la versión 1.0.0.
+- Los correos se procesan siempre desde el más reciente al más antiguo.
+- Una misma URL SUMAC puede producir dos o más documentos PDF independientes.
+- Cada PDF queda correctamente asociado a su visor.
+- Los errores individuales no destruyen los resultados exitosos.
+- La trazabilidad refleja cada documento.
+- No existen regresiones en las funciones anteriores.
+
+**INSTRUCCIÓN FINAL AL DESARROLLADOR:**
+
+Trabaja sobre la versión funcional original recuperada del historial de este Branch. Implementa los dos cambios solicitados, verifica el resultado y entrega directamente el programa completo actualizado. No detengas el trabajo para volver a preguntar por archivos que ya forman parte del contexto recuperable de esta conversación.

@@ -1,0 +1,3215 @@
+
+# =============================================================================
+# SCRIPT NAME:        excel-link-attachment-downloader.py
+# SCRIPT VERSION:     2.2.0
+# PROJECT:            GASPAR OS
+#
+# PURPOSE:
+#   Download original PDF attachments from URLs listed in an Excel workbook.
+#
+# EXCEL:
+#   Worksheet: HYPERLINKS
+#
+#   Required header:
+#       URL
+#
+#   Optional headers:
+#       Subject CASO ID
+#       CASO CIVIL
+#       Archivo
+#
+# DOWNLOAD ENGINE:
+#   - Based on the tested PDF Link Attachment Downloader v5.
+#   - Open links in visible Google Chrome.
+#   - Search Download controls in the page and every accessible frame.
+#   - Capture real Playwright browser download events.
+#   - Capture and validate original PDF network responses.
+#   - Manual fallback using NEXT LINK and FINISH DIAGNOSTIC.
+#   - No silent Print-to-PDF substitution.
+#
+# PROCESSING RULES:
+#   - URL is the ONLY field required to process a row.
+#   - Subject CASO ID is optional.
+#   - CASO CIVIL is optional.
+#   - Archivo is optional PDF tracing metadata.
+#   - Archivo is NEVER a download path or destination.
+#   - The Excel workbook is NOT modified.
+#
+# OUTPUT:
+#   - PDFs saved in the selected output directory.
+#   - Filename: timestamp + Subject CASO ID + CASO CIVIL.
+#   - Archivo metadata written to PDF Subject and Keywords.
+#   - Original PDF appearance preserved.
+#   - Separate network, interaction, and download logs.
+#
+# GUI:
+#   CustomTkinter | Light / Dark / System
+#
+# DEPENDENCIES:
+#   customtkinter
+#   openpyxl
+#   pymupdf
+#   playwright
+#
+# =============================================================================
+
+
+# === IMPORTS ===
+
+import csv
+import json
+import os
+import re
+import queue
+import threading
+import traceback
+import time
+
+from pathlib import Path
+from datetime import datetime
+from urllib.parse import (
+    parse_qsl,
+    urlencode,
+    urlparse,
+    urlunparse,
+)
+
+import customtkinter as ctk
+
+from tkinter import filedialog, messagebox
+
+from openpyxl import load_workbook
+
+import pymupdf
+
+from playwright.sync_api import (
+    sync_playwright,
+    TimeoutError as PlaywrightTimeoutError,
+)
+
+
+# === CONFIGURATION ===
+
+SCRIPT_NAME = "excel-link-attachment-downloader.py"
+SCRIPT_VERSION = "2.2.0"
+
+APP_TITLE = "PDF LINK ATTACHMENT DOWNLOADER"
+
+PRIMARY = "#245A81"
+PRIMARY_HOVER = "#193F5C"
+
+MIN_WIDTH = 950
+MIN_HEIGHT = 700
+
+BROWSER_TIMEOUT = 30000
+PAGE_TIMEOUT = 45000
+
+AUTOMATIC_CLICK_TIMEOUT_MS = 2000
+DOWNLOAD_WAIT_MS = 1800
+MANUAL_POLL_MS = 200
+
+PAGE_SETTLE_TIME_MS = 1500
+MANUAL_DIAGNOSTIC = True
+CAPTURE_SCREENSHOTS = True
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+PROFILE_DIR = (
+    SCRIPT_DIR
+    / "_excel_link_downloader_chrome_profile"
+)
+
+CHROMIUM_PROFILE_DIR = (
+    SCRIPT_DIR
+    / "_excel_link_downloader_chromium_profile"
+)
+
+SETTINGS_FILE = (
+    SCRIPT_DIR
+    / "_excel_link_downloader_settings.json"
+)
+
+REQUIRED_HEADERS = [
+    "URL",
+]
+
+OPTIONAL_HEADERS = [
+    "SUBJECT CASO ID",
+    "CASO CIVIL",
+    "ARCHIVO",
+]
+
+DOWNLOAD_TERMS = re.compile(
+    r"\b(download|descargar|descarga|save|guardar|"
+    r"download\s+pdf|descargar\s+pdf)\b",
+    re.IGNORECASE,
+)
+
+PRINT_TERMS = re.compile(
+    r"\b(print|imprimir|print\s+pdf|imprimir\s+pdf)\b",
+    re.IGNORECASE,
+)
+
+PDF_SIGNATURE = b"%PDF-"
+
+CSV_DOWNLOAD_FIELDS = [
+    "Timestamp",
+    "Excel Row",
+    "Original URL",
+    "URL Type",
+    "Status",
+    "Saved File",
+    "Suggested Filename",
+    "Details",
+]
+
+CSV_NETWORK_FIELDS = [
+    "Timestamp",
+    "Excel Row",
+    "URL Type",
+    "Event",
+    "Method",
+    "URL",
+    "Status Code",
+    "Resource Type",
+    "Details",
+]
+
+CSV_INTERACTION_FIELDS = [
+    "Timestamp",
+    "Excel Row",
+    "URL Type",
+    "Event",
+    "URL",
+    "Details",
+]
+
+
+# === OPTIONAL SETTINGS ===
+
+def load_settings():
+
+    try:
+
+        if SETTINGS_FILE.exists():
+
+            with SETTINGS_FILE.open(
+                "r",
+                encoding="utf-8",
+            ) as file:
+
+                return json.load(file)
+
+    except Exception:
+        pass
+
+    return {}
+
+
+def save_settings(data):
+
+    try:
+
+        with SETTINGS_FILE.open(
+            "w",
+            encoding="utf-8",
+        ) as file:
+
+            json.dump(
+                data,
+                file,
+                indent=4,
+            )
+
+    except Exception:
+        pass
+
+
+# === GENERAL UTILITIES ===
+
+def timestamp():
+
+    return datetime.now().astimezone().isoformat(
+        timespec="seconds"
+    )
+
+
+def safe_url(url):
+
+    """
+    Redact query values and fragments in diagnostic logs.
+    The original URL is retained in memory for navigation.
+    """
+
+    try:
+
+        parsed = urlparse(url)
+
+        safe_query = [
+            (key, "[REDACTED]")
+            for key, _value in parse_qsl(
+                parsed.query,
+                keep_blank_values=True,
+            )
+        ]
+
+        return urlunparse((
+            parsed.scheme,
+            parsed.netloc,
+            parsed.path,
+            parsed.params,
+            urlencode(safe_query),
+            "",
+        ))
+
+    except Exception:
+
+        return "[URL REDACTED]"
+
+
+def normalize_header(value):
+
+    if value is None:
+        return ""
+
+    return " ".join(
+        str(value).strip().upper().split()
+    )
+
+
+def clean_text(value):
+
+    if value is None:
+        return ""
+
+    return str(value).strip()
+
+
+def sanitize_filename(value):
+
+    value = clean_text(value)
+
+    value = re.sub(
+        r'[<>:"/\\|?*\x00-\x1F]',
+        "_",
+        value,
+    )
+
+    value = re.sub(
+        r"\s+",
+        " ",
+        value,
+    )
+
+    return value.strip(" ._-")[:100]
+
+
+def valid_url(value):
+
+    if not value:
+        return False
+
+    try:
+
+        parsed = urlparse(str(value).strip())
+
+        return (
+            parsed.scheme.lower() in ("http", "https")
+            and bool(parsed.netloc)
+        )
+
+    except Exception:
+
+        return False
+
+
+def classify_url(url):
+
+    try:
+
+        parsed = urlparse(url)
+        path = parsed.path
+
+        if path.endswith("/notificationviewer.html"):
+            return "SUMAC_NOTIFICATION_LOWERCASE"
+
+        if path.endswith("/notificationViewer.html"):
+            return "SUMAC_NOTIFICATION_CAMELCASE"
+
+        if (
+            parsed.hostname
+            and parsed.hostname.casefold()
+            == "unired.ramajudicial.pr"
+            and path.rstrip("/").casefold()
+            == "/lawyernotificationauthentication"
+        ):
+            return "UNIRED_DI"
+
+        if (
+            parsed.hostname
+            and parsed.hostname.casefold()
+            == "tribunalelectronico.poderjudicial.pr"
+        ):
+            return "SUMAC_OTHER"
+
+        if (
+            parsed.hostname
+            and parsed.hostname.casefold()
+            == "unired.ramajudicial.pr"
+        ):
+            return "UNIRED_OTHER"
+
+        return "OTHER"
+
+    except Exception:
+
+        return "OTHER"
+
+
+# === EXCEL HELPERS ===
+
+def get_header_map(worksheet):
+
+    header_map = {}
+
+    for column in range(
+        1,
+        worksheet.max_column + 1,
+    ):
+
+        value = worksheet.cell(
+            row=1,
+            column=column,
+        ).value
+
+        header = normalize_header(value)
+
+        if header:
+            header_map[header] = column
+
+    missing = [
+        header
+        for header in REQUIRED_HEADERS
+        if header not in header_map
+    ]
+
+    if missing:
+
+        raise ValueError(
+            "Missing required Excel headers:\n\n"
+            + "\n".join(
+                f"• {item}"
+                for item in missing
+            )
+        )
+
+    return header_map
+
+
+def get_cell_value(
+    worksheet,
+    row,
+    header_map,
+    header,
+):
+
+    column = header_map.get(
+        normalize_header(header)
+    )
+
+    if not column:
+        return ""
+
+    return clean_text(
+        worksheet.cell(
+            row=row,
+            column=column,
+        ).value
+    )
+
+
+def get_row_url(
+    worksheet,
+    row,
+    header_map,
+):
+
+    column = header_map["URL"]
+
+    cell = worksheet.cell(
+        row=row,
+        column=column,
+    )
+
+    if cell.hyperlink and cell.hyperlink.target:
+
+        value = str(
+            cell.hyperlink.target
+        ).strip()
+
+        if valid_url(value):
+            return value
+
+    value = clean_text(cell.value)
+
+    if valid_url(value):
+        return value
+
+    return ""
+
+
+# === PDF VALIDATION ===
+
+def is_valid_pdf(path):
+
+    path = Path(path)
+
+    try:
+
+        if not path.is_file():
+            return False
+
+        if path.stat().st_size < 8:
+            return False
+
+        with path.open("rb") as file:
+
+            if file.read(5) != PDF_SIGNATURE:
+                return False
+
+        with pymupdf.open(path) as document:
+
+            return (
+                not document.is_encrypted
+                and document.page_count > 0
+            )
+
+    except Exception:
+
+        return False
+
+
+def validate_pdf_bytes(data):
+
+    if not data or not data.startswith(PDF_SIGNATURE):
+        return False
+
+    try:
+
+        with pymupdf.open(
+            stream=data,
+            filetype="pdf",
+        ) as document:
+
+            return (
+                not document.is_encrypted
+                and document.page_count > 0
+            )
+
+    except Exception:
+
+        return False
+
+
+# === PDF METADATA ===
+
+def apply_pdf_metadata(
+    source_path,
+    destination_path,
+    tracing_value,
+):
+
+    source_path = Path(source_path)
+    destination_path = Path(destination_path)
+
+    with pymupdf.open(source_path) as document:
+
+        metadata = dict(
+            document.metadata or {}
+        )
+
+        if tracing_value:
+
+            metadata["subject"] = tracing_value
+
+            existing_keywords = clean_text(
+                metadata.get("keywords", "")
+            )
+
+            trace_keyword = (
+                f"GASPAR_TRACE: {tracing_value}"
+            )
+
+            if trace_keyword not in existing_keywords:
+
+                if existing_keywords:
+
+                    metadata["keywords"] = (
+                        existing_keywords
+                        + "; "
+                        + trace_keyword
+                    )
+
+                else:
+
+                    metadata["keywords"] = trace_keyword
+
+        document.set_metadata(metadata)
+
+        document.save(
+            destination_path,
+            garbage=3,
+            deflate=True,
+            encryption=pymupdf.PDF_ENCRYPT_KEEP,
+        )
+
+    if not is_valid_pdf(destination_path):
+
+        raise ValueError(
+            "The resulting PDF failed validation."
+        )
+
+
+# === OUTPUT FILENAME ===
+
+def build_output_filename(
+    subject_caso_id,
+    caso_civil,
+):
+
+    file_timestamp = datetime.now().strftime(
+        "%Y-%m-%d-%H-%M-%S"
+    )
+
+    parts = [file_timestamp]
+
+    subject = sanitize_filename(
+        subject_caso_id
+    )
+
+    civil = sanitize_filename(
+        caso_civil
+    )
+
+    if subject:
+        parts.append(subject)
+
+    if civil:
+        parts.append(civil)
+
+    return "_".join(parts) + ".pdf"
+
+
+def unique_output_path(
+    output_dir,
+    filename,
+):
+
+    candidate = Path(output_dir) / filename
+
+    if not candidate.exists():
+        return candidate
+
+    counter = 2
+
+    while True:
+
+        alternative = candidate.with_name(
+            f"{candidate.stem}_{counter}{candidate.suffix}"
+        )
+
+        if not alternative.exists():
+            return alternative
+
+        counter += 1
+
+
+# === CSV LOGGING ===
+
+def append_csv(path, fields, row):
+
+    path = Path(path)
+
+    path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    exists = (
+        path.exists()
+        and path.stat().st_size > 0
+    )
+
+    with path.open(
+        "a",
+        newline="",
+        encoding="utf-8-sig",
+    ) as file:
+
+        writer = csv.DictWriter(
+            file,
+            fieldnames=fields,
+            extrasaction="ignore",
+        )
+
+        if not exists:
+            writer.writeheader()
+
+        writer.writerow(row)
+
+
+# === OPERATION LOGGER ===
+
+class OperationLogger:
+
+    def __init__(self, callback):
+
+        self.callback = callback
+
+    def write(self, level, message):
+
+        stamp = datetime.now().strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+
+        self.callback(
+            level,
+            f"[{stamp}] [{level}] {message}",
+        )
+
+
+# === BROWSER ENGINE ===
+
+class BrowserEngine:
+
+    def __init__(
+        self,
+        logger,
+        output_dir,
+        events,
+        next_event,
+        finish_event,
+        stop_event,
+    ):
+
+        self.logger = logger
+        self.output_dir = Path(output_dir)
+        self.events = events
+
+        self.next_event = next_event
+        self.finish_event = finish_event
+        self.stop_event = stop_event
+
+        self.playwright = None
+        self.context = None
+        self.page = None
+
+        self.downloads = []
+        self.responses = []
+
+        self.saved_temp_files = []
+        self.seen_downloads = set()
+        self.attached_pages = set()
+
+        self.current_job = None
+        self.current_paths = None
+
+    # --------------------------------------------------------
+    # START BROWSER
+    # --------------------------------------------------------
+
+    def start(self):
+
+        self.logger.write(
+            "INFO",
+            "INITIALIZING PLAYWRIGHT",
+        )
+
+        self.playwright = sync_playwright().start()
+
+        self.logger.write(
+            "INFO",
+            "LOCATING GOOGLE CHROME",
+        )
+
+        try:
+
+            self.context = (
+                self.playwright.chromium.launch_persistent_context(
+                    user_data_dir=str(PROFILE_DIR),
+                    channel="chrome",
+                    headless=False,
+                    accept_downloads=True,
+                    downloads_path=str(self.output_dir),
+                    timeout=BROWSER_TIMEOUT,
+                    args=[
+                        "--start-maximized",
+                        "--disable-popup-blocking",
+                    ],
+                    no_viewport=True,
+                )
+            )
+
+            self.logger.write(
+                "SUCCESS",
+                "GOOGLE CHROME STARTED",
+            )
+
+        except Exception as chrome_error:
+
+            self.logger.write(
+                "WARNING",
+                f"GOOGLE CHROME STARTUP FAILED: {chrome_error}",
+            )
+
+            self.logger.write(
+                "INFO",
+                "TRYING PLAYWRIGHT CHROMIUM",
+            )
+
+            self.context = (
+                self.playwright.chromium.launch_persistent_context(
+                    user_data_dir=str(CHROMIUM_PROFILE_DIR),
+                    headless=False,
+                    accept_downloads=True,
+                    downloads_path=str(self.output_dir),
+                    timeout=BROWSER_TIMEOUT,
+                    args=[
+                        "--start-maximized",
+                    ],
+                    no_viewport=True,
+                )
+            )
+
+        self.context.set_default_timeout(
+            BROWSER_TIMEOUT
+        )
+
+        self.context.set_default_navigation_timeout(
+            PAGE_TIMEOUT
+        )
+
+        self.context.on(
+            "page",
+            self._attach_page,
+        )
+
+        self.context.on(
+            "request",
+            self._on_request,
+        )
+
+        self.context.on(
+            "response",
+            self._on_response,
+        )
+
+        self.context.on(
+            "requestfailed",
+            self._on_request_failed,
+        )
+
+        self.logger.write(
+            "SUCCESS",
+            "BROWSER READY",
+        )
+
+    # --------------------------------------------------------
+    # ACTIVE JOB
+    # --------------------------------------------------------
+
+    def set_job(
+        self,
+        row_number,
+        original_url,
+        link_type,
+        temp_path,
+        paths,
+    ):
+
+        self.current_job = {
+            "row": row_number,
+            "url": original_url,
+            "type": link_type,
+            "temp_path": Path(temp_path),
+        }
+
+        self.current_paths = paths
+
+        self.downloads.clear()
+        self.responses.clear()
+        self.saved_temp_files.clear()
+        self.seen_downloads.clear()
+
+    def _job_value(self, key, default=""):
+
+        if not self.current_job:
+            return default
+
+        return self.current_job.get(
+            key,
+            default,
+        )
+
+    # --------------------------------------------------------
+    # PAGE ATTACHMENT
+    # --------------------------------------------------------
+
+    def _attach_page(self, page):
+
+        identity = id(page)
+
+        if identity in self.attached_pages:
+            return
+
+        self.attached_pages.add(identity)
+
+        page.on(
+            "download",
+            self._on_download,
+        )
+
+        page.on(
+            "console",
+            lambda message: self._on_console(
+                page,
+                message,
+            ),
+        )
+
+        page.on(
+            "framenavigated",
+            lambda frame: self._on_frame_navigated(
+                frame,
+            ),
+        )
+
+    # --------------------------------------------------------
+    # NETWORK LOGGING
+    # --------------------------------------------------------
+
+    def _network_event(
+        self,
+        event,
+        method="",
+        url="",
+        status_code="",
+        resource_type="",
+        details="",
+    ):
+
+        if not self.current_job or not self.current_paths:
+            return
+
+        append_csv(
+            self.current_paths["network"],
+            CSV_NETWORK_FIELDS,
+            {
+                "Timestamp": timestamp(),
+                "Excel Row": self._job_value("row"),
+                "URL Type": self._job_value("type"),
+                "Event": event,
+                "Method": method,
+                "URL": safe_url(url) if url else "",
+                "Status Code": status_code,
+                "Resource Type": resource_type,
+                "Details": details,
+            },
+        )
+
+    def _interaction_event(
+        self,
+        event,
+        url="",
+        details="",
+    ):
+
+        if not self.current_job or not self.current_paths:
+            return
+
+        append_csv(
+            self.current_paths["interaction"],
+            CSV_INTERACTION_FIELDS,
+            {
+                "Timestamp": timestamp(),
+                "Excel Row": self._job_value("row"),
+                "URL Type": self._job_value("type"),
+                "Event": event,
+                "URL": safe_url(url) if url else "",
+                "Details": details,
+            },
+        )
+
+    def _on_request(self, request):
+
+        try:
+
+            self._network_event(
+                "REQUEST",
+                method=request.method,
+                url=request.url,
+                resource_type=request.resource_type,
+            )
+
+        except Exception:
+            pass
+
+    def _on_response(self, response):
+
+        try:
+
+            self.responses.append(response)
+
+            self._network_event(
+                "RESPONSE",
+                method=response.request.method,
+                url=response.url,
+                status_code=response.status,
+                resource_type=response.request.resource_type,
+            )
+
+        except Exception:
+            pass
+
+    def _on_request_failed(self, request):
+
+        try:
+
+            self._network_event(
+                "REQUEST_FAILED",
+                method=request.method,
+                url=request.url,
+                resource_type=request.resource_type,
+                details=request.failure or "",
+            )
+
+        except Exception:
+            pass
+
+    # --------------------------------------------------------
+    # INTERACTION DIAGNOSTICS
+    # --------------------------------------------------------
+
+    def _on_console(self, page, message):
+
+        try:
+
+            text = message.text
+
+            if not text.startswith("__PDF_DIAG__:"):
+                return
+
+            self._interaction_event(
+                "PAGE_INTERACTION",
+                url=page.url,
+                details=text[len("__PDF_DIAG__:"):],
+            )
+
+        except Exception:
+            pass
+
+    def _on_frame_navigated(self, frame):
+
+        try:
+
+            self._interaction_event(
+                "FRAME_NAVIGATED",
+                url=frame.url,
+                details="Frame navigation observed.",
+            )
+
+        except Exception:
+            pass
+
+    def _install_page_diagnostics(self, page):
+
+        try:
+
+            page.add_init_script("""
+                (() => {
+                    if (window.__pdfDiagInstalled) return;
+
+                    window.__pdfDiagInstalled = true;
+
+                    document.addEventListener("click", (event) => {
+                        const element = event.target &&
+                            event.target.closest &&
+                            event.target.closest(
+                                "button, a, [role='button'], " +
+                                "input[type='button'], " +
+                                "input[type='submit']"
+                            );
+
+                        if (!element) return;
+
+                        const label = (
+                            element.getAttribute("aria-label") ||
+                            element.getAttribute("title") ||
+                            element.innerText ||
+                            element.textContent ||
+                            element.tagName ||
+                            ""
+                        ).trim().replace(/\\s+/g, " ").slice(0, 160);
+
+                        const payload = {
+                            tag: element.tagName,
+                            label: label,
+                            href: element.href || "",
+                            role: element.getAttribute("role") || ""
+                        };
+
+                        console.info(
+                            "__PDF_DIAG__:" + JSON.stringify(payload)
+                        );
+                    }, true);
+                })();
+            """)
+
+        except Exception:
+            pass
+
+    # --------------------------------------------------------
+    # DOWNLOAD CAPTURE
+    # --------------------------------------------------------
+
+    def _on_download(self, download):
+
+        if not self.current_job:
+            return
+
+        identity = id(download)
+
+        if identity in self.seen_downloads:
+            return
+
+        self.seen_downloads.add(identity)
+
+        suggested = ""
+
+        try:
+            suggested = download.suggested_filename or ""
+        except Exception:
+            pass
+
+        temp_path = self._job_value("temp_path")
+
+        try:
+
+            temp_path.parent.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
+
+            if temp_path.exists():
+                temp_path.unlink()
+
+            download.save_as(
+                str(temp_path)
+            )
+
+            if not is_valid_pdf(temp_path):
+
+                temp_path.unlink(missing_ok=True)
+
+                self.logger.write(
+                    "WARNING",
+                    f"DOWNLOAD DETECTED BUT INVALID PDF: {suggested}",
+                )
+
+                self._interaction_event(
+                    "INVALID_DOWNLOAD",
+                    url=self._job_value("url"),
+                    details=suggested,
+                )
+
+                return
+
+            self.saved_temp_files.append(
+                temp_path
+            )
+
+            self.logger.write(
+                "SUCCESS",
+                f"VALID BROWSER DOWNLOAD CAPTURED: {suggested}",
+            )
+
+            self._interaction_event(
+                "DOWNLOAD_CAPTURED",
+                url=self._job_value("url"),
+                details=f"Suggested filename: {suggested}",
+            )
+
+        except Exception as error:
+
+            self.logger.write(
+                "WARNING",
+                f"DOWNLOAD SAVE ERROR: {error}",
+            )
+
+            self._interaction_event(
+                "DOWNLOAD_SAVE_ERROR",
+                url=self._job_value("url"),
+                details=str(error),
+            )
+
+    # --------------------------------------------------------
+    # PDF RESPONSE CAPTURE
+    # --------------------------------------------------------
+
+    def _capture_pdf_response(self):
+
+        if not self.current_job:
+            return None
+
+        temp_path = self._job_value("temp_path")
+
+        for response in reversed(self.responses):
+
+            try:
+
+                content_type = response.headers.get(
+                    "content-type",
+                    "",
+                ).lower()
+
+                response_url = response.url.lower()
+
+                if (
+                    "pdf" not in content_type
+                    and not response_url.split("?")[0].endswith(".pdf")
+                ):
+                    continue
+
+                body = response.body()
+
+                if not validate_pdf_bytes(body):
+                    continue
+
+                temp_path.parent.mkdir(
+                    parents=True,
+                    exist_ok=True,
+                )
+
+                with temp_path.open("wb") as file:
+                    file.write(body)
+
+                if is_valid_pdf(temp_path):
+
+                    self.saved_temp_files.append(
+                        temp_path
+                    )
+
+                    self.logger.write(
+                        "SUCCESS",
+                        "ORIGINAL PDF CAPTURED FROM NETWORK RESPONSE",
+                    )
+
+                    self._interaction_event(
+                        "PDF_RESPONSE_CAPTURED",
+                        url=response.url,
+                        details=f"Bytes captured: {len(body)}",
+                    )
+
+                    return temp_path
+
+            except Exception:
+                continue
+
+        return None
+
+    def _get_valid_capture(self):
+
+        for path in reversed(self.saved_temp_files):
+
+            if is_valid_pdf(path):
+                return path
+
+        return self._capture_pdf_response()
+
+    # --------------------------------------------------------
+    # BUTTON DISCOVERY
+    # --------------------------------------------------------
+
+    def _find_buttons(self, page, pattern):
+
+        """
+        Search visible HTML controls in the main page and every
+        accessible frame. This is the tested v5 discovery strategy.
+        """
+
+        selector = (
+            "button, a, [role='button'], "
+            "input[type='button'], input[type='submit']"
+        )
+
+        matches = []
+        seen = set()
+
+        for frame in list(page.frames):
+
+            try:
+
+                locator = frame.locator(selector)
+
+                count = min(
+                    locator.count(),
+                    250,
+                )
+
+                for index in range(count):
+
+                    element = locator.nth(index)
+
+                    try:
+
+                        if not element.is_visible(timeout=250):
+                            continue
+
+                        label = element.evaluate(
+                            """el => (
+                                el.getAttribute('aria-label') ||
+                                el.getAttribute('title') ||
+                                el.innerText ||
+                                el.textContent ||
+                                el.value ||
+                                ''
+                            ).trim().replace(/\\s+/g, ' ').slice(0, 160)"""
+                        )
+
+                        label = (label or "").strip()
+
+                        if not pattern.search(label):
+                            continue
+
+                        identity = (
+                            frame.url,
+                            index,
+                            label.casefold(),
+                        )
+
+                        if identity in seen:
+                            continue
+
+                        seen.add(identity)
+
+                        matches.append({
+                            "frame": frame,
+                            "index": index,
+                            "label": label,
+                            "url": frame.url,
+                        })
+
+                    except Exception:
+                        continue
+
+            except Exception:
+                continue
+
+        return matches
+
+    # --------------------------------------------------------
+    # AUTOMATIC BUTTON ATTEMPT
+    # --------------------------------------------------------
+
+    def _attempt_button_group(
+        self,
+        page,
+        candidates,
+        button_kind,
+    ):
+
+        for candidate in candidates:
+
+            if self.finish_event.is_set():
+                break
+
+            if self.stop_event.is_set():
+                break
+
+            label = candidate["label"]
+
+            self._interaction_event(
+                "AUTOMATIC_BUTTON_ATTEMPT",
+                url=candidate.get("url", ""),
+                details=f"{button_kind}: {label}",
+            )
+
+            try:
+
+                frame = candidate["frame"]
+
+                if frame.is_detached():
+                    continue
+
+                selector = (
+                    "button, a, [role='button'], "
+                    "input[type='button'], input[type='submit']"
+                )
+
+                locator = frame.locator(
+                    selector
+                ).nth(
+                    candidate["index"]
+                )
+
+                locator.click(
+                    timeout=AUTOMATIC_CLICK_TIMEOUT_MS,
+                    no_wait_after=True,
+                )
+
+                page.wait_for_timeout(
+                    DOWNLOAD_WAIT_MS
+                )
+
+                result = self._get_valid_capture()
+
+                if result:
+                    return True
+
+            except Exception as error:
+
+                self._network_event(
+                    "BUTTON_CLICK_ERROR",
+                    url=candidate.get("url", ""),
+                    details=f"{label}: {error}",
+                )
+
+        return self._get_valid_capture() is not None
+
+    # --------------------------------------------------------
+    # SCREENSHOTS
+    # --------------------------------------------------------
+
+    def _screenshot(
+        self,
+        page,
+        label,
+    ):
+
+        if not CAPTURE_SCREENSHOTS:
+            return
+
+        if page.is_closed():
+            return
+
+        try:
+
+            directory = self.current_paths["screenshots"]
+
+            directory.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
+
+            source_name = sanitize_filename(
+                self.current_job.get("source_name", "source")
+            ) or "source"
+
+            name = (
+                f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_"
+                f"row_{self._job_value('row')}_"
+                f"{source_name}_{label}.png"
+            )
+
+            page.screenshot(
+                path=str(directory / name),
+                full_page=False,
+                timeout=5000,
+            )
+
+        except Exception:
+            pass
+
+    # --------------------------------------------------------
+    # MANUAL FALLBACK
+    # --------------------------------------------------------
+
+    def _manual_window(self, page):
+
+        self.events.put((
+            "manual_controls",
+            True,
+        ))
+
+        self.events.put((
+            "status",
+            "MANUAL DIAGNOSTIC — USE ADOBE DOWNLOAD, THEN NEXT LINK",
+        ))
+
+        self.logger.write(
+            "WARNING",
+            "AUTOMATIC DOWNLOAD DID NOT PRODUCE A VALID PDF.",
+        )
+
+        self.logger.write(
+            "INFO",
+            "CHROME WILL REMAIN OPEN FOR MANUAL DOWNLOAD.",
+        )
+
+        self.logger.write(
+            "INFO",
+            "USE THE ADOBE VIEWER DOWNLOAD BUTTON, THEN SELECT NEXT LINK.",
+        )
+
+        self._interaction_event(
+            "MANUAL_WINDOW_START",
+            url=page.url if not page.is_closed() else self._job_value("url"),
+            details=(
+                "Manual fallback enabled. Use the viewer Download control, "
+                "then select NEXT LINK."
+            ),
+        )
+
+        self.next_event.clear()
+
+        while not self.next_event.is_set():
+
+            if self.finish_event.is_set():
+                break
+
+            if self.stop_event.is_set():
+                break
+
+            if page.is_closed():
+                break
+
+            try:
+
+                page.wait_for_timeout(
+                    MANUAL_POLL_MS
+                )
+
+            except Exception:
+                break
+
+        self.events.put((
+            "manual_controls",
+            False,
+        ))
+
+        self._interaction_event(
+            "MANUAL_WINDOW_END",
+            url=page.url if not page.is_closed() else self._job_value("url"),
+            details=(
+                f"Valid PDFs captured: "
+                f"{len(self.saved_temp_files)}"
+            ),
+        )
+
+    # --------------------------------------------------------
+    # PROCESS ONE URL
+    # --------------------------------------------------------
+
+    def download_pdf(
+        self,
+        row_number,
+        source_name,
+        url,
+        temp_path,
+        paths,
+    ):
+
+        link_type = classify_url(url)
+
+        self.set_job(
+            row_number,
+            url,
+            link_type,
+            temp_path,
+            paths,
+        )
+
+        self.current_job["source_name"] = source_name
+
+        self.logger.write(
+            "INFO",
+            f"OPENING ROW {row_number}: {link_type}",
+        )
+
+        self.logger.write(
+            "INFO",
+            f"URL: {safe_url(url)}",
+        )
+
+        self._interaction_event(
+            "URL_OPEN",
+            url=url,
+            details="Opening source link in visible Chrome.",
+        )
+
+        page = self.context.new_page()
+
+        self.page = page
+
+        self._attach_page(page)
+        self._install_page_diagnostics(page)
+
+        try:
+
+            try:
+
+                page.goto(
+                    url,
+                    wait_until="domcontentloaded",
+                    timeout=PAGE_TIMEOUT,
+                )
+
+            except PlaywrightTimeoutError:
+
+                self.logger.write(
+                    "WARNING",
+                    "PAGE NAVIGATION TIMEOUT; CHECKING VIEWER ANYWAY.",
+                )
+
+            except Exception as error:
+
+                self.logger.write(
+                    "WARNING",
+                    f"NAVIGATION WARNING: {error}",
+                )
+
+            try:
+
+                page.wait_for_load_state(
+                    "networkidle",
+                    timeout=6000,
+                )
+
+            except Exception:
+                pass
+
+            page.wait_for_timeout(
+                PAGE_SETTLE_TIME_MS
+            )
+
+            self._screenshot(
+                page,
+                "INITIAL",
+            )
+
+            # ------------------------------------------------
+            # DIRECT PDF RESPONSE
+            # ------------------------------------------------
+
+            result = self._get_valid_capture()
+
+            if result:
+                return result
+
+            # ------------------------------------------------
+            # AUTOMATIC DOWNLOAD FIRST
+            # ------------------------------------------------
+
+            download_buttons = self._find_buttons(
+                page,
+                DOWNLOAD_TERMS,
+            )
+
+            self.logger.write(
+                "INFO",
+                f"DOWNLOAD CONTROLS FOUND: {len(download_buttons)}",
+            )
+
+            self._interaction_event(
+                "BUTTON_SCAN",
+                url=page.url,
+                details=(
+                    f"Download controls found: "
+                    f"{len(download_buttons)}"
+                ),
+            )
+
+            auto_success = self._attempt_button_group(
+                page,
+                download_buttons,
+                "DOWNLOAD",
+            )
+
+            if auto_success:
+
+                self.logger.write(
+                    "SUCCESS",
+                    "AUTOMATIC DOWNLOAD CAPTURED.",
+                )
+
+                return self._get_valid_capture()
+
+            # ------------------------------------------------
+            # NO PRINT-TO-PDF FALLBACK
+            # ------------------------------------------------
+
+            print_buttons = self._find_buttons(
+                page,
+                PRINT_TERMS,
+            )
+
+            self.logger.write(
+                "INFO",
+                f"PRINT CONTROLS FOUND: {len(print_buttons)}",
+            )
+
+            self.logger.write(
+                "WARNING",
+                "NO ORIGINAL PDF DOWNLOAD DETECTED.",
+            )
+
+            self.logger.write(
+                "INFO",
+                "PRINT-TO-PDF IS DISABLED TO AVOID SAVING THE WEB PAGE.",
+            )
+
+            # ------------------------------------------------
+            # MANUAL FALLBACK
+            # ------------------------------------------------
+
+            self._screenshot(
+                page,
+                "BEFORE_MANUAL",
+            )
+
+            if MANUAL_DIAGNOSTIC:
+
+                self._manual_window(page)
+
+            result = self._get_valid_capture()
+
+            if result:
+
+                self.logger.write(
+                    "SUCCESS",
+                    "MANUAL BROWSER DOWNLOAD CAPTURED.",
+                )
+
+                self._screenshot(
+                    page,
+                    "AFTER_MANUAL",
+                )
+
+                return result
+
+            self._screenshot(
+                page,
+                "AFTER_MANUAL",
+            )
+
+            return None
+
+        finally:
+
+            self.events.put((
+                "manual_controls",
+                False,
+            ))
+
+            # Keep the browser context alive for subsequent rows.
+            try:
+
+                if not page.is_closed():
+                    page.close()
+
+            except Exception:
+                pass
+
+    # --------------------------------------------------------
+    # CLOSE BROWSER
+    # --------------------------------------------------------
+
+    def close(self):
+
+        try:
+
+            if self.context:
+                self.context.close()
+
+        except Exception:
+            pass
+
+        try:
+
+            if self.playwright:
+                self.playwright.stop()
+
+        except Exception:
+            pass
+
+
+# === MAIN APPLICATION ===
+
+class ExcelPDFDownloader(ctk.CTk):
+
+    def __init__(self):
+
+        super().__init__()
+
+        self.title(APP_TITLE)
+
+        self.geometry("1100x780")
+        self.minsize(
+            MIN_WIDTH,
+            MIN_HEIGHT,
+        )
+
+        self.settings = load_settings()
+
+        self.ui_queue = queue.Queue()
+
+        self.running = False
+        self.worker = None
+
+        self.stop_event = threading.Event()
+        self.next_event = threading.Event()
+        self.finish_event = threading.Event()
+
+        self.excel_path = ctk.StringVar(
+            value=self.settings.get("excel_path", "")
+        )
+
+        self.output_path = ctk.StringVar(
+            value=self.settings.get("output_path", "")
+        )
+
+        self.appearance = ctk.StringVar(
+            value=self.settings.get("appearance", "System")
+        )
+
+        ctk.set_appearance_mode(
+            self.appearance.get()
+        )
+
+        ctk.set_default_color_theme("blue")
+
+        self._build_interface()
+
+        self.after(
+            100,
+            self._process_ui_queue,
+        )
+
+        self._log(
+            "INFO",
+            f"SCRIPT: {SCRIPT_NAME} | VERSION: {SCRIPT_VERSION}",
+        )
+
+        self._log(
+            "INFO",
+            "READY. SELECT AN EXCEL WORKBOOK AND OUTPUT DIRECTORY.",
+        )
+
+    # === INTERFACE ===
+
+    def _build_interface(self):
+
+        self.grid_columnconfigure(
+            0,
+            weight=1,
+        )
+
+        self.grid_rowconfigure(
+            4,
+            weight=1,
+        )
+
+        # ----------------------------------------------------
+        # HEADER
+        # ----------------------------------------------------
+
+        header = ctk.CTkFrame(
+            self,
+            corner_radius=10,
+        )
+
+        header.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=18,
+            pady=(18, 10),
+        )
+
+        header.grid_columnconfigure(
+            0,
+            weight=1,
+        )
+
+        title_frame = ctk.CTkFrame(
+            header,
+            fg_color="transparent",
+        )
+
+        title_frame.grid(
+            row=0,
+            column=0,
+            sticky="w",
+            padx=18,
+            pady=12,
+        )
+
+        ctk.CTkLabel(
+            title_frame,
+            text="PDF LINK ATTACHMENT DOWNLOADER",
+            font=("Segoe UI", 16, "bold"),
+        ).pack(anchor="w")
+
+        ctk.CTkLabel(
+            title_frame,
+            text=f"Excel URL Processor  |  v{SCRIPT_VERSION}",
+            font=("Segoe UI", 10),
+        ).pack(anchor="w")
+
+        appearance_frame = ctk.CTkFrame(
+            header,
+            fg_color="transparent",
+        )
+
+        appearance_frame.grid(
+            row=0,
+            column=1,
+            padx=18,
+        )
+
+        ctk.CTkLabel(
+            appearance_frame,
+            text="APPEARANCE",
+            font=("Segoe UI", 10, "bold"),
+        ).pack(anchor="w")
+
+        self.appearance_menu = ctk.CTkOptionMenu(
+            appearance_frame,
+            values=["Light", "Dark", "System"],
+            variable=self.appearance,
+            command=self._change_appearance,
+            width=125,
+            height=30,
+        )
+
+        self.appearance_menu.pack(
+            anchor="e",
+        )
+
+        # ----------------------------------------------------
+        # MAIN ACTIONS
+        # ----------------------------------------------------
+
+        actions = ctk.CTkFrame(
+            self,
+            fg_color="transparent",
+        )
+
+        actions.grid(
+            row=1,
+            column=0,
+            sticky="ew",
+            padx=18,
+            pady=(0, 10),
+        )
+
+        for column in range(4):
+            actions.grid_columnconfigure(
+                column,
+                weight=1,
+            )
+
+        self.start_button = ctk.CTkButton(
+            actions,
+            text="START",
+            height=42,
+            font=("Segoe UI", 12, "bold"),
+            fg_color=PRIMARY,
+            hover_color=PRIMARY_HOVER,
+            command=self.start_processing,
+        )
+
+        self.start_button.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=(0, 5),
+        )
+
+        self.stop_button = ctk.CTkButton(
+            actions,
+            text="STOP",
+            height=42,
+            font=("Segoe UI", 12, "bold"),
+            fg_color="#A93226",
+            hover_color="#7B241C",
+            command=self.stop_processing,
+            state="disabled",
+        )
+
+        self.stop_button.grid(
+            row=0,
+            column=1,
+            sticky="ew",
+            padx=5,
+        )
+
+        self.next_button = ctk.CTkButton(
+            actions,
+            text="NEXT LINK",
+            height=42,
+            font=("Segoe UI", 12, "bold"),
+            fg_color="#566573",
+            hover_color="#34495E",
+            command=self.next_link,
+            state="disabled",
+        )
+
+        self.next_button.grid(
+            row=0,
+            column=2,
+            sticky="ew",
+            padx=5,
+        )
+
+        self.finish_button = ctk.CTkButton(
+            actions,
+            text="FINISH DIAGNOSTIC",
+            height=42,
+            font=("Segoe UI", 11, "bold"),
+            fg_color="#7D3C98",
+            hover_color="#633974",
+            command=self.finish_diagnostic,
+            state="disabled",
+        )
+
+        self.finish_button.grid(
+            row=0,
+            column=3,
+            sticky="ew",
+            padx=(5, 0),
+        )
+
+        # ----------------------------------------------------
+        # FILE SELECTION
+        # ----------------------------------------------------
+
+        files = ctk.CTkFrame(
+            self,
+            corner_radius=10,
+        )
+
+        files.grid(
+            row=2,
+            column=0,
+            sticky="ew",
+            padx=18,
+            pady=(0, 10),
+        )
+
+        files.grid_columnconfigure(
+            0,
+            weight=1,
+        )
+
+        ctk.CTkLabel(
+            files,
+            text="EXCEL WORKBOOK",
+            font=("Segoe UI", 11, "bold"),
+        ).grid(
+            row=0,
+            column=0,
+            sticky="w",
+            padx=14,
+            pady=(12, 4),
+        )
+
+        excel_row = ctk.CTkFrame(
+            files,
+            fg_color="transparent",
+        )
+
+        excel_row.grid(
+            row=1,
+            column=0,
+            sticky="ew",
+            padx=14,
+            pady=(0, 10),
+        )
+
+        excel_row.grid_columnconfigure(
+            0,
+            weight=1,
+        )
+
+        self.excel_entry = ctk.CTkEntry(
+            excel_row,
+            textvariable=self.excel_path,
+            height=34,
+        )
+
+        self.excel_entry.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=(0, 8),
+        )
+
+        ctk.CTkButton(
+            excel_row,
+            text="BROWSE",
+            width=100,
+            height=34,
+            command=self.browse_excel,
+        ).grid(
+            row=0,
+            column=1,
+        )
+
+        ctk.CTkLabel(
+            files,
+            text="PDF OUTPUT DIRECTORY",
+            font=("Segoe UI", 11, "bold"),
+        ).grid(
+            row=2,
+            column=0,
+            sticky="w",
+            padx=14,
+            pady=(0, 4),
+        )
+
+        output_row = ctk.CTkFrame(
+            files,
+            fg_color="transparent",
+        )
+
+        output_row.grid(
+            row=3,
+            column=0,
+            sticky="ew",
+            padx=14,
+            pady=(0, 12),
+        )
+
+        output_row.grid_columnconfigure(
+            0,
+            weight=1,
+        )
+
+        self.output_entry = ctk.CTkEntry(
+            output_row,
+            textvariable=self.output_path,
+            height=34,
+        )
+
+        self.output_entry.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=(0, 8),
+        )
+
+        ctk.CTkButton(
+            output_row,
+            text="BROWSE",
+            width=100,
+            height=34,
+            command=self.browse_output,
+        ).grid(
+            row=0,
+            column=1,
+        )
+
+        # ----------------------------------------------------
+        # OPERATION PANEL
+        # ----------------------------------------------------
+
+        operation = ctk.CTkFrame(
+            self,
+            corner_radius=10,
+        )
+
+        operation.grid(
+            row=4,
+            column=0,
+            sticky="nsew",
+            padx=18,
+            pady=(0, 10),
+        )
+
+        operation.grid_columnconfigure(
+            0,
+            weight=1,
+        )
+
+        operation.grid_rowconfigure(
+            2,
+            weight=1,
+        )
+
+        operation_header = ctk.CTkFrame(
+            operation,
+            fg_color="transparent",
+        )
+
+        operation_header.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=14,
+            pady=(12, 5),
+        )
+
+        operation_header.grid_columnconfigure(
+            0,
+            weight=1,
+        )
+
+        ctk.CTkLabel(
+            operation_header,
+            text="OPERATION LOG",
+            font=("Segoe UI", 12, "bold"),
+        ).grid(
+            row=0,
+            column=0,
+            sticky="w",
+        )
+
+        self.status_label = ctk.CTkLabel(
+            operation_header,
+            text="READY",
+            font=("Segoe UI", 10, "bold"),
+        )
+
+        self.status_label.grid(
+            row=0,
+            column=1,
+            sticky="e",
+        )
+
+        self.progress = ctk.CTkProgressBar(
+            operation,
+            height=8,
+        )
+
+        self.progress.grid(
+            row=1,
+            column=0,
+            sticky="ew",
+            padx=14,
+            pady=(5, 10),
+        )
+
+        self.progress.set(0)
+
+        self.log_text = ctk.CTkTextbox(
+            operation,
+            font=("Consolas", 10),
+            wrap="word",
+            corner_radius=8,
+        )
+
+        self.log_text.grid(
+            row=2,
+            column=0,
+            sticky="nsew",
+            padx=14,
+            pady=(0, 14),
+        )
+
+        self.log_text.configure(
+            state="disabled",
+        )
+
+        # ----------------------------------------------------
+        # FOOTER
+        # ----------------------------------------------------
+
+        ctk.CTkLabel(
+            self,
+            text=(
+                "GASPAR OS  |  PDF DOWNLOAD ENGINE"
+                "  |  EXCEL WORKBOOK REMAINS UNCHANGED"
+            ),
+            font=("Segoe UI", 9),
+        ).grid(
+            row=5,
+            column=0,
+            pady=(0, 12),
+        )
+
+    # === APPEARANCE ===
+
+    def _change_appearance(self, value):
+
+        ctk.set_appearance_mode(value)
+
+        self.settings["appearance"] = value
+
+        save_settings(self.settings)
+
+    # === FILE SELECTION ===
+
+    def browse_excel(self):
+
+        path = filedialog.askopenfilename(
+            title="Select Excel workbook",
+            filetypes=[
+                ("Excel Workbooks", "*.xlsx *.xlsm"),
+                ("All Files", "*.*"),
+            ],
+        )
+
+        if path:
+
+            self.excel_path.set(path)
+
+            self.settings["excel_path"] = path
+
+            save_settings(self.settings)
+
+    def browse_output(self):
+
+        path = filedialog.askdirectory(
+            title="Select PDF output directory",
+        )
+
+        if path:
+
+            self.output_path.set(path)
+
+            self.settings["output_path"] = path
+
+            save_settings(self.settings)
+
+    # === UI QUEUE ===
+
+    def _log(self, level, message):
+
+        self.ui_queue.put((
+            "log",
+            level,
+            message,
+        ))
+
+    def _set_status(self, message):
+
+        self.ui_queue.put((
+            "status",
+            message,
+        ))
+
+    def _set_progress(self, value):
+
+        self.ui_queue.put((
+            "progress",
+            value,
+        ))
+
+    def _process_ui_queue(self):
+
+        try:
+
+            while True:
+
+                item = self.ui_queue.get_nowait()
+
+                kind = item[0]
+
+                if kind == "log":
+
+                    self._append_log(
+                        item[1],
+                        item[2],
+                    )
+
+                elif kind == "status":
+
+                    self.status_label.configure(
+                        text=item[1],
+                    )
+
+                elif kind == "progress":
+
+                    self.progress.set(
+                        item[1],
+                    )
+
+                elif kind == "manual_controls":
+
+                    state = (
+                        "normal"
+                        if item[1]
+                        else "disabled"
+                    )
+
+                    self.next_button.configure(
+                        state=state,
+                    )
+
+                    self.finish_button.configure(
+                        state=state,
+                    )
+
+                elif kind == "finished":
+
+                    self._finish_ui(
+                        item[1],
+                    )
+
+        except queue.Empty:
+            pass
+
+        except Exception as error:
+
+            print(
+                "UI QUEUE ERROR:",
+                error,
+            )
+
+        finally:
+
+            self.after(
+                100,
+                self._process_ui_queue,
+            )
+
+    # === APPEND LOG ===
+
+    def _append_log(self, level, message):
+
+        tag = level.upper()
+
+        colors = {
+            "INFO": "#245A81",
+            "SUCCESS": "#238636",
+            "WARNING": "#B7791F",
+            "ERROR": "#C0392B",
+        }
+
+        color = colors.get(
+            tag,
+            "gray50",
+        )
+
+        self.log_text.tag_config(
+            tag,
+            foreground=color,
+        )
+
+        self.log_text.configure(
+            state="normal",
+        )
+
+        self.log_text.insert(
+            "end",
+            f"{message}\n",
+            tag,
+        )
+
+        self.log_text.see("end")
+
+        self.log_text.configure(
+            state="disabled",
+        )
+
+    # === START ===
+
+    def start_processing(self):
+
+        if self.running:
+            return
+
+        excel = Path(
+            self.excel_path.get().strip()
+        )
+
+        output = Path(
+            self.output_path.get().strip()
+        )
+
+        if not excel.is_file():
+
+            messagebox.showerror(
+                "Missing Excel workbook",
+                "Select a valid Excel workbook.",
+            )
+
+            return
+
+        if excel.suffix.lower() not in (
+            ".xlsx",
+            ".xlsm",
+        ):
+
+            messagebox.showerror(
+                "Invalid workbook",
+                "Select an .xlsx or .xlsm workbook.",
+            )
+
+            return
+
+        if not output.exists():
+
+            try:
+
+                output.mkdir(
+                    parents=True,
+                    exist_ok=True,
+                )
+
+            except Exception as error:
+
+                messagebox.showerror(
+                    "Output directory error",
+                    str(error),
+                )
+
+                return
+
+        self.settings["excel_path"] = str(excel)
+        self.settings["output_path"] = str(output)
+
+        save_settings(self.settings)
+
+        self.stop_event.clear()
+        self.next_event.clear()
+        self.finish_event.clear()
+
+        self.running = True
+
+        self.start_button.configure(
+            state="disabled",
+        )
+
+        self.stop_button.configure(
+            state="normal",
+        )
+
+        self.next_button.configure(
+            state="disabled",
+        )
+
+        self.finish_button.configure(
+            state="disabled",
+        )
+
+        self.progress.set(0)
+
+        self._set_status(
+            "INITIALIZING",
+        )
+
+        self.worker = threading.Thread(
+            target=self._worker_main,
+            args=(
+                excel,
+                output,
+            ),
+            daemon=True,
+        )
+
+        self.worker.start()
+
+    # === STOP ===
+
+    def stop_processing(self):
+
+        if not self.running:
+            return
+
+        self.stop_event.set()
+        self.next_event.set()
+
+        self._log(
+            "WARNING",
+            "STOP REQUESTED. CURRENT LINK WILL BE FINISHED.",
+        )
+
+        self._set_status(
+            "STOPPING AFTER CURRENT LINK",
+        )
+
+    # === MANUAL CONTROLS ===
+
+    def next_link(self):
+
+        if not self.running:
+            return
+
+        self.next_event.set()
+
+        self._log(
+            "INFO",
+            "NEXT LINK REQUESTED.",
+        )
+
+    def finish_diagnostic(self):
+
+        if not self.running:
+            return
+
+        self.finish_event.set()
+        self.next_event.set()
+
+        self._log(
+            "WARNING",
+            "FINISH DIAGNOSTIC REQUESTED.",
+        )
+
+        self._set_status(
+            "FINISHING DIAGNOSTIC",
+        )
+
+    # === DIAGNOSTIC PATHS ===
+
+    def _diagnostic_paths(self, output_dir):
+
+        diagnostic_dir = (
+            Path(output_dir)
+            / "_diagnostics"
+        )
+
+        screenshot_dir = (
+            diagnostic_dir
+            / "screenshots"
+        )
+
+        diagnostic_dir.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        return {
+            "downloads": (
+                Path(output_dir)
+                / "download_log.csv"
+            ),
+            "technical": (
+                Path(output_dir)
+                / "technical_log.txt"
+            ),
+            "network": (
+                diagnostic_dir
+                / "network_log.csv"
+            ),
+            "interaction": (
+                diagnostic_dir
+                / "interaction_log.csv"
+            ),
+            "screenshots": screenshot_dir,
+        }
+
+    def _write_technical(
+        self,
+        paths,
+        message,
+    ):
+
+        try:
+
+            with paths["technical"].open(
+                "a",
+                encoding="utf-8",
+            ) as file:
+
+                file.write(
+                    f"[{timestamp()}] {message}\n"
+                )
+
+        except Exception:
+            pass
+
+    # === WORKER ===
+
+    def _worker_main(
+        self,
+        excel_path,
+        output_dir,
+    ):
+
+        logger = OperationLogger(
+            self._log,
+        )
+
+        paths = self._diagnostic_paths(
+            output_dir,
+        )
+
+        browser = None
+        workbook = None
+
+        processed = 0
+        downloaded = 0
+        skipped = 0
+        errors = 0
+        total = 0
+
+        try:
+
+            logger.write(
+                "INFO",
+                f"SCRIPT: {SCRIPT_NAME} | VERSION: {SCRIPT_VERSION}",
+            )
+
+            logger.write(
+                "INFO",
+                f"EXCEL: {excel_path}",
+            )
+
+            logger.write(
+                "INFO",
+                f"OUTPUT: {output_dir}",
+            )
+
+            logger.write(
+                "INFO",
+                "DOWNLOAD ENGINE: TESTED PDF LINK ATTACHMENT DOWNLOADER V5",
+            )
+
+            # ------------------------------------------------
+            # OPEN EXCEL
+            # ------------------------------------------------
+
+            self._set_status(
+                "OPENING EXCEL",
+            )
+
+            logger.write(
+                "INFO",
+                "OPENING EXCEL WORKBOOK",
+            )
+
+            workbook = load_workbook(
+                excel_path,
+                read_only=False,
+                data_only=False,
+            )
+
+            if "HYPERLINKS" not in workbook.sheetnames:
+
+                raise ValueError(
+                    "Worksheet 'HYPERLINKS' was not found."
+                )
+
+            worksheet = workbook["HYPERLINKS"]
+
+            header_map = get_header_map(
+                worksheet,
+            )
+
+            logger.write(
+                "SUCCESS",
+                "EXCEL HEADERS VALIDATED",
+            )
+
+            logger.write(
+                "INFO",
+                "AVAILABLE HEADERS: "
+                + ", ".join(header_map.keys()),
+            )
+
+            for header in OPTIONAL_HEADERS:
+
+                if header not in header_map:
+
+                    logger.write(
+                        "WARNING",
+                        f"OPTIONAL HEADER NOT FOUND: {header}",
+                    )
+
+            # ------------------------------------------------
+            # COLLECT VALID URL ROWS
+            # ------------------------------------------------
+
+            self._set_status(
+                "VALIDATING HYPERLINKS",
+            )
+
+            rows = []
+
+            for row_number in range(
+                2,
+                worksheet.max_row + 1,
+            ):
+
+                if self.stop_event.is_set():
+                    break
+
+                url = get_row_url(
+                    worksheet,
+                    row_number,
+                    header_map,
+                )
+
+                if not url:
+
+                    skipped += 1
+                    continue
+
+                subject_caso_id = get_cell_value(
+                    worksheet,
+                    row_number,
+                    header_map,
+                    "Subject CASO ID",
+                )
+
+                caso_civil = get_cell_value(
+                    worksheet,
+                    row_number,
+                    header_map,
+                    "CASO CIVIL",
+                )
+
+                archivo_metadata = get_cell_value(
+                    worksheet,
+                    row_number,
+                    header_map,
+                    "Archivo",
+                )
+
+                rows.append({
+                    "row": row_number,
+                    "url": url,
+                    "subject_caso_id": subject_caso_id,
+                    "caso_civil": caso_civil,
+                    "archivo": archivo_metadata,
+                })
+
+            total = len(rows)
+
+            logger.write(
+                "SUCCESS",
+                f"VALID URL ROWS FOUND: {total}",
+            )
+
+            logger.write(
+                "INFO",
+                f"ROWS WITHOUT VALID URL: {skipped}",
+            )
+
+            if not total:
+
+                logger.write(
+                    "WARNING",
+                    "NO VALID URLS FOUND.",
+                )
+
+                return
+
+            # ------------------------------------------------
+            # START BROWSER
+            # ------------------------------------------------
+
+            if self.stop_event.is_set():
+                return
+
+            self._set_status(
+                "STARTING CHROME",
+            )
+
+            browser = BrowserEngine(
+                logger=logger,
+                output_dir=output_dir,
+                events=self.ui_queue,
+                next_event=self.next_event,
+                finish_event=self.finish_event,
+                stop_event=self.stop_event,
+            )
+
+            browser.start()
+
+            # ------------------------------------------------
+            # PROCESS EXCEL ROWS
+            # ------------------------------------------------
+
+            for index, item in enumerate(
+                rows,
+                start=1,
+            ):
+
+                if self.stop_event.is_set():
+                    break
+
+                if self.finish_event.is_set():
+                    break
+
+                row_number = item["row"]
+
+                self._set_status(
+                    f"PROCESSING ROW {row_number}",
+                )
+
+                self._set_progress(
+                    (index - 1) / total,
+                )
+
+                logger.write(
+                    "INFO",
+                    f"PROCESSING ROW {row_number} ({index}/{total})",
+                )
+
+                filename = build_output_filename(
+                    item["subject_caso_id"],
+                    item["caso_civil"],
+                )
+
+                destination = unique_output_path(
+                    output_dir,
+                    filename,
+                )
+
+                temp_dir = (
+                    Path(output_dir)
+                    / "_gaspar_temp"
+                )
+
+                temp_dir.mkdir(
+                    parents=True,
+                    exist_ok=True,
+                )
+
+                temp_path = (
+                    temp_dir
+                    / (
+                        f"row_{row_number}_"
+                        f"{threading.get_ident()}.pdf"
+                    )
+                )
+
+                processed += 1
+
+                try:
+
+                    temp_path.unlink(
+                        missing_ok=True,
+                    )
+
+                    result = browser.download_pdf(
+                        row_number=row_number,
+                        source_name=excel_path.stem,
+                        url=item["url"],
+                        temp_path=temp_path,
+                        paths=paths,
+                    )
+
+                    if not result:
+
+                        errors += 1
+
+                        logger.write(
+                            "ERROR",
+                            f"NO VALID PDF CAPTURED FOR ROW {row_number}.",
+                        )
+
+                        append_csv(
+                            paths["downloads"],
+                            CSV_DOWNLOAD_FIELDS,
+                            {
+                                "Timestamp": timestamp(),
+                                "Excel Row": row_number,
+                                "Original URL": safe_url(item["url"]),
+                                "URL Type": classify_url(item["url"]),
+                                "Status": "NO_VALID_PDF",
+                                "Saved File": "",
+                                "Suggested Filename": filename,
+                                "Details": (
+                                    "No valid PDF captured. "
+                                    "Review diagnostic logs and screenshots."
+                                ),
+                            },
+                        )
+
+                        continue
+
+                    if not is_valid_pdf(result):
+
+                        errors += 1
+
+                        logger.write(
+                            "ERROR",
+                            f"INVALID PDF FOR ROW {row_number}.",
+                        )
+
+                        continue
+
+                    # ----------------------------------------
+                    # APPLY PDF TRACE METADATA
+                    # ----------------------------------------
+
+                    if item["archivo"]:
+
+                        logger.write(
+                            "INFO",
+                            f"APPLYING PDF TRACE METADATA: ROW {row_number}",
+                        )
+
+                    apply_pdf_metadata(
+                        result,
+                        destination,
+                        item["archivo"],
+                    )
+
+                    downloaded += 1
+
+                    logger.write(
+                        "SUCCESS",
+                        f"PDF SAVED: {destination}",
+                    )
+
+                    if item["archivo"]:
+
+                        logger.write(
+                            "SUCCESS",
+                            "PDF TRACE METADATA APPLIED.",
+                        )
+
+                    append_csv(
+                        paths["downloads"],
+                        CSV_DOWNLOAD_FIELDS,
+                        {
+                            "Timestamp": timestamp(),
+                            "Excel Row": row_number,
+                            "Original URL": safe_url(item["url"]),
+                            "URL Type": classify_url(item["url"]),
+                            "Status": "SUCCESS",
+                            "Saved File": str(destination),
+                            "Suggested Filename": filename,
+                            "Details": (
+                                "Original PDF captured from browser "
+                                "download or PDF network response."
+                            ),
+                        },
+                    )
+
+                except Exception as error:
+
+                    errors += 1
+
+                    logger.write(
+                        "ERROR",
+                        f"ROW {row_number}: {error}",
+                    )
+
+                    logger.write(
+                        "ERROR",
+                        traceback.format_exc(),
+                    )
+
+                    self._write_technical(
+                        paths,
+                        f"ROW {row_number}: {traceback.format_exc()}",
+                    )
+
+                finally:
+
+                    try:
+
+                        if temp_path.exists():
+                            temp_path.unlink()
+
+                    except Exception:
+                        pass
+
+                self._set_progress(
+                    index / total,
+                )
+
+            # ------------------------------------------------
+            # SUMMARY
+            # ------------------------------------------------
+
+            logger.write(
+                "INFO",
+                "========================================",
+            )
+
+            logger.write(
+                "INFO",
+                "PROCESSING SUMMARY",
+            )
+
+            logger.write(
+                "INFO",
+                f"VALID URL ROWS: {total}",
+            )
+
+            logger.write(
+                "INFO",
+                f"PROCESSED: {processed}",
+            )
+
+            logger.write(
+                "SUCCESS",
+                f"DOWNLOADED: {downloaded}",
+            )
+
+            logger.write(
+                "INFO",
+                f"ROWS WITHOUT VALID URL: {skipped}",
+            )
+
+            logger.write(
+                "ERROR" if errors else "INFO",
+                f"ERRORS: {errors}",
+            )
+
+            logger.write(
+                "INFO",
+                f"OUTPUT DIRECTORY: {output_dir}",
+            )
+
+            logger.write(
+                "INFO",
+                "EXCEL WORKBOOK WAS NOT MODIFIED.",
+            )
+
+        except Exception as error:
+
+            errors += 1
+
+            logger.write(
+                "ERROR",
+                f"FATAL ERROR: {error}",
+            )
+
+            logger.write(
+                "ERROR",
+                traceback.format_exc(),
+            )
+
+            self._write_technical(
+                paths,
+                f"FATAL ERROR: {traceback.format_exc()}",
+            )
+
+        finally:
+
+            if workbook:
+
+                try:
+                    workbook.close()
+                except Exception:
+                    pass
+
+            if browser:
+                browser.close()
+
+            summary = {
+                "processed": processed,
+                "downloaded": downloaded,
+                "skipped": skipped,
+                "errors": errors,
+                "total": total,
+                "stopped": self.stop_event.is_set(),
+                "diagnostic_finished": self.finish_event.is_set(),
+            }
+
+            self.ui_queue.put((
+                "finished",
+                summary,
+            ))
+
+    # === FINISH UI ===
+
+    def _finish_ui(self, summary):
+
+        self.running = False
+
+        self.start_button.configure(
+            state="normal",
+        )
+
+        self.stop_button.configure(
+            state="disabled",
+        )
+
+        self.next_button.configure(
+            state="disabled",
+        )
+
+        self.finish_button.configure(
+            state="disabled",
+        )
+
+        if summary["diagnostic_finished"]:
+
+            status = "DIAGNOSTIC FINISHED"
+
+        elif summary["stopped"]:
+
+            status = "STOPPED"
+
+        else:
+
+            status = "COMPLETED"
+
+        self._set_status(
+            status,
+        )
+
+        self._log(
+            "INFO",
+            (
+                f"FINISHED | "
+                f"PROCESSED: {summary['processed']} | "
+                f"DOWNLOADED: {summary['downloaded']} | "
+                f"SKIPPED: {summary['skipped']} | "
+                f"ERRORS: {summary['errors']}"
+            ),
+        )
+
+    # === CLOSE ===
+
+    def on_close(self):
+
+        if self.running:
+
+            answer = messagebox.askyesno(
+                "Operation running",
+                (
+                    "An operation is still running. "
+                    "Stop after the current link and close?"
+                ),
+            )
+
+            if not answer:
+                return
+
+            self.stop_event.set()
+            self.next_event.set()
+            self.finish_event.set()
+
+            self._set_status(
+                "STOPPING",
+            )
+
+            self.after(
+                500,
+                self._check_close,
+            )
+
+            return
+
+        self.destroy()
+
+    def _check_close(self):
+
+        if self.worker and self.worker.is_alive():
+
+            self.after(
+                300,
+                self._check_close,
+            )
+
+            return
+
+        self.destroy()
+
+
+# === MAIN ===
+
+def main():
+
+    app = ExcelPDFDownloader()
+
+    app.protocol(
+        "WM_DELETE_WINDOW",
+        app.on_close,
+    )
+
+    app.mainloop()
+
+
+if __name__ == "__main__":
+    main()

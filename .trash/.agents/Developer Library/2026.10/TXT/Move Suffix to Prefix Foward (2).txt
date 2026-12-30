@@ -1,0 +1,6 @@
+Get-ChildItem -File | ForEach-Object {
+    if ($_.BaseName -match '^(.*)_(\d+)$') {
+        $newName = "$($Matches[2])_$($Matches[1])$($_.Extension)"
+        Rename-Item $_.FullName $newName
+    }
+}

@@ -1,0 +1,10 @@
+UPDATE READER PARA QUE ESCRIBA LA HORA EN EL FORMATO CORRECTO
+UPDATE PARA QUE LOS CASO ID LOS ESCRIBA COMO NUMBER
+
+
+
+
+file vlookup - PODER BUSCAR FILES SOLO POR CATEGORIA, EN ESE CASO EXTRAE EL NOMBRE DEL SUBJECT COMPLETO
+PODER BUSCAR Y RENOMBRAR SOLO POR FECHAS, (MODO MASTER) para ver todos los archivos renombrados segun el marco de fecha solicitado) 
+
+Lo mas importante de file vlookup es el reporte de excel, el html puede ser aparte, on/off

@@ -1,0 +1,52 @@
+Open PowerShell - Launch > master
+
+
+
+
+
+
+Nitro Bookmark Rename
+
+"C:\Users\Hamilton Betancourt\_C-ROOT ARCHIVE\_coder\_active_code\Nitro PDF - Rename Files - bookmark - Caso ID.py"
+
+py "C:\Users\Hamilton Betancourt\_C-ROOT ARCHIVE\_coder\_active_code\Nitro PDF - Rename Files - bookmark - Caso ID.py"
+
+
+
+OCR_RENAME_NOTIFICACIONES_V5.py
+
+"C:\Users\Hamilton Betancourt\_C-ROOT ARCHIVE\_coder\_active_code\OCR_RENAME_NOTIFICACIONES_V5.py"
+
+py "C:\Users\Hamilton Betancourt\_C-ROOT ARCHIVE\_coder\_active_code\OCR_RENAME_NOTIFICACIONES_V5.py"
+
+
+
+
+notepad $PROFILE (open profile to add functions)
+
+
+
+
+
+
+
+
+
+
+
+
+OCR_RENAME_PDFS = in folder you want to rename
+
+py "C:\Users\Hamilton Betancourt\C-ROOT ARCHIVE\coder\OCR_RENAME_PDFS.py"  |
+
+
+
+OCR_RENAME_NOTIFICACIONES_V2 = in folder you want to rename
+
+py "C:\Users\Hamilton Betancourt\C-ROOT ARCHIVE\coder\OCR_RENAME_NOTIFICACIONES_V2.py"  |
+
+
+OCR_RENAME_NOTIFICACIONES_V2 - Copilot.py = in folder you want to rename
+
+py "C:\Users\Hamilton Betancourt\C-ROOT ARCHIVE\coder\OCR_RENAME_NOTIFICACIONES_V2 - Copilot.py"  |
+

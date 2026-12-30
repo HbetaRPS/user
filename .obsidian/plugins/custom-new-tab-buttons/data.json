@@ -1,0 +1,12 @@
+{
+  "buttons": [
+    {
+      "id": "7c45243f-746d-420a-ab9d-d89f31683382",
+      "name": "New File",
+      "folder": "Test ground",
+      "icon": "file-text",
+      "enabled": true
+    }
+  ],
+  "debug": false
+}

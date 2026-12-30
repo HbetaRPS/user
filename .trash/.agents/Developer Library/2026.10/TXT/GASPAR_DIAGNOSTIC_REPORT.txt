@@ -1,0 +1,22 @@
+========================================================================
+GASPAR CODE ASSEMBLER
+VERSION: 1.0.1
+DATE: 2026-12-03T16:05:15
+========================================================================
+
+DIAGNOSTICS
+------------------------------------------------------------------------
+1. [ERROR] unmatched ')'
+   LINE: 684
+   COLUMN: 1
+   CODE: )
+
+2. [WARNING] La recuperación es orientativa. Revisa el código original y vuelve a ejecutar el diagnóstico.
+
+
+IMPORTANT
+------------------------------------------------------------------------
+The recovery analysis uses a temporary copy.
+It does not modify the original editor content.
+Recovered errors may be cascading errors.
+A clean syntax check does not guarantee runtime correctness.

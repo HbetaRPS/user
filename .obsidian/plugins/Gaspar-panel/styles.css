@@ -1,0 +1,243 @@
+
+/* === GASPAR OS SIDEBAR === */
+.python-panel-container {
+  padding: 6px;
+}
+
+.gaspar-header h2 {
+  margin-top: 0;
+}
+
+.gaspar-script-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* === SCRIPT BUTTONS === */
+.python-panel-button {
+  width: 100%;
+  margin-bottom: 2px;
+  padding: 6px 8px;
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background-color: var(--background-secondary);
+  transition: background-color 0.2s;
+}
+
+.python-panel-button:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.python-panel-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.python-panel-button.running {
+  background-color: var(--interactive-success);
+  color: var(--text-on-accent);
+}
+
+/* === STATUS === */
+.python-panel-status {
+  display: none;
+  margin-top: 8px;
+  padding: 6px;
+  font-size: 0.9em;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+.python-panel-status.visible {
+  display: block;
+}
+
+.python-panel-status.success {
+  background-color: var(--background-modifier-success);
+  color: var(--text-success);
+}
+
+.python-panel-status.error {
+  background-color: var(--background-modifier-error);
+  color: var(--text-error);
+}
+
+/* === SCRIPT SEPARATORS === */
+.python-panel-separator {
+  border: none;
+  border-top: 1px solid var(--background-modifier-border);
+  margin: 6px 0;
+}
+
+.python-panel-separator-label {
+  margin: 8px 0 4px;
+  font-size: 0.85em;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+}
+
+/* === SETTINGS GEAR === */
+.gaspar-settings {
+  margin-top: 14px;
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: 8px;
+}
+
+.gaspar-settings-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.gaspar-settings-toggle:hover {
+  background: var(--background-modifier-hover);
+}
+
+.gaspar-settings-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gaspar-settings-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.gaspar-settings-label {
+  font-size: 0.9em;
+}
+
+.gaspar-settings-editor {
+  margin-top: 10px;
+}
+
+.gaspar-settings-editor h3 {
+  margin-bottom: 6px;
+}
+
+.gaspar-settings-editor h4 {
+  margin-top: 14px;
+  margin-bottom: 6px;
+}
+
+.gaspar-settings-description {
+  color: var(--text-muted);
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+
+/* === FILE PICKER === */
+.gaspar-picker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.gaspar-selected-path {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.gaspar-picker-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gaspar-browse-button,
+.gaspar-save-path-button,
+.gaspar-add-button {
+  width: 100%;
+  padding: 7px;
+}
+
+.gaspar-browse-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.gaspar-browse-button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.gaspar-save-path-button {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border: 1px solid var(--interactive-accent);
+  border-radius: 5px;
+}
+
+.gaspar-save-path-button:hover {
+  filter: brightness(1.05);
+}
+
+/* === SCRIPT EDITOR ROWS === */
+.gaspar-settings-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gaspar-settings-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.gaspar-script-input {
+  flex: 1 1 100%;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.gaspar-row-save-button,
+.gaspar-row-browse-button,
+.gaspar-remove-button {
+  min-height: 30px;
+}
+
+.gaspar-row-save-button {
+  flex: 1 1 0;
+}
+
+.gaspar-row-browse-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 34px;
+}
+
+.gaspar-row-browse-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.gaspar-remove-button {
+  flex: 0 0 34px;
+  padding: 2px;
+}
+
+.gaspar-add-button {
+  margin-top: 10px;
+}

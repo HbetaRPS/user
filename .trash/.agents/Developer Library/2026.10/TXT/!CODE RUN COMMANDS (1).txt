@@ -1,0 +1,9 @@
+OCR_RENAME_PDFS = in folder you want to rename
+
+py "C:\Users\Hamilton Betancourt\C-ROOT ARCHIVE\coder\OCR_RENAME_PDFS.py"  |
+
+
+
+OCR_RENAME_NOTIFICACIONES = in folder you want to rename
+
+py "C:\Users\Hamilton Betancourt\C-ROOT ARCHIVE\coder\OCR_RENAME_NOTIFICACIONES.py"  |

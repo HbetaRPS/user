@@ -1,0 +1,500 @@
+# |DEV NOTE, CAN REMOVE "#|{}|" FROM OUTPUT|
+# |IF HEADER "CHANGE HISTORY" AND "BEHAVIOUR" > 5,000 CHARACTERS, PROVIDE SEPERATE FILE INCLUDING BOTH! !MANDATORY!| 
+# |IF DEPENCIES "DIPENDENCIES/DIRECT"> 2,100 CHARACTERS, PROVIDE SIBLING WORKER.PY FOR LOADING DIRECT DEPENDENCIES| 
+# |DEPENDENCIES SIBLING WORKER.PY - (REDUCED HEADER)"
+# |HEADER BEGINS HERE|
+# =============================================================================
+# SCRIPT NAME: GASPAR_WORKER_TEMPLATE.py
+# SCRIPT VERSION: v0.1.1
+# STAGE: Alpha
+#
+# PURPOSE:
+# Current Development template for GASPAR PROTOCOL workers.
+# Demonstrates the standard layout:
+# MANDATORY Reference template for GASPAR PROTOCOL workers. 
+#        - metadata header, change history and behaviour
+#        - core-isolated, dependency-injection layout.
+#        - the dependencies-shown-first,
+#        - Dependencies grouped by category: 
+#        - CONFIGURATION SOURCE (OPTIONAL)
+#        - INPUT / SOURCE, OUTPUT,
+#        - #=WARNING!= LAYER
+#        -  PROCESSING,
+#        - #=WARNING!= LAYER
+#        -  RUNTIME,
+#        - #TRIPLE #=WARNING!= LAYER
+#        -  CORE CONTRACTS
+#        - #TRIPLE #=WARNING!= LAYER
+#        -  CORE/PURE LOGIC
+#        - #=WARNING!= LAYER
+#        -  ADAPTERS
+#        - #=WARNING!= LAYER
+#        -  COMPOSITION ROOT
+# sign   - HAMILTON R. BETANCOURT 2026
+#
+# The sample behavior inspects a
+# directory recursively, writes a readable folder/file tree to a timestamped
+# TXT file, and optionally opens it with Windows Notepad.
+#
+# AUTHOR:
+# hbetancourt@rushparalegals.com
+#
+# ORIGINAL CREATION:
+# 2026-10-16
+#
+# LAST MODIFIED:
+# 2026-10-16
+#===============================================================================
+# CHANGE HISTORY:
+#===============================================================================
+#
+# v0.1.1: AUTHOR
+#        - Updated Structure.
+#        - Added dev notes definition = #|DEV NOTES DEFINITION|
+#        - Added dev rules for
+# |IF HEADER "CHANGE HISTORY" AND "BEHAVIOUR" > 5,000 CHARACTERS, PROVIDE SEPERATE FILE INCLUDING BOTH! !MANDATORY!| 
+# |IF DEPENCIES "DIPENDENCIES/DIRECT"> 2,100 CHARACTERS, PROVIDE SIBLING WORKER.PY FOR LOADING DIRECT DEPENDENCIES| 
+# |DEPENDENCIES SIBLING WORKER.PY - (REDUCED HEADER)"
+#      - Added dev rules for warnings: i.e
+####===============================================================================
+#### WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUESTED!!!
+####===============================================================================
+#
+# v0.1.0: Claude Code
+#        - Merges the GASPAR PROTOCOL metadata header with the dependencies-first,
+#        - core-isolated, dependency-injection layout.
+#        - Dependencies grouped by category: 
+#        - CONFIGURATION SOURCE (OPTIONAL)
+#        - INPUT / SOURCE, OUTPUT, PROCESSING, RUNTIME.
+#        - Core receives a Settings object and injected services; 
+#        - it contains no physical paths, no I/O, and does not read config files.
+#        - Adapters (directory lister, text writer, output opener) are
+#          replaceable from the composition root.
+#        - --dry-run swaps the writer and opener; the core is unchanged.
+#        - Reports operational status without printing this metadata header.
+#
+# v0.0.1: AUTHOR
+#        - Initial template.
+#===============================================================================
+# BEHAVIOUR:
+#===============================================================================
+#
+# STATUS:
+# Alpha - template and local diagnostic use.
+#
+# WARNINGS:
+# - Scans the root directory and all descendants; large trees take time and
+#   can create large TXT files.
+# - Some directories may be inaccessible (permissions, system locks); they are
+#   reported in the tree and do not abort the scan.
+# - Bringing Notepad to the foreground is best-effort and may be restricted by
+#   Windows foreground-window policies.
+# - Symbolic links and junctions are listed but not followed.
+#
+# ARCHITECTURE RULE:
+# Dependencies first, core second. Configure externally, inject explicitly,
+# and keep the core unchanged.
+#
+# WHERE TO EDIT WHAT:
+# - Configuration (paths, names, limits, options) -> DEPENDENCIES / CONFIGURATION
+#   block below, or the TOML file named by CONFIG_FILE / --config.
+# - Service dependencies (reader, writer, opener) -> build_services() in the
+#   COMPOSITION ROOT.
+# - Core contracts (Settings, Entry, TreeResult, ListDir) -> CORE CONTRACTS.
+#   Normally NOT modified when configuring the script.
+# =============================================================================
+# |HEADER ENDS HERE|
+
+#===============================================================================
+# IMPORTS:
+#===============================================================================
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+
+from dataclasses import dataclass, fields
+from datetime import datetime
+from pathlib import Path
+from typing import Callable, Optional
+
+# |DEPENDENCIES BEGIN HERE|
+# =============================================================================
+# DEPENDENCIES / CONFIGURATION
+# Edit values here. Never edit the CORE to change any of these.
+# =============================================================================
+
+# --- CONFIGURATION SOURCE ---------------------------------------------------
+
+CONFIG_FILE = None
+
+# None = use the defaults defined below.
+# Or a path to a TOML file with a [settings] table whose keys are the
+# lowercase names of the values above, e.g.:
+#   [settings]
+#   root_directory = "C:/some/folder"
+#   max_entries = 500
+# The --config command-line argument overrides this value.
+# Set config input here, replace = None "{}"
+
+# ---"CONFIG_FILE=NONE" = BYPASSED = CONFIGURATION CONTROLS ------------------
+#
+
+# =============================================================================
+# DEPENDENCIES / DIRECT
+# Edit values here. Never edit the CORE to change any of these.
+# =============================================================================
+
+# --- INPUT / SOURCE ---------------------------------------------------------
+
+ROOT_DIRECTORY = None
+# None = use the current working directory.
+# To inspect another directory, replace None with a path string.
+
+
+# --- OUTPUT -----------------------------------------------------------------
+
+# None = use the Windows temporary directory.
+OUTPUT_DIRECTORY = None
+OUTPUT_FILENAME_PREFIX = "GASPAR_WORKER_TEMPLATE"
+OUTPUT_ENCODING = "utf-8"
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUESTED!!!
+#===============================================================================
+
+# --- PROCESSING -------------------------------------------------------------
+
+# Include files as well as directories in the generated tree.
+INCLUDE_FILES = True
+
+# Include hidden files and directories.
+INCLUDE_HIDDEN_ITEMS = True
+
+# Maximum number of entries to write. None = unlimited.
+MAX_ENTRIES = None
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUESTED!!!
+#===============================================================================
+
+# --- RUNTIME ----------------------------------------------------------------
+
+# Open the generated TXT with Notepad after writing it.
+OPEN_OUTPUT_AFTER_PROCESSING = True
+
+# Maximum time to wait for the Notepad window to appear before giving up.
+OPERATION_TIMEOUT_SECONDS = 5
+
+# Delay before attempting to bring Notepad to the foreground.
+FOREGROUND_DELAY_SECONDS = 0.8
+
+# --- SERVICE DEPENDENCIES ---------------------------------------------------
+# Lister, writer and opener are wired in build_services() (COMPOSITION ROOT).
+
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================
+
+
+
+# =============================================================================
+# CORE CONTRACTS
+# What the core accepts and returns. Defined by design; not config.
+# =============================================================================
+
+@dataclass(frozen=True)
+class Settings:
+    """Every configurable value. Built from the constants and optional TOML."""
+    root_directory: Optional[str]
+    output_directory: Optional[str]
+    output_filename_prefix: str
+    output_encoding: str
+    include_files: bool
+    include_hidden_items: bool
+    max_entries: Optional[int]
+    open_output_after_processing: bool
+    operation_timeout_seconds: float
+    foreground_delay_seconds: float
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One item returned by a directory lister."""
+    name: str
+    is_dir: bool
+    is_hidden: bool
+
+
+@dataclass(frozen=True)
+class TreeResult:
+    lines: list[str]
+    entry_count: int
+    inaccessible_count: int
+    truncated: bool
+
+
+# Lister contract: given a directory, return its entries; may raise OSError.
+ListDir = Callable[[Path], list[Entry]]
+WriteText = Callable[[Path, str, str], None]   # (path, text, encoding)
+OpenOutput = Callable[[Path, "Settings"], None]
+
+
+@dataclass(frozen=True)
+class Services:
+    list_dir: ListDir
+    write_text: WriteText
+    open_output: OpenOutput
+
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================
+
+
+
+# =============================================================================
+# CORE/PURE LOGIC
+# Pure logic. No physical paths, no file/OS calls, no config reading.
+# Everything it needs arrives through its parameters.
+# =============================================================================
+
+def build_tree(root: Path, settings: Settings, list_dir: ListDir) -> TreeResult:
+    lines: list[str] = [str(root)]
+    count = 0
+    inaccessible = 0
+    truncated = False
+
+    def walk(directory: Path, prefix: str) -> None:
+        nonlocal count, inaccessible, truncated
+        try:
+            entries = list_dir(directory)
+        except OSError as exc:
+            inaccessible += 1
+            lines.append(f"{prefix}\u2514\u2500\u2500 [inaccessible: {type(exc).__name__}]")
+            return
+
+        visible = [
+            e for e in entries
+            if (settings.include_hidden_items or not e.is_hidden)
+            and (settings.include_files or e.is_dir)
+        ]
+        visible.sort(key=lambda e: (not e.is_dir, e.name.lower()))
+
+        for index, entry in enumerate(visible):
+            if settings.max_entries is not None and count >= settings.max_entries:
+                truncated = True
+                return
+            count += 1
+            is_last = index == len(visible) - 1
+            branch = "\u2514\u2500\u2500 " if is_last else "\u251c\u2500\u2500 "
+            lines.append(f"{prefix}{branch}{entry.name}{'/' if entry.is_dir else ''}")
+            if entry.is_dir:
+                extension = "    " if is_last else "\u2502   "
+                walk(directory / entry.name, prefix + extension)
+
+    walk(root, "")
+    if truncated:
+        lines.append(f"[output truncated at {settings.max_entries} entries]")
+    return TreeResult(lines, count, inaccessible, truncated)
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================
+
+
+# =============================================================================
+# ADAPTERS
+# All I/O lives here. Replace any adapter without touching the core as long
+# as the contract (see CORE CONTRACTS) is kept.
+# =============================================================================
+
+def _is_hidden(entry: os.DirEntry) -> bool:
+    if entry.name.startswith("."):
+        return True
+    try:
+        attrs = getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0)
+        return bool(attrs & 0x2)  # FILE_ATTRIBUTE_HIDDEN (Windows)
+    except OSError:
+        return False
+
+
+def list_dir_scandir(directory: Path) -> list[Entry]:
+    entries: list[Entry] = []
+    with os.scandir(directory) as it:
+        for e in it:
+            try:
+                is_dir = e.is_dir(follow_symlinks=False)
+            except OSError:
+                is_dir = False
+            entries.append(Entry(e.name, is_dir, _is_hidden(e)))
+    return entries
+
+
+def write_text_file(path: Path, text: str, encoding: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding=encoding)
+
+
+def open_with_notepad(path: Path, settings: Settings) -> None:
+    """Best-effort: open in Notepad and try to bring its window to the front."""
+    if os.name != "nt":
+        print(f"[INFO] Notepad is Windows-only. Output file: {path}")
+        return
+
+    subprocess.Popen(["notepad.exe", str(path)])
+    time.sleep(settings.foreground_delay_seconds)
+
+    user32 = ctypes.windll.user32
+    found = {"hwnd": None}
+    enum_proc_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+    def enum_proc(hwnd, _lparam):
+        length = user32.GetWindowTextLengthW(hwnd)
+        if length and user32.IsWindowVisible(hwnd):
+            buffer = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, buffer, length + 1)
+            if path.name.lower() in buffer.value.lower():
+                found["hwnd"] = hwnd
+                return False
+        return True
+
+    deadline = time.time() + settings.operation_timeout_seconds
+    while time.time() < deadline and found["hwnd"] is None:
+        user32.EnumWindows(enum_proc_type(enum_proc), 0)
+        if found["hwnd"] is None:
+            time.sleep(0.2)
+
+    if found["hwnd"] is None:
+        print("[WARN] Notepad window not found; could not bring it to the foreground.")
+        return
+    user32.ShowWindow(found["hwnd"], 9)  # SW_RESTORE
+    if not user32.SetForegroundWindow(found["hwnd"]):
+        print("[WARN] Windows refused to bring Notepad to the foreground.")
+
+
+# --- Dry-run replacements (same contracts as the real adapters) -------------
+
+def dry_run_write_text(path: Path, text: str, encoding: str) -> None:
+    print(f"[DRY RUN] would write {len(text)} characters to {path}")
+
+
+def dry_run_open_output(path: Path, settings: Settings) -> None:
+    print(f"[DRY RUN] would open {path} with Notepad")
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================
+
+# =============================================================================
+# COMPOSITION ROOT
+# The only place that knows paths, config sources and which adapters are used.
+# =============================================================================
+
+def settings_from_constants() -> Settings:
+    return Settings(
+        root_directory=ROOT_DIRECTORY,
+        output_directory=OUTPUT_DIRECTORY,
+        output_filename_prefix=OUTPUT_FILENAME_PREFIX,
+        output_encoding=OUTPUT_ENCODING,
+        include_files=INCLUDE_FILES,
+        include_hidden_items=INCLUDE_HIDDEN_ITEMS,
+        max_entries=MAX_ENTRIES,
+        open_output_after_processing=OPEN_OUTPUT_AFTER_PROCESSING,
+        operation_timeout_seconds=OPERATION_TIMEOUT_SECONDS,
+        foreground_delay_seconds=FOREGROUND_DELAY_SECONDS,
+    )
+
+
+def load_settings(config_file: Optional[str]) -> Settings:
+    """Defaults from the constants above, overlaid with an optional TOML file."""
+    base = settings_from_constants()
+    if not config_file:
+        return base
+
+    path = Path(config_file)
+    with path.open("rb") as handle:
+        overrides = tomllib.load(handle).get("settings", {})
+
+    valid = {f.name for f in fields(Settings)}
+    unknown = sorted(set(overrides) - valid)
+    if unknown:
+        raise ValueError(f"Unknown keys in [settings] of {path}: {', '.join(unknown)}")
+    return Settings(**{**base.__dict__, **overrides})
+
+
+def build_services(dry_run: bool) -> Services:
+    """Adapter registry: swap implementations here."""
+    return Services(
+        list_dir=list_dir_scandir,
+        write_text=dry_run_write_text if dry_run else write_text_file,
+        open_output=dry_run_open_output if dry_run else open_with_notepad,
+    )
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="GASPAR worker template")
+    parser.add_argument("--config", default=CONFIG_FILE, help="Optional TOML config file")
+    parser.add_argument("--dry-run", action="store_true", help="Do not write or open anything")
+    args = parser.parse_args(argv)
+
+    try:
+        settings = load_settings(args.config)
+    except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
+        print(f"[ERROR] Could not load configuration: {exc}")
+        return 2
+
+    root = Path(settings.root_directory) if settings.root_directory else Path.cwd()
+    if not root.is_dir():
+        print(f"[ERROR] Root directory not found: {root}")
+        return 2
+
+    output_dir = Path(settings.output_directory) if settings.output_directory else Path(tempfile.gettempdir())
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_path = output_dir / f"{settings.output_filename_prefix}_{stamp}.txt"
+
+    services = build_services(args.dry_run)
+
+    print(f"[INFO] Scanning: {root}")
+    result = build_tree(root, settings, services.list_dir)
+
+    services.write_text(output_path, "\n".join(result.lines) + "\n", settings.output_encoding)
+    print(f"[OK] {result.entry_count} entries, {result.inaccessible_count} inaccessible"
+          f"{', truncated' if result.truncated else ''}.")
+    print(f"[OK] Output: {output_path}")
+
+    if settings.open_output_after_processing:
+        services.open_output(output_path, settings)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+#===============================================================================
+# HAMILTON R. BETANCOURT 2026
+#===============================================================================

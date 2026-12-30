@@ -1,0 +1,16 @@
+{
+    "input_path": "C:/Users/Hamilton Betancourt/Documents/Database/.cache/Resultados Coop/2026.12.22.-12.29/Maestro/maestro-20261222-20261229-20261229_162040.xlsx",
+    "output_destination": "CUSTOM",
+    "output_folder": "C:/Users/Hamilton Betancourt/Documents/Database/.cache/Resultados Coop/Notas generadas",
+    "output_prefix": "notas_investigacion",
+    "case_template": "{CASO ID}",
+    "output_field": "CONTROL",
+    "appearance": "System",
+    "group_rules_enabled": true,
+    "generation_selected_group_ids": [
+        5,
+        3,
+        9,
+        2
+    ]
+}

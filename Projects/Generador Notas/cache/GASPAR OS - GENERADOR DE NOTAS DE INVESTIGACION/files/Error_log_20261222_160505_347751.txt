@@ -1,0 +1,37 @@
+Traceback (most recent call last):
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\super notas\generador_notas_resultados_actualizado_v1.3.0.py", line 3255, in _generation_worker
+    result = self.service.execute(
+        input_path,
+        templates,
+    )
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\super notas\generador_notas_resultados_actualizado_v1.3.0.py", line 1353, in execute
+    notes, skipped = build_notes(
+                     ~~~~~~~~~~~^
+        source_frame,
+        ^^^^^^^^^^^^^
+    ...<4 lines>...
+        templates,
+        ^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\super notas\generador_notas_resultados_actualizado_v1.3.0.py", line 979, in build_notes
+    validate_configuration(
+    ~~~~~~~~~~~~~~~~~~~~~~^
+        source_frame,
+        ^^^^^^^^^^^^^
+        case_template,
+        ^^^^^^^^^^^^^^
+        templates,
+        ^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\super notas\generador_notas_resultados_actualizado_v1.3.0.py", line 951, in validate_configuration
+    raise ValueError(
+    ...<5 lines>...
+    )
+ValueError: Faltan encabezados en el Excel:
+{CASO ID}
+{FECHA}
+{COOPERATIVA}
+{SENDER}
+{CONTROL}

@@ -1,0 +1,59 @@
+Folder PATH listing for volume Windows
+Volume serial number is 2236-204E
+C:.
+|   !CODE RUN COMMANDS.txt
+|   
++---_active_code
+|   |   master.py
+|   |   
+|   +---_edit_file
+|   |       batch_sanitizer.py
+|   |       
+|   +---_organize_file
+|   |       Nitro PDF - Rename Files - bookmark - Caso ID.py
+|   |       
+|   \---_system
+|           scan_folder_tree_master.py
+|           undo.py
+|           
++---_experimental_code
+|       OCR_RENAME_NOTIFICACIONES.py
+|       OCR_RENAME_NOTIFICACIONES_V3.py
+|       OCR_RENAME_NOTIFICACIONES_V5.py
+|       undo.py
+|       
++---_legacy_code
+|   +---_code_archive
+|   |       CODES - ONE DRIVE.txt
+|   |       ersonal  CUsersHamilton BetancourtAppDataLocalMicrosoftOneDrivelogsPe.txt
+|   |       New Text Document.txt
+|   |       
+|   +---_legacy_powershell_code
+|   |       Scan Folder Tree.txt
+|   |       
+|   \---_retired codes
+|       +---Master Legacy Version
+|       |       master_v1.py
+|       |       
+|       +---Ocr Rename Legacy
+|       |       OCR_RENAME_NOTIFICACIONES_V2 - Copiloto.py
+|       |       OCR_RENAME_NOTIFICACIONES_V2.py
+|       |       OCR_RENAME_NOTIFICACIONES_V4_FAST.py
+|       |       OCR_RENAME_NOTIFICACIONES_V5.py
+|       |       OCR_RENAME_PDFS.py
+|       |       
+|       +---txt
+|       |       !CODE RUN COMMANDS.txt
+|       |       !CODE UTILITIES.txt
+|       |       
+|       \---Unsuccesful
+|               _scan_folder_tree.py
+|               
+\---_logs_bak
+    +---_append_only_logs
+    +---_folder_trees
+    |       Hamilton Betancourt_9-15-2026_10-17-44_AM.txt
+    |       _coder_9-15-2026_8-41-52_AM.txt
+    |       
+    +---_temp_logs
+    \---_undo_logs

@@ -1,0 +1,429 @@
+modification date in
+either direction; sort by a date and each row shows the date it was sorted on.
+Folders always come first, because Obsidian records no dates for them at all.
+Sorting rearranges the dialog and nothing else — **Save** keeps the result,
+**Cancel** leaves the folder as it was. What you save is that arrangement, not
+a rule that keeps re-applying: a file added later joins the end.
+
+Because an order covers one folder at a time, the dialog also lets you walk the
+tree without closing it: every folder row has an arrow button that opens that
+folder, and each level of the path at the top is clickable. Nothing is saved
+behind your back — if you have dragged rows, the button you are about to click
+reads **Save and open "…"** and does exactly that; if you have touched
+nothing, opening a folder writes nothing at all.
+
+## What an order covers
+
+One folder only; an order does not cascade. Ordering `Projects` rearranges the
+items directly inside it, while `Projects/Client A` keeps sorting as it did
+until you give that folder its own order.
+
+Moving an item in a folder you have never ordered simply records the order you
+can already see, with that one item moved — you never have to arrange a whole
+folder before you can nudge one thing in it. Names the order doesn't mention
+keep whatever position Obsidian's own sort setting gives them, so an ordered
+folder still respects your choice of name, modified time or anything else for
+everything you didn't place by hand.
+
+Renaming an item keeps its position, and deleting it — or moving it out of the
+folder — drops it from the order. Moving an item *into* a folder keeps the
+spot you dropped it on if you dropped it on an edge; any other kind of move
+has nothing to say about where you wanted it, so it joins the end.
+
+## Where the order is stored
+
+One note for the whole vault — `explorer-order.md` at the root by default —
+in a fenced `json` block, one folder per line:
+
+```json
+{
+  "Projects/Alpha": ["Design.md", "Notes", "TODO.md"],
+  "Projects/Beta": ["b.md", "a.md"]
+}
+```
+
+Names are exactly as they appear in the vault, extensions included, and any
+name can be stored whatever characters it contains. Anything unlisted sorts to
+the end, so you only pin what you care about. One line per folder is
+deliberate: a three-way merge in git then resolves conflicts per folder rather
+than on the whole file. Only the contents of that one block are ever
+rewritten — any prose you add around it, and any other block, is left
+byte-for-byte alone. If the block cannot be parsed, the plugin says so and
+**refuses to write** until you fix it, rather than overwriting a file it could
+not read.
+
+## Settings
+
+- **Automatically refresh after saving** (on) — redraw the file explorer as
+  soon as an order changes. With it off, the change is still written
+  immediately and shows up at the explorer's next refresh.
+- **Hide the order note in the file explorer** (on) — keep `explorer-order.md`
+  out of the tree, since it is a byproduct of using the plugin rather than
+  something you wrote. Search, the quick switcher and the graph still show it.
+- **Drag to reorder in the file explorer** (on) — turn it off to leave the
+  tree's drag-and-drop exactly as Obsidian ships it.
+- **Show move actions in the file explorer menu** (off) — the four move
+  entries above. The commands stay bindable to hotkeys either way.
+
+Four more rows appear only when there is something for them to do: **Repair the
+order note**, **Delete the kept copies of unreadable order notes**, **Remove
+orders for missing folders**, and **Clear every saved order** — which confirms
+first, naming how many folders are affected, and never touches your files.
+
+## If the order note can't be read
+
+A bad hand edit or a sync conflict can leave the note unparseable. The plugin
+says so and stops writing, but it does not touch the file: a note being edited
+by hand passes through invalid JSON on every autosave, and healing at that
+moment would overwrite what you were typing.
+
+It repairs the next time you actually ask for something — saving an order, or
+the **Repair the order note** row. The unreadable text is copied to a note
+beside it first, so nothing is destroyed to make room, and what gets rebuilt is
+the union of three sources: whatever can still be read from the broken note
+line by line, whatever the plugin has in memory, and a backup it keeps in its
+own plugin data. One folder per line means a single mangled line costs one
+folder rather than the file, and git conflict markers leave both sides' folders
+intact. If none of the three yields anything, the note is left exactly as it
+is — a repair never replaces your only copy with an empty one.
+
+Two other messages mean something else. If an order could not be written — a
+full disk, a locked file — the plugin says so and keeps showing the new order,
+so fix the cause and reorder something soon after: that writes everything the
+session is still holding. If it says it could not read its own `data.json`,
+your saved orders are safe in the note, but settings show their defaults and
+changes to them will not stick until it can be read: repair or delete that
+file and the plugin picks it up by itself, or press **Read it again** in its
+settings.
+
+## Known limitations
+
+- An order is keyed by folder path, so a folder renamed or moved **while this
+  plugin isn't running** — on another device, or with the plugin disabled —
+  leaves its order under a path nothing lives at any more. Renames made while
+  it is running are followed automatically. Orders for folders that no longer
+  exist are kept rather than pruned, since a missing folder is just as likely
+  to be sync lag as a real deletion; **Remove orders for missing folders**
+  clears them when you are sure.
+- Every order lives in one file, so two devices reordering different folders at
+  the same time can produce a sync conflict on it, where a per-folder layout
+  would not. Obsidian Sync leaves a conflict copy; a git merge resolves per
+  folder.
+- The saved order is rendered by wrapping a method inside Obsidian's file
+  explorer, which is not part of its public API, so an Obsidian update could in
+  principle stop it working. The wrapper is written to fail quietly — on
+  anything unexpected it hands back the explorer's own ordering untouched — so
+  the worst case is that a saved order stops being applied, never a broken file
+  tree.
+- There is no multi-select drag; reordering is one row at a time.
+
+## Installation
+
+In Obsidian, open **Settings → Community plugins → Browse**, search for
+**Explorer Order Editor**, then install and enable it. There is nothing to
+configure before it works.
+
+From 0.5.0 onward this plugin needs **Obsidian 1.13 or newer**. On an older
+Obsidian you are offered 0.4.2 instead, which is complete and fully working;
+you simply stop receiving updates until you update the app. To track
+pre-release builds, point
+[BRAT](https://github.com/TfTHacker/obsidian42-brat) at
+`https://github.com/vcarus/obsidian-explorer-order-editor`.
+
+## Contributing
+
+Development setup, the source layout and the release process are in
+[CONTRIBUTING.md](./CONTRIBUTING.md).
+
+## License
+
+MIT — see [LICENSE](./LICENSE).
+
+================================================================================
+
+FILE: styles.css
+
+================================================================================
+/* OrderModal — reorder dialog */
+
+.eoe-empty {
+	padding: var(--size-4-8) var(--size-4-2);
+	color: var(--text-muted);
+	text-align: center;
+}
+
+/* Keeps Save/Cancel on screen in a folder with many items.
+
+   Obsidian's own `.modal` is already `display: flex; flex-direction: column;
+   max-height: var(--dialog-max-height)` (85vh) with `overflow: auto`, and its
+   `.modal-content` is `flex: 1 1 auto` — but with no `min-height: 0`. A flex
+   item's automatic minimum size is its content height, so `.modal-content`
+   could never shrink below the total height of everything in it: once the
+   breadcrumb, toolbar, list, hint and footer added up past 85vh, the modal
+   itself scrolled instead, and the footer went off the bottom edge where a
+   long list pushed it. The fix is entirely on this side — declaring the
+   min-height Obsidian's rule omits, so the content column can shrink and
+   hand that shrinking to the one child built to absorb it (`.eoe-list`,
+   which already scrolls). Scoped by `.eoe-modal`, a class this dialog puts
+   on its own `modalEl`, so no other modal in the app is touched. */
+.eoe-modal .modal-content {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+/* Everything in the content column except the list holds its natural height:
+   the list is the only part that can usefully give ground, and a shrinking
+   footer or breadcrumb would be a worse outcome than a shorter list. */
+.eoe-breadcrumb,
+.eoe-hint,
+.eoe-footer {
+	flex-shrink: 0;
+}
+
+/* Breadcrumb trail (M8c): a stepped vertical hierarchy, one folder per line,
+   each indented one step past the one above — replacing M8b's single
+   horizontal line, which had no good answer for a long ancestor sitting next
+   to a long current folder (see .eoe-breadcrumb-crumb below for the specific
+   bug that forced the rewrite). Compact — var(--font-ui-small) and a tight
+   line-height — because up to five of these lines sit above the row list. */
+.eoe-breadcrumb {
+	display: flex;
+	flex-direction: column;
+	margin-bottom: var(--size-4-2);
+	font-size: var(--font-ui-small);
+	line-height: 1.3;
+}
+
+/* One line of the trail. Flex row so the tee glyph and the crumb/current/
+   ellipsis it precedes sit side by side; must not wrap, since a wrapped tee
+   would land under the middle of the previous line's text instead of under
+   its start. */
+.eoe-breadcrumb-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: nowrap;
+	/* Obsidian sizes buttons like inputs (--input-height is 28-40px depending
+	   on platform and appearance settings), which made every line of the
+	   trail roughly twice as tall as its text and pushed the row list down by
+	   more than the whole feature is worth. Vertical space is the entire cost
+	   of the stepped layout, so the line height is stated here rather than
+	   left to whatever the tallest child happens to bring with it. */
+	min-height: 0;
+}
+
+/* Indent steps. `position` (see renderBreadcrumbs) is the *rendered* line,
+   not the folder's real depth in the vault, so this is a small fixed set —
+   one class per possible rendered position, not one per possible vault
+   depth — built from a single Obsidian size variable so the steps stay
+   visually equal. Depth 0 (the vault root's line) gets none. The set has to
+   cover positions 0 through MAX_VISIBLE_CRUMBS - 1 (OrderModal.ts) — raising
+   that constant without adding the matching rule here leaves the extra line
+   un-indented. */
+.eoe-breadcrumb-depth-0 {
+	padding-left: 0;
+}
+
+.eoe-breadcrumb-depth-1 {
+	padding-left: var(--size-4-4);
+}
+
+.eoe-breadcrumb-depth-2 {
+	padding-left: calc(var(--size-4-4) * 2);
+}
+
+.eoe-breadcrumb-depth-3 {
+	padding-left: calc(var(--size-4-4) * 3);
+}
+
+.eoe-breadcrumb-depth-4 {
+	padding-left: calc(var(--size-4-4) * 4);
+}
+
+.eoe-breadcrumb-tee {
+	flex-shrink: 0;
+	margin-right: var(--size-2-1);
+	color: var(--text-faint);
+}
+
+/* Obsidian styles a bare <button> inside a modal with a background and
+   box-shadow (meant for its own dialogs' primary actions); all of that is
+   reset here so a crumb reads as a flat, muted, text-like control instead.
+
+   display: flex is not a layout preference here — it's the actual fix for a
+   real bug, confirmed on screen twice: overflow/text-overflow/text-align set
+   directly on a <button> do nothing, because a button's text lives in an
+   anonymous inner box that the browser generates and centres itself, and
+   text-overflow only ever applies to the box that *directly* contains the
+   inline text — which is that anonymous box, not the button. A shrunken
+   crumb rendered as the *middle* of its own name ("testvault" as "stvau"),
+   with no ellipsis, no matter what was set on the button. A flex container
+   has no such anonymous box; its content is laid out as flex items instead,
+   which is what makes `.eoe-breadcrumb-label` below — a real element that
+   directly contains the text — the thing that actually gets to truncate.
+
+   min-width: 0 is the other half of making that truncation reachable: the
+   button is itself a flex item of `.eoe-breadcrumb-row`, and a flex item's
+   default minimum width is its content's width, not 0 — without overriding
+   it here, the button would refuse to shrink below its label's full,
+   untruncated width no matter what `.eoe-breadcrumb-label` sets, and the row
+   would overflow instead of truncating. flex: 1 1 auto then has the button
+   fill whatever width the row leaves after the tee, so the hover highlight
+   (below) covers the whole line — a click target the width of a tree row,
+   not just a tight box around the text.
+
+   Making it a flex container is necessary but not sufficient: a <button>
+   centres its own content, and `display: flex` only changes *how* — the
+   label went from a centred anonymous box to a centred flex item, still
+   sitting in the middle of a full-width row while the adjacent <span>
+   segments (the ellipsis, the current folder) sat correctly at the start.
+   That same "buttons behave, spans don't" split is the signature of this
+   whole family of bugs. Obsidian sets no justify-content on buttons, so
+   nothing of ours was competing with the browser's own centring — it had to
+   be declared, not overridden. justify-content covers the flex-item case and
+   text-align the anonymous-box one; they address different mechanisms and
+   only one of them is doing the work on any given engine.
+
+   Written as a descendant selector purely for specificity. Obsidian's own
+   modal-button styling is element-qualified (`.modal button` and friends,
+   0-1-1), which outranks a lone class (0-1-0) — the flat look below was
+   silently losing to it, and the crumbs rendered with Obsidian's button
+   background still on. Two classes (0-2-0) wins without resorting to
+   !important. */
+.eoe-breadcrumb .eoe-breadcrumb-crumb {
+	display: flex;
+	min-width: 0;
+	flex: 1 1 auto;
+	justify-content: flex-start;
+	text-align: left;
+	/* Stated outright rather than inherited or left at the browser default:
+	   Obsidian gives buttons an input-sized height and its own font metrics,
+	   and a <button> does not inherit font-size from its parent the way a
+	   <span> does. Every one of these is undoing a value that would otherwise
+	   make a crumb taller than the line of text it contains. */
+	height: auto;
+	min-height: 0;
+	padding: var(--size-2-1) var(--size-4-1);
+	border: none;
+	border-radius: var(--radius-s);
+	background-color: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	font-family: inherit;
+	font-size: var(--font-ui-small);
+	line-height: inherit;
+	cursor: pointer;
+}
+
+.eoe-breadcrumb .eoe-breadcrumb-crumb:hover {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-normal);
+	box-shadow: none;
+}
+
+/* The element that actually truncates — see the structural explanation
+   above. min-width: 0 lets it shrink below its text's natural width inside
+   the flex button (without it, a long name just pushes the button wider
+   instead of truncating); overflow/text-overflow/white-space turn that
+   shrinking into an ellipsis instead of a hard clip. */
+.eoe-breadcrumb-label {
+	overflow: hidden;
+	min-width: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The folder actually being edited: "you are here", on its own line same as
+   every ancestor. Reads against --text-normal rather than the ancestors'
+   muted --text-muted, and gets no hover affordance since clicking it would
+   do nothing — it's not a button. It's a <span>, so — unlike a crumb — it
+   directly contains its own text and needs no inner element to truncate
+   correctly; same overflow/text-overflow/white-space treatment as
+   .eoe-breadcrumb-label above, for the same reason: a long current name
+   should end in an ellipsis, not get clipped at a hard edge.
+
+   No width cap here (the horizontal version's .eoe-breadcrumb-current had
+   one, to make ancestors share the strip): every line now has the full
+   modal width to itself, so there's nothing left to share. */
+.eoe-breadcrumb-current {
+	overflow: hidden;
+	min-width: 0;
+	padding: var(--size-2-1) var(--size-4-1);
+	color: var(--text-normal);
+	font-size: inherit;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The collapsed run standing in for hidden mid-chain ancestors, on its own
+   line like everything else. Same padding as a crumb but never clickable —
+   its tooltip (the hidden folders' names) is the only way it names what it
+   stands for — so flex-shrink: 0 rather than the crumb's flex: 1 1 auto:
+   '…' never needs to give up room to anything. */
+.eoe-breadcrumb-ellipsis {
+	flex-shrink: 0;
+	padding: var(--size-2-1) var(--size-4-1);
+	color: var(--text-muted);
+	font-size: inherit;
+}
+
+/* The "sort by" control, living at the right-hand end of the breadcrumb
+   trail's last row rather than in a strip of its own — see OrderModal.ts's
+   renderSortByButton for why (that strip cost ~33px of the dialog's scarcest
+   dimension to hold one button, while this line sat half empty right above
+   it) and for why it opens a Menu rather than being a <select>.
+
+   `margin-left: auto` is what pins it to the right end: the row is a flex
+   line holding the current folder's label, which is free to grow, so without
+   this the button would sit immediately after the text. The label already
+   carries `overflow: hidden` + `min-width: 0` + ellipsis (see
+   `.eoe-breadcrumb-current`), so a long folder name truncates rather than
+   pushing the button out of the dialog.
+
+   Flat and muted, the same treatment as .eoe-breadcrumb-crumb and for the
+   same specificity reason: Obsidian's own modal button styling
+   (`.modal button`, 0-1-1) outranks a lone class (0-1-0) and would leave
+   this looking like one of Obsidian's own boxy dialog buttons — heavier
+   than a one-shot rearrangement control has any business looking. Written
+   as a descendant selector (0-2-0) purely to win that specificity fight
+   without `!important`; see .eoe-breadcrumb-crumb's comment for the fuller
+   story of the bug this pattern works around.
+
+   No flex/inner-span split here unlike .eoe-breadcrumb-crumb: this button's
+   label is the fixed, short string "Sort by" — nothing here ever truncates
+   or needs text-align, so there's no anonymous-box bug to route around in
+   the first place (see .eoe-breadcrumb-crumb's own comment above for what
+   that bug looks like when it does bite: a shrunken button rendering as the
+   *middle* of its text, with no ellipsis, because text-overflow/text-align
+   set directly on a <button> are silently ignored by the browser). */
+.eoe-breadcrumb-row .eoe-sort-by-button {
+	height: auto;
+	min-height: 0;
+	margin-left: auto;
+	padding: var(--size-2-1) var(--size-4-2);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	background-color: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	font-family: inherit;
+	font-size: var(--font-ui-small);
+	cursor: pointer;
+}
+
+.eoe-breadcrumb-row .eoe-sort-by-button:hover {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-normal);
+	box-shadow: none;
+}
+
+/* Restores the focus ring the two rules above take away. Obsidian draws it as
+   `button:focus-visible { box-shadow: 0 0 0 3px ... }` — specificity 0-1-1,
+   which the 0-2-0 selectors above outrank, so their `box-shadow: none` (there
+   to strip the raised look off Obsidian's default modal button) silently
+   stripped the keyboard focus indicator along with it. Tabbing to this button
+   changed nothing on screen, which for a control whose whole purpose is to
+   open a menu meant a keyboard user could not tell it was selected.
+
+   Declared after `:hover` rather than before, both being 0-3-0: a button that
+   is focused *and

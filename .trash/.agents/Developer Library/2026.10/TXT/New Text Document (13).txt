@@ -1,0 +1,460 @@
+Quiero que construyas/modifiques un script Python completo para Windows llamado:
+
+`Notificaciones_input_script.py`
+
+El script será un **OCR Reader + Input Selector** y debe trabajar exclusivamente con un Excel seleccionado por el usuario y con los PDF que estén en `Path.cwd()`.
+
+## OBJETIVO GENERAL
+
+El flujo debe ser exactamente:
+
+1. El script comienza preguntando al usuario qué archivo Excel quiere utilizar.
+2. El usuario selecciona un `.xlsx`, `.xlsm`, `.xltx` o `.xltm`.
+3. DESPUÉS de seleccionar el Excel se inicializa Tesseract/OCR.
+4. El script busca/procesa todos los PDF de `Path.cwd()`.
+5. Cada PDF genera UNA nueva fila en la hoja:
+   `input manual - script`
+6. El script hace append solamente.
+7. Nunca elimina filas.
+8. Nunca reemplaza filas existentes.
+9. Nunca renombra PDF.
+
+
+La única fuente externa para `CASO ID=SCRIPT` será el Excel que el usuario seleccionó, específicamente la hoja:
+
+`DATA - Case Filings`
+
+# COLUMNAS DEL EXCEL
+
+La hoja objetivo es:
+
+`input manual - script`
+
+Las 15 columnas son:
+
+A = `CASO NUM = TXT`
+B = `CASO ID =TXLOOKUP`
+C = `MOCION`
+D = `#MOCION`
+E = `CASO ID=SCRIPT`
+F = `INPUT COUNT`
+G = `CASO CIVIL OCR`
+H = `TRIBUNAL OCR`
+I = `DEMANDADO OCR`
+J = `OPERATING O MIDLAND OCR`
+K = `RECIBIDO`
+L = `nombre del archivo`
+M = `file path`
+N = `FISICAS O SUMAC OCR`
+O = `alguna nota ?`
+
+## REGLA ABSOLUTA DE ESCRITURA
+
+El script solamente puede escribir en:
+
+`E:N`
+
+Nunca modificar:
+
+`A:D`
+`O`
+
+Las columnas A, B, C, D y O deben permanecer intactas.
+
+Si la hoja `input manual - script` no existe, crearla con las 15 columnas anteriores.
+
+Si ya existe, reutilizarla y hacer append al final.
+
+No borrar contenido existente.
+
+No sobrescribir registros existentes.
+
+Duplicados de casos están permitidos.
+
+Cada PDF = una nueva fila.
+
+# INPUT COUNT
+
+La columna F debe recibir `INPUT COUNT`.
+
+Regla:
+
+* Si no existen registros anteriores válidos en F → comenzar en `1`.
+* Si existen → buscar el valor numérico máximo existente y continuar con `máximo + 1`.
+* Cada nuevo PDF recibe un número consecutivo único dentro de esta corrida.
+
+Ejemplo:
+
+1
+2
+3
+4
+...
+
+Si ya existen hasta 186:
+
+187
+188
+189
+...
+
+# CASO CIVIL OCR
+
+Esta columna es:
+
+G = `CASO CIVIL OCR`
+
+ES MUY IMPORTANTE:
+
+
+
+`CASO CIVIL OCR` NO SE CORRIGE CON EL DATASET.
+
+`CASO CIVIL OCR` NO USA FUZZY.
+
+`CASO CIVIL OCR` debe ser simplemente el resultado del OCR del número de caso, aplicando solamente esta función:
+
+```python
+def normalize_case(value):
+    if value is None:
+        return ""
+    return str(value).replace("-", "")
+```
+
+NADA MÁS.
+
+No eliminar ceros.
+
+No eliminar espacios.
+
+No convertir formatos.
+
+No convertir a `prefix|number`.
+
+No eliminar `CV`.
+
+No hacer fuzzy.
+
+No alterar los caracteres OCR aparte de quitar `-`.
+
+Ejemplo:
+
+`EACI2017-00250` → `EACI201700250`
+
+`EACI2017-250` → `EACI2017250`
+
+`EACI201700250` → `EACI201700250`
+
+`CV-2024-00125` → `CV202400125`
+
+El valor final debe seguir representando directamente el OCR del PDF.
+
+# CASO ID=SCRIPT
+
+La columna E:
+
+`CASO ID=SCRIPT`
+
+Sí utiliza la hoja del Excel seleccionado:
+
+`DATA - Case Filings`
+
+Buscar estas columnas:
+
+* `Caso Num`
+* `Caso ID`
+
+Si la hoja no existe, dejar E en blanco.
+
+Si no existe `Caso Num`, dejar E en blanco.
+
+Si no existe `Caso ID`, dejar E en blanco.
+
+## MATCHING DE DATA - CASE FILINGS
+
+Para encontrar `Caso ID` usando `CASO CIVIL OCR`:
+
+1. Primero intentar match exacto después de aplicar solamente `normalize_case()` a ambos valores, es decir, quitar `-`.
+
+2. Si no encuentra exacto,no matchea.
+
+3. NO usar fuzzy en ningún campo del OCR.
+
+
+
+
+Resultado:
+
+G = `EACI201700250`
+
+E = `Caso ID` encontrado
+
+# TRIBUNAL OCR
+
+H = `TRIBUNAL OCR`
+
+Extraer el tribunal desde el texto OCR del documento usando la lógica de extracción del script existente.
+
+No hacer fuzzy matching.
+
+Escribir el resultado de la extracción.
+
+# DEMANDADO OCR
+
+I = `DEMANDADO OCR`
+
+Extraer el demandado desde el OCR usando la lógica existente del OCR Reader.
+
+No hacer fuzzy matching.
+
+No hacer lookup externo.
+
+Escribir el resultado extraído.
+
+# OPERATING O MIDLAND OCR
+
+J = `OPERATING O MIDLAND OCR`
+
+Regla exacta:
+
+Si en CUALQUIER PARTE del documento OCR aparece:
+
+`OPERATING`
+
+incluyendo variantes como:
+
+`Operating Partners`
+`OPERATING PARTNERS`
+`Operating`
+
+entonces:
+
+`OPERATING`
+
+Si no aparece ninguna ocurrencia de `OPERATING`:
+
+`MIDLAND`
+
+No hacer fuzzy.
+
+No depender de que aparezca en una sección específica.
+
+Buscar en todo el texto OCR del documento.
+
+# RECIBIDO
+
+K = `RECIBIDO`
+
+Debe guardar la fecha y hora en que el PDF fue procesado/extraído.
+
+Usar un `datetime` real de Python para que Excel lo reconozca como fecha/hora.
+
+Formato sugerido:
+
+`m/d/yyyy`
+
+# NOMBRE DEL ARCHIVO
+
+L = `nombre del archivo`
+
+Debe ser exactamente el nombre del PDF.
+
+Ejemplo:
+
+`123456.pdf`
+
+No cambiarlo.
+
+No eliminar extensión.
+
+No renombrar archivos.
+
+# FILE PATH
+
+M = `file path`
+
+Debe contener las 3 carpetas inmediatamente superiores al PDF.
+
+Separadas por `/`.
+
+Ejemplo:
+
+Si el PDF está en:
+
+`...\FolderA\FolderB\FolderC\document.pdf`
+
+entonces:
+
+`FolderA/FolderB/FolderC`
+
+No incluir el nombre del PDF.
+
+No incluir el drive.
+
+No incluir toda la ruta absoluta.
+
+# FISICAS O SUMAC OCR
+
+N = `FISICAS O SUMAC OCR`
+
+Regla:
+
+Si `CASO CIVIL OCR` contiene `CV`:
+
+`SUMAC`
+
+Si no contiene `CV`:
+
+`FISICA`
+
+IMPORTANTE:
+
+No eliminar `CV` de G.
+
+Ejemplo:
+
+G = `CV202400125`
+
+N = `SUMAC`
+
+# OCR
+
+Usar:
+
+```python
+OCR_WORKERS = 2
+DPI = 250
+```
+
+Usar procesamiento paralelo con `ThreadPoolExecutor` y:
+
+```python
+max_workers=2
+```
+
+La meta es ahorrar CPU/RAM y evitar que Excel sea abierto/escrito repetidamente.
+
+# EXCEL PERFORMANCE
+
+NO abrir y cerrar Excel por cada PDF.
+
+El flujo debe ser:
+
+1. Seleccionar Excel una sola vez.
+2. Procesar todos los PDF.
+3. Guardar los resultados en memoria.
+4. Abrir el workbook una sola vez.
+5. Hacer todos los append.
+6. Guardar el workbook una sola vez.
+7. Cerrar.
+
+No escribir fila por fila abriendo el workbook repetidamente.
+
+# PROGRESS OUTPUT
+
+Debe quedar MUY CLARO cuándo está ocurriendo OCR y cuándo está ocurriendo el WRITE de Excel.
+
+Durante OCR imprimir algo como:
+
+`OCR_PROGRESS: 40.54% (15/37)`
+
+Cuando OCR termine y comience Excel:
+
+`EXCEL: Writing append-only rows...`
+
+Y al finalizar:
+
+`EXCEL: Complete`
+
+No mezclar el progreso de OCR con el progreso de escritura.
+
+# ESTRUCTURA DE PROCESAMIENTO POR PDF
+
+Para cada PDF:
+
+1. Ejecutar OCR.
+2. Extraer número de caso.
+3. extraer tribunal
+3. Crear `CASO CIVIL OCR` quitando solamente `-`.
+4. Buscar `CASO ID=SCRIPT` en `DATA - Case Filings`.
+5. Determinar `OPERATING` o `MIDLAND`.
+6. Determinar `FISICA` o `SUMAC`.
+7. Crear timestamp `RECIBIDO`.
+8. Obtener nombre exacto del PDF.
+9. Obtener las 3 carpetas superiores.
+10. Guardar todo en memoria.
+11. Luego hacer append de todos los resultados al Excel.
+
+# MANEJO DE ERRORES
+
+Si un PDF falla individualmente:
+
+* no detener todo el proceso;
+* reportar el PDF problemático;
+* continuar con los demás PDF;
+* la fila problemática puede tener campos vacíos según corresponda.
+
+Si `DATA - Case Filings` no está disponible:
+
+* continuar OCR normalmente;
+* dejar `CASO ID=SCRIPT` vacío.
+
+El script no debe fallar solamente porque DATA - Case Filings no exista.
+
+# NO HACER
+
+NO:
+* usar fuzzy en OCR;
+* fuzzy-match Tribunal;
+* fuzzy-match Demandado;
+* fuzzy-match Operating/Midland;
+* fuzzy-match Fisica/Sumac;
+* cambiar A:D;
+* cambiar O;
+* borrar filas;
+* reemplazar filas;
+* renombrar PDFs;
+* modificar `CASO CIVIL OCR` excepto quitar `-`;
+* quitar ceros;
+* eliminar espacios de G;
+* eliminar `CV`;
+* convertir G a otro formato;
+* crear `prefix|number`;
+
+# RESULTADO ESPERADO
+
+Para cada PDF debe generarse una fila nueva como:
+
+| E                  |   F | G             | H            | I             | J       | K          | L           | M                       | N      |
+| ------------------ | --: | ------------- | ------------ | ------------- | ------- | ---------- | ----------- | ----------------------- | ------ |
+| Caso ID encontrado | 187 | EACI201700250 | tribunal OCR | demandado OCR | MIDLAND | fecha/hora | archivo.pdf | FolderA/FolderB/FolderC | FISICA |
+
+Las columnas A:D y O deben quedar exactamente como estaban.
+
+# REQUISITO FINAL
+
+Entrega el script Python COMPLETO, listo para ejecutar.
+
+No me des pseudocódigo.
+
+No me des solamente fragmentos.
+
+No agregues arquitectura nueva que no fue solicitada.
+
+No cambies la lógica solicitada de `CASO CIVIL OCR`.
+
+La regla más importante es:
+
+**G = OCR del caso con solamente `-` removido.**
+
+**E = lookup de ese caso contra `DATA - Case Filings`, con exact match primero y fuzzy simple solamente para ese lookup.**
+
+**Todo lo demás debe ser extracción directa del OCR.**
+
+Antes de entregar el código, revisa que:
+
+
+* G no haga ningún matching;
+* solamente se escriba E:N;
+* A:D y O no sean modificadas;
+* el workbook se abra y guarde una sola vez.

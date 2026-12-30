@@ -1,0 +1,99 @@
+﻿ARCHIVO: EMAIL_EXTRACTOR_20261102_155948.xlsx
+Hojas: 7
+============================================================
+HOJA: RESULTADOS
+  Fila de encabezados: 1
+  Filas usadas: 157  |  Columnas usadas: 19
+  Columnas:
+      A | NOT_20261102_070542_Notificación Electr_B7EC74B0ACF3134696088A9A359BFCDB.html
+      B | HTML
+      C | NoReply@poderjudicial.pr
+      D | mmartinez@mcmlegalstudio.com
+      E | (sin nombre)
+      F | (sin nombre)
+      G | Notificación Electrónica F CM2013-0914
+      H | 2026-11-02T07:05:42.206000+00:00
+      I | (sin nombre)
+      J | F CM2013-0914
+      K | Notificación Electrónica
+      L | (sin nombre)
+      M | F CM2013-0914 | F CM2013-0914 | F CM2013-0914
+      N | CAROLINA
+      O | (sin nombre)
+      P | B7EC74B0ACF3134696088A9A359BFCDB
+      Q | <839c395c-3d0f-431c-bf86-cfb1dc881cfa@OAT-CUPCXED-04.mx.ramajudicial.pr>
+      R | SI
+      S | C:\Users\Hamilton Betancourt\Documents\Database\RESA\x-Installation-x\Outlook\mth y html\2026-11\NOT_20261102_070542_Notificación Electr_B7EC74B0ACF3134696088A9A359BFCDB.html
+  En una línea: NOT_20261102_070542_Notificación Electr_B7EC74B0ACF3134696088A9A359BFCDB.html | HTML | NoReply@poderjudicial.pr | mmartinez@mcmlegalstudio.com | (vacío) | (vacío) | Notificación Electrónica F CM2013-0914 | 2026-11-02T07:05:42.206000+00:00 | (vacío) | F CM2013-0914 | Notificación Electrónica | (vacío) | F CM2013-0914 | F CM2013-0914 | F CM2013-0914 | CAROLINA | (vacío) | B7EC74B0ACF3134696088A9A359BFCDB | <839c395c-3d0f-431c-bf86-cfb1dc881cfa@OAT-CUPCXED-04.mx.ramajudicial.pr> | SI | C:\Users\Hamilton Betancourt\Documents\Database\RESA\x-Installation-x\Outlook\mth y html\2026-11\NOT_20261102_070542_Notificación Electr_B7EC74B0ACF3134696088A9A359BFCDB.html
+------------------------------------------------------------
+HOJA: SUBJECT
+  Fila de encabezados: 1
+  Filas usadas: 158  |  Columnas usadas: 6
+  Columnas:
+      A | Archivo
+      B | Formato
+      C | CASO ID
+      D | CASO CIVIL
+      E | TEXTO
+      F | SUBJECT ORIGINAL
+  En una línea: Archivo | Formato | CASO ID | CASO CIVIL | TEXTO | SUBJECT ORIGINAL
+------------------------------------------------------------
+HOJA: BODY
+  Fila de encabezados: 1
+  Filas usadas: 158  |  Columnas usadas: 6
+  Columnas:
+      A | Archivo
+      B | Formato
+      C | CASO ID
+      D | CASO CIVIL
+      E | TRIBUNAL
+      F | DIAS
+  En una línea: Archivo | Formato | CASO ID | CASO CIVIL | TRIBUNAL | DIAS
+------------------------------------------------------------
+HOJA: HYPERLINKS
+  Fila de encabezados: 1
+  Filas usadas: 103  |  Columnas usadas: 5
+  Columnas:
+      A | Archivo
+      B | Formato
+      C | Texto
+      D | URL
+      E | Title
+  En una línea: Archivo | Formato | Texto | URL | Title
+------------------------------------------------------------
+HOJA: COMPARACION
+  Fila de encabezados: 1
+  Filas usadas: 1  |  Columnas usadas: 13
+  Columnas:
+      A | Identificador común
+      B | Archivo
+      C | Formato
+      D | Sender
+      E | Subject
+      F | Received Time
+      G | Subject CASO ID
+      H | Subject CASO CIVIL
+      I | Body CASO ID
+      J | Body CASO CIVIL
+      K | Body TRIBUNAL
+      L | Body DIAS
+      M | Cantidad Hyperlinks
+  En una línea: Identificador común | Archivo | Formato | Sender | Subject | Received Time | Subject CASO ID | Subject CASO CIVIL | Body CASO ID | Body CASO CIVIL | Body TRIBUNAL | Body DIAS | Cantidad Hyperlinks
+------------------------------------------------------------
+HOJA: BODY_COMPLETO
+  Fila de encabezados: 1
+  Filas usadas: 158  |  Columnas usadas: 3
+  Columnas:
+      A | Archivo
+      B | Formato
+      C | Texto completo
+  En una línea: Archivo | Formato | Texto completo
+------------------------------------------------------------
+HOJA: TRAZABILIDAD
+  Fila de encabezados: 1
+  Filas usadas: 10  |  Columnas usadas: 2
+  Columnas:
+      A | Propiedad
+      B | Valor
+  En una línea: Propiedad | Valor
+------------------------------------------------------------

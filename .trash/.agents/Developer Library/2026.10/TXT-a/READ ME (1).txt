@@ -1,0 +1,3 @@
+ECO = EN CUMPLIMIENTO DE ORDEN
+EO = ENCUENTRA MI ORDEN 
+PRINT COPY = Mociones con Favor devolver copia y Anejos

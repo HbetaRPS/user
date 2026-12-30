@@ -1,0 +1,9 @@
+Este codigo sirve para agregar FDP a un folder particular 
+!!!(Ojo, lo agrega a todos los archivos)
+
+
+$TextoFinal = "_FDP-004"
+
+Get-ChildItem *.pdf | Rename-Item -NewName {
+    $_.BaseName + $TextoFinal + $_.Extension
+}

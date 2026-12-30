@@ -1,0 +1,820 @@
+Option Explicit
+
+'=============================================================
+' PDF NUM CLEANUP - INDEXED VERSION
+'
+' COLUMN A = CASE ID / ORIGINAL FILE NUMBER
+'
+' USER SELECTS:
+'   1. COLUMN X
+'   2. COLUMN Y
+'   3. PDF FOLDER
+'
+' X and Y are matched by Excel row.
+' PDF order does NOT matter.
+'
+' Y example: (7,12)
+' X = 7
+' Z = 12
+'
+' If Z = X:
+'   PDF is kept.
+'
+' If Z <> X:
+'   Find exact NUM_Z in the PDF index.
+'   Matching PDF(s) are moved to Recycle Bin.
+'
+' If NUM_Z is not found:
+'   Y is painted BLUE.
+'   Nothing is moved.
+'
+' ONLY PDF FILES ARE INDEXED.
+' NUM_ must be exactly 1 through 25.
+'
+'=============================================================
+
+#If VBA7 Then
+    Private Declare PtrSafe Function SHFileOperation Lib "shell32.dll" _
+        Alias "SHFileOperationA" _
+        (lpFileOp As SHFILEOPSTRUCT) As Long
+#Else
+    Private Declare Function SHFileOperation Lib "shell32.dll" _
+        Alias "SHFileOperationA" _
+        (lpFileOp As SHFILEOPSTRUCT) As Long
+#End If
+
+Private Type SHFILEOPSTRUCT
+    hwnd As LongPtr
+    wFunc As Long
+    pFrom As String
+    pTo As String
+    fFlags As Integer
+    fAnyOperationsAborted As Long
+    hNameMappings As LongPtr
+    lpszProgressTitle As String
+End Type
+
+Private Const FO_DELETE As Long = &H3
+Private Const FOF_ALLOWUNDO As Integer = &H40
+Private Const FOF_NOCONFIRMATION As Integer = &H10
+Private Const FOF_SILENT As Integer = &H4
+Private Const FOF_NOERRORUI As Integer = &H400
+
+'=============================================================
+' MAIN PROCEDURE
+'=============================================================
+Public Sub Process_NUM_PDFs_Indexed()
+
+    Dim rngX As Range
+    Dim rngY As Range
+    Dim ws As Worksheet
+    Dim folderPath As String
+
+    Dim firstRow As Long
+    Dim lastRow As Long
+    Dim i As Long
+
+    Dim caseID As String
+    Dim numberX As Long
+    Dim numberZ As Long
+    Dim yOriginal As String
+    Dim yNew As String
+
+    Dim pdfIndex(1 To 25) As Collection
+    Dim plannedRecycle As Object
+
+    Dim foundZ As Boolean
+    Dim filePath As Variant
+    Dim num As Long
+
+    Dim recycleCount As Long
+    Dim notFoundCount As Long
+    Dim keptCount As Long
+    Dim invalidCount As Long
+    Dim totalIndexedPDFs As Long
+
+    Dim reportWs As Worksheet
+    Dim reportRow As Long
+
+    On Error GoTo ErrorHandler
+
+    '=========================================================
+    ' SELECT COLUMN X
+    '=========================================================
+    On Error Resume Next
+    Set rngX = Application.InputBox( _
+        Prompt:="Select COLUMN X." & vbCrLf & vbCrLf & _
+                "Example: X2:X500", _
+        Title:="SELECT COLUMN X", _
+        Type:=8)
+    On Error GoTo ErrorHandler
+
+    If rngX Is Nothing Then Exit Sub
+
+    '=========================================================
+    ' SELECT COLUMN Y
+    '=========================================================
+    On Error Resume Next
+    Set rngY = Application.InputBox( _
+        Prompt:="Select COLUMN Y." & vbCrLf & vbCrLf & _
+                "Example: Y2:Y500", _
+        Title:="SELECT COLUMN Y", _
+        Type:=8)
+    On Error GoTo ErrorHandler
+
+    If rngY Is Nothing Then Exit Sub
+
+    '=========================================================
+    ' VALIDATE SELECTIONS
+    '=========================================================
+    If rngX.Areas.Count > 1 Or rngY.Areas.Count > 1 Then
+        MsgBox "Please select one continuous range for X and one continuous range for Y.", _
+               vbExclamation, "SELECTION ERROR"
+        Exit Sub
+    End If
+
+    If rngX.Rows.Count <> rngY.Rows.Count Then
+        MsgBox _
+            "X and Y must contain the same number of rows." & vbCrLf & vbCrLf & _
+            "X rows: " & rngX.Rows.Count & vbCrLf & _
+            "Y rows: " & rngY.Rows.Count, _
+            vbExclamation, "X / Y SELECTION ERROR"
+        Exit Sub
+    End If
+
+    If rngX.Worksheet.Name <> rngY.Worksheet.Name Then
+        MsgBox "X and Y must be on the same worksheet.", _
+               vbExclamation, "SELECTION ERROR"
+        Exit Sub
+    End If
+
+    If rngX.Row <> rngY.Row Then
+        MsgBox _
+            "The first row of X and Y must be the same." & vbCrLf & vbCrLf & _
+            "X starts at row " & rngX.Row & vbCrLf & _
+            "Y starts at row " & rngY.Row, _
+            vbExclamation, "ROW ALIGNMENT ERROR"
+        Exit Sub
+    End If
+
+    Set ws = rngX.Worksheet
+    firstRow = rngX.Row
+    lastRow = rngX.Row + rngX.Rows.Count - 1
+
+    '=========================================================
+    ' SELECT PDF FOLDER
+    '=========================================================
+    With Application.FileDialog(msoFileDialogFolderPicker)
+        .Title = "SELECT PDF FOLDER"
+
+        If .Show <> -1 Then Exit Sub
+
+        folderPath = .SelectedItems(1)
+    End With
+
+    If Right$(folderPath, 1) <> "\" Then
+        folderPath = folderPath & "\"
+    End If
+
+    '=========================================================
+    ' CONFIRM
+    '=========================================================
+    If MsgBox( _
+        "PDF folder:" & vbCrLf & _
+        folderPath & vbCrLf & vbCrLf & _
+        "Column A = Case ID" & vbCrLf & _
+        "Selected X = " & rngX.Address(False, False) & vbCrLf & _
+        "Selected Y = " & rngY.Address(False, False) & vbCrLf & vbCrLf & _
+        "The folder will be scanned once." & vbCrLf & _
+        "Only PDFs containing exact NUM_1 through NUM_25 tokens will be indexed." & vbCrLf & vbCrLf & _
+        "Continue?", _
+        vbYesNo + vbQuestion, _
+        "CONFIRM PROCESS") <> vbYes Then
+
+        Exit Sub
+    End If
+
+    Application.ScreenUpdating = False
+    Application.EnableEvents = False
+    Application.StatusBar = "Building PDF index..."
+
+    '=========================================================
+    ' CREATE INDEX
+    '=========================================================
+    For num = 1 To 25
+        Set pdfIndex(num) = New Collection
+    Next num
+
+    BuildPDFIndex folderPath, pdfIndex
+
+    totalIndexedPDFs = 0
+
+    For num = 1 To 25
+        totalIndexedPDFs = totalIndexedPDFs + pdfIndex(num).Count
+    Next num
+
+    '=========================================================
+    ' ACTION LIST
+    '=========================================================
+    Set plannedRecycle = CreateObject("Scripting.Dictionary")
+
+    '=========================================================
+    ' CREATE REPORT
+    '=========================================================
+    Set reportWs = CreateReportSheet()
+    reportRow = 2
+
+    '=========================================================
+    ' PROCESS EXCEL ROWS
+    '=========================================================
+    For i = firstRow To lastRow
+
+        Application.StatusBar = "Validating row " & i & " of " & lastRow & "..."
+
+        '-----------------------------------------------------
+        ' COLUMN A = ORIGINAL CASE ID
+        '-----------------------------------------------------
+        caseID = Trim$(CStr(ws.Cells(i, 1).Value))
+
+        yOriginal = CStr(ws.Cells(i, rngY.Column).Value)
+
+        '-----------------------------------------------------
+        ' READ X
+        '-----------------------------------------------------
+        If Not TryGetNumber(ws.Cells(i, rngX.Column).Value, numberX) Then
+
+            invalidCount = invalidCount + 1
+
+            WriteReport reportWs, reportRow, _
+                        caseID, "", "", yOriginal, "", "INVALID X"
+
+            reportRow = reportRow + 1
+            GoTo NextRow
+
+        End If
+
+        '-----------------------------------------------------
+        ' X MUST BE 1 THROUGH 25
+        '-----------------------------------------------------
+        If numberX < 1 Or numberX > 25 Then
+
+            invalidCount = invalidCount + 1
+
+            WriteReport reportWs, reportRow, _
+                        caseID, CStr(numberX), "", yOriginal, "", _
+                        "INVALID X - OUTSIDE 1-25"
+
+            reportRow = reportRow + 1
+            GoTo NextRow
+
+        End If
+
+        '-----------------------------------------------------
+        ' EXTRACT Z FROM Y
+        '-----------------------------------------------------
+        If Not ExtractZFromY(yOriginal, numberX, numberZ) Then
+
+            invalidCount = invalidCount + 1
+
+            WriteReport reportWs, reportRow, _
+                        caseID, CStr(numberX), "", yOriginal, "", _
+                        "INVALID Y"
+
+            reportRow = reportRow + 1
+            GoTo NextRow
+
+        End If
+
+        '-----------------------------------------------------
+        ' Z = X
+        ' NOTHING IS RECYCLED
+        '-----------------------------------------------------
+        If numberZ = numberX Then
+
+            keptCount = keptCount + 1
+
+            yNew = RemoveZFromY(yOriginal)
+
+            ws.Cells(i, rngY.Column).Value = yNew
+
+            WriteReport reportWs, reportRow, _
+                        caseID, CStr(numberX), CStr(numberZ), _
+                        yOriginal, "", "KEPT - Z = X"
+
+            reportRow = reportRow + 1
+            GoTo NextRow
+
+        End If
+
+        '-----------------------------------------------------
+        ' Z <> X
+        ' FIND NUM_Z IN INDEX
+        '-----------------------------------------------------
+        foundZ = (pdfIndex(numberZ).Count > 0)
+
+        If Not foundZ Then
+
+            ws.Cells(i, rngY.Column).Interior.Color = RGB(0, 0, 255)
+
+            notFoundCount = notFoundCount + 1
+
+            WriteReport reportWs, reportRow, _
+                        caseID, CStr(numberX), CStr(numberZ), _
+                        yOriginal, "", "NUM_Z NOT FOUND - Y BLUE"
+
+            reportRow = reportRow + 1
+            GoTo NextRow
+
+        End If
+
+        '-----------------------------------------------------
+        ' FOUND:
+        ' ADD SPECIFIC NUM_Z PDF(S) TO RECYCLE LIST
+        '-----------------------------------------------------
+        For Each filePath In pdfIndex(numberZ)
+
+            If Not plannedRecycle.Exists(CStr(filePath)) Then
+
+                plannedRecycle.Add CStr(filePath), _
+                                   caseID & "|" & _
+                                   CStr(numberX) & "|" & _
+                                   CStr(numberZ)
+
+            End If
+
+        Next filePath
+
+        '-----------------------------------------------------
+        ' REMOVE Z FROM Y
+        '-----------------------------------------------------
+        yNew = RemoveZFromY(yOriginal)
+
+        ws.Cells(i, rngY.Column).Value = yNew
+
+        WriteReport reportWs, reportRow, _
+                    caseID, CStr(numberX), CStr(numberZ), _
+                    yOriginal, JoinCollection(pdfIndex(numberZ)), _
+                    "PLANNED FOR RECYCLE BIN"
+
+        reportRow = reportRow + 1
+
+NextRow:
+    Next i
+
+    '=========================================================
+    ' MOVE PLANNED PDFs TO RECYCLE BIN
+    '=========================================================
+    Application.StatusBar = "Moving selected PDFs to Recycle Bin..."
+
+    For Each filePath In plannedRecycle.Keys
+
+        If MoveFileToRecycleBin(CStr(filePath)) Then
+            recycleCount = recycleCount + 1
+        End If
+
+    Next filePath
+
+    '=========================================================
+    ' SUMMARY
+    '=========================================================
+    reportWs.Range("H2").Value = totalIndexedPDFs
+    reportWs.Range("H3").Value = recycleCount
+    reportWs.Range("H4").Value = notFoundCount
+    reportWs.Range("H5").Value = keptCount
+    reportWs.Range("H6").Value = invalidCount
+
+    reportWs.Columns.AutoFit
+
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+    Application.EnableEvents = True
+
+    MsgBox _
+        "PROCESS COMPLETE" & vbCrLf & vbCrLf & _
+        "PDFs indexed: " & totalIndexedPDFs & vbCrLf & _
+        "PDFs moved to Recycle Bin: " & recycleCount & vbCrLf & _
+        "NUM_Z not found / Y painted blue: " & notFoundCount & vbCrLf & _
+        "Z = X / PDF kept: " & keptCount & vbCrLf & _
+        "Invalid rows: " & invalidCount & vbCrLf & vbCrLf & _
+        "Final report created: " & reportWs.Name, _
+        vbInformation, "NUM PDF PROCESS COMPLETE"
+
+    Exit Sub
+
+ErrorHandler:
+
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+    Application.EnableEvents = True
+
+    MsgBox _
+        "PROCESS STOPPED." & vbCrLf & vbCrLf & _
+        "Error " & Err.Number & ":" & vbCrLf & _
+        Err.Description, _
+        vbCritical, "NUM PDF ERROR"
+
+End Sub
+
+
+'=============================================================
+' BUILD PDF INDEX
+'
+' Folder is scanned ONCE.
+'
+' ONLY *.PDF is considered.
+'=============================================================
+Private Sub BuildPDFIndex( _
+    ByVal folderPath As String, _
+    ByRef pdfIndex() As Collection)
+
+    Dim fileName As String
+    Dim fullPath As String
+    Dim numValue As Long
+
+    fileName = Dir$(folderPath & "*.pdf", vbNormal Or vbHidden Or vbSystem)
+
+    Do While Len(fileName) > 0
+
+        If ExtractExactNUM(fileName, numValue) Then
+
+            If numValue >= 1 And numValue <= 25 Then
+
+                fullPath = folderPath & fileName
+                pdfIndex(numValue).Add fullPath
+
+            End If
+
+        End If
+
+        fileName = Dir$
+
+    Loop
+
+End Sub
+
+
+'=============================================================
+' EXTRACT EXACT NUM_1 THROUGH NUM_25
+'
+' NUM_1.pdf      = 1
+' NUM_12.pdf     = 12
+' NUM_25_TEST.pdf = 25
+'
+' NUM_10 is NOT NUM_1.
+' NUM_100 is NOT valid.
+' NUM_12ABC is NOT valid.
+'=============================================================
+Private Function ExtractExactNUM( _
+    ByVal fileName As String, _
+    ByRef numberValue As Long) As Boolean
+
+    Dim p As Long
+    Dim i As Long
+    Dim digits As String
+    Dim ch As String
+    Dim afterNumber As String
+
+    numberValue = 0
+    p = 1
+
+    Do
+
+        p = InStr(p, fileName, "NUM_", vbTextCompare)
+
+        If p = 0 Then Exit Do
+
+        i = p + 4
+        digits = ""
+
+        Do While i <= Len(fileName)
+
+            ch = Mid$(fileName, i, 1)
+
+            If ch >= "0" And ch <= "9" Then
+                digits = digits & ch
+                i = i + 1
+            Else
+                Exit Do
+            End If
+
+        Loop
+
+        If Len(digits) > 0 Then
+
+            numberValue = CLng(digits)
+
+            If numberValue >= 1 And numberValue <= 25 Then
+
+                If i <= Len(fileName) Then
+
+                    afterNumber = Mid$(fileName, i, 1)
+
+                    If Not IsAlphaNumeric(afterNumber) Then
+                        ExtractExactNUM = True
+                        Exit Function
+                    End If
+
+                Else
+
+                    ExtractExactNUM = True
+                    Exit Function
+
+                End If
+
+            End If
+
+        End If
+
+        p = p + 4
+
+    Loop
+
+    ExtractExactNUM = False
+
+End Function
+
+
+'=============================================================
+' ALPHANUMERIC TEST
+'=============================================================
+Private Function IsAlphaNumeric(ByVal ch As String) As Boolean
+
+    If Len(ch) = 0 Then
+        IsAlphaNumeric = False
+        Exit Function
+    End If
+
+    If (ch >= "0" And ch <= "9") Then
+        IsAlphaNumeric = True
+        Exit Function
+    End If
+
+    If (ch >= "A" And ch <= "Z") Or _
+       (ch >= "a" And ch <= "z") Then
+        IsAlphaNumeric = True
+        Exit Function
+    End If
+
+    IsAlphaNumeric = False
+
+End Function
+
+
+'=============================================================
+' GET X AS NUMBER
+'=============================================================
+Private Function TryGetNumber( _
+    ByVal value As Variant, _
+    ByRef numberValue As Long) As Boolean
+
+    Dim s As String
+
+    s = Trim$(CStr(value))
+
+    s = Replace(s, ",", "")
+    s = Replace(s, " ", "")
+    s = Replace(s, "(", "")
+    s = Replace(s, ")", "")
+
+    If Len(s) = 0 Then
+        TryGetNumber = False
+        Exit Function
+    End If
+
+    If Not IsNumeric(s) Then
+        TryGetNumber = False
+        Exit Function
+    End If
+
+    numberValue = CLng(s)
+    TryGetNumber = True
+
+End Function
+
+
+'=============================================================
+' EXTRACT Z FROM Y
+'
+' Expected:
+'
+'   (7,12)
+'
+' X = 7
+' Z = 12
+'
+' Also tolerates:
+'
+'   (12,7)
+'
+'=============================================================
+Private Function ExtractZFromY( _
+    ByVal yText As String, _
+    ByVal numberX As Long, _
+    ByRef numberZ As Long) As Boolean
+
+    Dim s As String
+    Dim parts() As String
+    Dim leftNumber As Long
+    Dim rightNumber As Long
+
+    s = Trim$(yText)
+
+    s = Replace(s, "(", "")
+    s = Replace(s, ")", "")
+    s = Replace(s, " ", "")
+
+    If InStr(1, s, ",", vbBinaryCompare) = 0 Then
+        ExtractZFromY = False
+        Exit Function
+    End If
+
+    parts = Split(s, ",")
+
+    If UBound(parts) <> 1 Then
+        ExtractZFromY = False
+        Exit Function
+    End If
+
+    If Not TryGetNumber(parts(0), leftNumber) Then
+        ExtractZFromY = False
+        Exit Function
+    End If
+
+    If Not TryGetNumber(parts(1), rightNumber) Then
+        ExtractZFromY = False
+        Exit Function
+    End If
+
+    If leftNumber = numberX Then
+
+        numberZ = rightNumber
+
+        If numberZ >= 1 And numberZ <= 25 Then
+            ExtractZFromY = True
+            Exit Function
+        End If
+
+    End If
+
+    If rightNumber = numberX Then
+
+        numberZ = leftNumber
+
+        If numberZ >= 1 And numberZ <= 25 Then
+            ExtractZFromY = True
+            Exit Function
+        End If
+
+    End If
+
+    ExtractZFromY = False
+
+End Function
+
+
+'=============================================================
+' REMOVE Z FROM Y
+'
+' (7,12) -> (7)
+'=============================================================
+Private Function RemoveZFromY( _
+    ByVal originalText As String) As String
+
+    Dim s As String
+
+    s = Trim$(originalText)
+
+    s = Replace(s, "(", "")
+    s = Replace(s, ")", "")
+    s = Replace(s, " ", "")
+
+    If InStr(1, s, ",", vbBinaryCompare) > 0 Then
+        s = Split(s, ",")(0)
+    End If
+
+    If Len(s) > 0 Then
+        RemoveZFromY = "(" & s & ")"
+    Else
+        RemoveZFromY = ""
+    End If
+
+End Function
+
+
+'=============================================================
+' MOVE FILE TO WINDOWS RECYCLE BIN
+'
+' This is NOT a permanent delete.
+'=============================================================
+Private Function MoveFileToRecycleBin( _
+    ByVal filePath As String) As Boolean
+
+    Dim SHFileOp As SHFILEOPSTRUCT
+    Dim result As Long
+
+    SHFileOp.wFunc = FO_DELETE
+
+    SHFileOp.pFrom = filePath & vbNullChar & vbNullChar
+
+    SHFileOp.fFlags = _
+        FOF_ALLOWUNDO Or _
+        FOF_NOCONFIRMATION Or _
+        FOF_SILENT Or _
+        FOF_NOERRORUI
+
+    result = SHFileOperation(SHFileOp)
+
+    MoveFileToRecycleBin = (result = 0)
+
+End Function
+
+
+'=============================================================
+' CREATE REPORT SHEET
+'=============================================================
+Private Function CreateReportSheet() As Worksheet
+
+    Dim ws As Worksheet
+
+    Set ws = ThisWorkbook.Worksheets.Add( _
+        After:=ThisWorkbook.Worksheets( _
+        ThisWorkbook.Worksheets.Count))
+
+    On Error Resume Next
+    ws.Name = "NUM_REPORT_" & Format(Now, "hhmmss")
+    On Error GoTo 0
+
+    '---------------------------------------------------------
+    ' DETAIL REPORT
+    '---------------------------------------------------------
+    ws.Range("A1").Value = "CASE ID / ORIGINAL FILE NUMBER"
+    ws.Range("B1").Value = "NUMBER X"
+    ws.Range("C1").Value = "NUMBER Z"
+    ws.Range("D1").Value = "ORIGINAL Y"
+    ws.Range("E1").Value = "PDF(S)"
+    ws.Range("F1").Value = "RESULT"
+
+    '---------------------------------------------------------
+    ' SUMMARY
+    '---------------------------------------------------------
+    ws.Range("G1").Value = "SUMMARY"
+    ws.Range("G2").Value = "PDFs indexed"
+    ws.Range("G3").Value = "PDFs moved to Recycle Bin"
+    ws.Range("G4").Value = "NUM_Z not found / Y blue"
+    ws.Range("G5").Value = "Z = X / PDF kept"
+    ws.Range("G6").Value = "Invalid rows"
+
+    ws.Rows(1).Font.Bold = True
+
+    Set CreateReportSheet = ws
+
+End Function
+
+
+'=============================================================
+' WRITE REPORT ROW
+'=============================================================
+Private Sub WriteReport( _
+    ByVal ws As Worksheet, _
+    ByVal reportRow As Long, _
+    ByVal caseID As String, _
+    ByVal numberX As String, _
+    ByVal numberZ As String, _
+    ByVal originalY As String, _
+    ByVal pdfNames As String, _
+    ByVal resultText As String)
+
+    ws.Cells(reportRow, 1).Value = caseID
+    ws.Cells(reportRow, 2).Value = numberX
+    ws.Cells(reportRow, 3).Value = numberZ
+    ws.Cells(reportRow, 4).Value = originalY
+    ws.Cells(reportRow, 5).Value = pdfNames
+    ws.Cells(reportRow, 6).Value = resultText
+
+End Sub
+
+
+'=============================================================
+' JOIN COLLECTION
+'=============================================================
+Private Function JoinCollection( _
+    ByVal c As Collection) As String
+
+    Dim item As Variant
+    Dim result As String
+
+    result = ""
+
+    For Each item In c
+
+        If Len(result) > 0 Then
+            result = result & vbCrLf
+        End If
+
+        result = result & CStr(item)
+
+    Next item
+
+    JoinCollection = result
+
+End Function

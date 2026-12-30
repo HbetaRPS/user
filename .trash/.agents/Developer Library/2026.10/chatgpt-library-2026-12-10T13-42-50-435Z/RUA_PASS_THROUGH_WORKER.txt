@@ -1,0 +1,127 @@
+"""RUA worker: select the next page and wait until its results finish loading."""
+
+import re
+import unicodedata
+
+
+_PAGE_RE = re.compile(r"PAGINA\s*(\d+)\s+DE\s*(\d+)", re.IGNORECASE)
+
+
+def _fold(text):
+    text = unicodedata.normalize("NFKD", text or "")
+    return "".join(ch for ch in text if not unicodedata.combining(ch)).upper().strip()
+
+
+async def get_pagination_state(page):
+    """Return the standalone page dropdown and its selected page information."""
+    selects = page.locator("select")
+    for index in range(await selects.count()):
+        select = selects.nth(index)
+        details = await select.evaluate("""el => ({
+            selectedText: el.options[el.selectedIndex]?.textContent?.trim() || '',
+            options: Array.from(el.options).map(o => ({text: (o.textContent || '').trim(), value: o.value}))
+        })""")
+        match = _PAGE_RE.search(_fold(details["selectedText"]))
+        if not match:
+            continue
+        return {
+            "select": select,
+            "label": details["selectedText"],
+            "current": int(match.group(1)),
+            "total": int(match.group(2)),
+            "options": details["options"],
+        }
+    raise RuntimeError("No encontré el dropdown independiente cuyo valor seleccionado dice “Página #### de ####”.")
+
+
+async def _table_fingerprint(page):
+    """Read visible table text; tolerate temporary table removal during refresh."""
+    return await page.locator("table").evaluate_all("""tables => tables
+      .filter(t => {
+        const s = getComputedStyle(t), r = t.getBoundingClientRect();
+        return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+      })
+      .map(t => (t.innerText || '').trim())
+      .filter(Boolean)
+      .join('\\n---TABLE---\\n')""")
+
+
+async def advance_after_read(page):
+    """Select the next page, then wait for the page selector AND table results to update."""
+    state = await get_pagination_state(page)
+    current_page = state["current"]
+    total_pages = state["total"]
+    current_label = state["label"]
+
+    if current_page >= total_pages:
+        print(f"RUA WORKER: última página ({current_label}); no hay siguiente página.", flush=True)
+        return current_label
+
+    target_page = current_page + 1
+    target_option = next((
+        option for option in state["options"]
+        if (match := _PAGE_RE.search(_fold(option["text"])))
+        and int(match.group(1)) == target_page
+    ), None)
+    if target_option is None:
+        raise RuntimeError(
+            f"El dropdown está identificado ({current_label}), pero no encontré la opción para la página {target_page:04d}."
+        )
+
+    before_fingerprint = await _table_fingerprint(page)
+    print(
+        f"RUA WORKER: DROPDOWN {current_page:04d} -> {target_page:04d}; "
+        f"seleccionando {target_option['text']!r}.", flush=True
+    )
+
+    # select_option triggers the site's normal change/postback behavior. Do not
+    # inspect the dropdown immediately; it may temporarily disappear during refresh.
+    await state["select"].select_option(value=target_option["value"], timeout=15000)
+
+    # Wait until the target label is present again AND the results table has
+    # changed and contains content. This handles full postbacks and AJAX refreshes.
+    try:
+        await page.wait_for_function(
+            """arg => {
+              const fold = value => (value || '').normalize('NFKD')
+                .replace(/[\\u0300-\\u036f]/g, '').toUpperCase().trim();
+              const re = /PAGINA\\s*(\\d+)\\s+DE\\s*(\\d+)/;
+              let targetSelected = false;
+              for (const s of document.querySelectorAll('select')) {
+                const label = s.options[s.selectedIndex]?.textContent || '';
+                const m = fold(label).match(re);
+                if (m && Number(m[1]) === arg.target) { targetSelected = true; break; }
+              }
+              if (!targetSelected) return false;
+              const tables = [...document.querySelectorAll('table')].filter(t => {
+                const s = getComputedStyle(t), r = t.getBoundingClientRect();
+                return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+              });
+              const fingerprint = tables.map(t => (t.innerText || '').trim())
+                .filter(Boolean).join('\\n---TABLE---\\n');
+              return fingerprint.length > 0 && fingerprint !== arg.before;
+            }""",
+            arg={"target": target_page, "before": before_fingerprint},
+            timeout=60000,
+            polling=250,
+        )
+    except Exception as exc:
+        raise RuntimeError(
+            f"La página {target_page:04d} no terminó de cargar en 60 segundos "
+            "(el dropdown y los resultados todavía no se confirmaron)."
+        ) from exc
+
+    # Confirm the actual state before returning control to the probe.
+    new_state = await get_pagination_state(page)
+    after_fingerprint = await _table_fingerprint(page)
+    if new_state["current"] != target_page or not after_fingerprint or after_fingerprint == before_fingerprint:
+        raise RuntimeError(
+            f"Carga no confirmada: esperaba Página {target_page:04d}; "
+            f"selector={new_state['label']!r}; tabla actualizada={after_fingerprint != before_fingerprint}."
+        )
+
+    print(
+        f"RUA WORKER: REFRESH COMPLETO; {new_state['label']}; "
+        "resultados listos. Regreso al probe para extraer y guardar.", flush=True
+    )
+    return new_state["label"]

@@ -1,0 +1,208 @@
+# EMRPS — Guía del usuario
+
+**Publisher:** Rush Programming Language  
+**Aplicación:** EMRPS Email Sender
+
+## 1. ¿Qué es EMRPS?
+
+EMRPS es una herramienta de combinación de correspondencia que utiliza una plantilla de correo y un libro de Excel para preparar mensajes personalizados y enviarlos mediante Outlook Classic.
+
+Cada fila elegible de Excel representa un registro para la combinación. Los valores de sus columnas pueden insertarse en el asunto y en el cuerpo del mensaje.
+
+EMRPS también permite revisar los mensajes, seleccionar destinatarios, incluir archivos adjuntos y registrar los resultados de los intentos de envío.
+
+## 2. Flujo de trabajo recomendado
+
+1. Selecciona una cuenta de Outlook.
+2. Selecciona una plantilla existente o prepara una nueva.
+3. Abre un libro de Excel o crea uno para la combinación.
+4. Completa los encabezados y los datos de los destinatarios.
+5. Configura los campos de combinación en la plantilla.
+6. Revisa la vista previa y los destinatarios.
+7. Selecciona los registros que deseas procesar.
+8. Revisa los archivos adjuntos y el destino de las copias enviadas.
+9. Confirma el envío cuando estés satisfecho con la revisión.
+10. Consulta los resultados registrados.
+
+**Importante:** revisa los destinatarios, el asunto, el contenido y los adjuntos antes de confirmar el envío.
+
+## 3. Plantillas de correo
+
+Las plantillas `.emrps` almacenan la información del mensaje en formato JSON, incluyendo:
+
+- `subject`: asunto del correo.
+- `html_body`: cuerpo del mensaje en HTML.
+- `categories`: categorías de Outlook, cuando se utilizan.
+
+### Crear o editar una plantilla
+
+1. Abre la sección de plantillas.
+2. Escribe el asunto del mensaje.
+3. Redacta el cuerpo del correo.
+4. Inserta los campos de combinación necesarios.
+5. Revisa la vista previa.
+6. Guarda la plantilla con la opción correspondiente.
+
+### Campos de combinación
+
+Los campos se representan mediante llaves:
+
+```text
+Estimado/a {Nombre}:
+
+Le escribimos en relación con el caso {CASO ID}.
+```
+
+Si el Excel contiene las columnas `Nombre` y `CASO ID`, EMRPS utiliza sus valores para personalizar el mensaje.
+
+Los campos que no encuentren una columna correspondiente pueden quedar vacíos. Si un valor está vacío, el mensaje puede generarse con ese espacio sin contenido; por eso conviene revisar la vista previa y las advertencias.
+
+En el cuerpo HTML, los valores insertados se escapan para evitar que los datos de Excel se interpreten accidentalmente como etiquetas HTML.
+
+## 4. Preparar el libro de Excel
+
+EMRPS utiliza una fila de encabezados seguida por los registros que se procesarán.
+
+### Encabezados de destinatarios
+
+El libro de combinación debe contener estos encabezados:
+
+| Encabezado | Uso |
+|---|---|
+| `TO:` | Destinatarios principales. Debe contener al menos una dirección válida por mensaje. |
+| `CC:` | Destinatarios en copia. Opcional. |
+| `BCC:` | Destinatarios en copia oculta. Opcional. |
+| `Subject:` | Asunto particular de esa fila. Si está vacío, se utiliza el asunto de la plantilla. |
+
+También pueden existir otras columnas, según los campos utilizados por la plantilla.
+
+### Varios destinatarios en un campo
+
+Las direcciones pueden separarse con punto y coma:
+
+```text
+persona1@example.com; persona2@example.com
+```
+
+Cada fila elegible se utiliza para preparar un mensaje. Las direcciones separadas dentro de `TO:`, `CC:` o `BCC:` se incluyen en el mismo mensaje correspondiente a esa fila.
+
+### Crear un libro de combinación nuevo
+
+Utiliza la opción **Create New Merge** para generar un archivo `.xlsx` con los encabezados necesarios para la plantilla actual.
+
+Después:
+
+1. Guarda el archivo en una ubicación apropiada.
+2. Completa los datos de los destinatarios.
+3. Guarda los cambios en Excel.
+4. Regresa a EMRPS y carga o actualiza el libro si es necesario.
+
+El comportamiento de apertura automática del archivo recién creado depende de la versión instalada de la aplicación.
+
+## 5. Seleccionar registros
+
+EMRPS permite trabajar con distintas selecciones de destinatarios:
+
+- **One:** procesa un registro específico.
+- **Range:** procesa un intervalo de registros.
+- **All:** procesa todos los registros elegibles.
+
+Los números de registro corresponden a los registros elegibles que muestra la aplicación, no necesariamente al número físico de fila de Excel. Las filas completamente vacías se omiten.
+
+Antes de confirmar un envío por rango o para todos los registros, verifica cuántos mensajes se prepararán.
+
+## 6. Revisar la vista previa
+
+Utiliza la vista previa para confirmar:
+
+- El asunto final.
+- El cuerpo del mensaje.
+- Los valores insertados desde Excel.
+- Los destinatarios principales, en copia y en copia oculta.
+- Las advertencias sobre campos vacíos o direcciones con formato sospechoso.
+- Las categorías y los archivos adjuntos, cuando correspondan.
+
+Una dirección que no supera una validación de formato puede producir una advertencia. No asumas que una dirección es válida solo porque parece correcta visualmente.
+
+## 7. Archivos adjuntos
+
+Los archivos adjuntos deben existir y poder leerse antes de enviar el mensaje.
+
+Antes de confirmar:
+
+1. Revisa la lista de archivos.
+2. Verifica que las rutas sean correctas.
+3. Comprueba que los archivos correspondan al destinatario o al caso apropiado.
+4. Confirma que tengas autorización para compartirlos.
+
+Un archivo adjunto incorrecto puede exponer información confidencial. Revisa cuidadosamente los documentos cuando trabajes con expedientes o comunicaciones legales.
+
+## 8. Cuenta y carpeta de Outlook
+
+Selecciona la cuenta de Outlook que debe enviar los mensajes.
+
+La opción **Save sent copies to:** determina la carpeta de Outlook en la que se solicita guardar las copias de los mensajes enviados. La configuración prevista utiliza `EMRPS - outbound` como carpeta predeterminada.
+
+No selecciones una carpeta sin verificar su ubicación. Las carpetas bajo un árbol llamado `Notificaciones` deben excluirse de la lista de destinos disponibles para esta función.
+
+La disponibilidad de las carpetas depende de las cuentas, los almacenes y los permisos que Outlook exponga a la aplicación.
+
+## 9. Registros de envío
+
+EMRPS guarda registros de los intentos de envío en:
+
+```text
+data\logs\outbound_emails.csv
+```
+
+En la versión instalada, los registros pueden estar ubicados en la carpeta de datos del usuario.
+
+El registro está destinado a documentar información como la fecha y hora, el registro procesado, la plantilla, el destinatario, el resultado y los detalles del intento. La versión final debe incluir también el asunto del correo.
+
+### Interpretación de los resultados
+
+- `SEND_ATTEMPTED`: Outlook devolvió el control después de la llamada de envío; no confirma la entrega.
+- `BLOCKED_VALIDATION`: el mensaje no se envió porque no superó la validación.
+- `FAILED_SEND`: ocurrió un error durante el proceso de envío.
+- `PENDING_RECONCILIATION`: ocurrió un error cuyo resultado es incierto; el mensaje podría haberse enviado.
+
+Si el resultado es incierto, verifica Outlook antes de volver a enviar el mensaje. Reintentar sin reconciliar el resultado puede generar correos duplicados.
+
+## 10. Buenas prácticas
+
+- Haz una prueba con pocos destinatarios antes de procesar un lote grande.
+- Revisa los encabezados de Excel y los campos de la plantilla.
+- Confirma que la cuenta de Outlook sea la correcta.
+- Verifica los destinatarios y los archivos adjuntos.
+- Conserva los registros de envío necesarios para auditoría.
+- No interpretes un intento de envío como confirmación de entrega.
+- No modifiques manualmente los registros mientras EMRPS los está utilizando.
+- Mantén las plantillas y los libros de trabajo en ubicaciones controladas.
+
+## 11. Solución de problemas
+
+### Un campo aparece vacío
+
+Comprueba que el nombre entre llaves coincida con el encabezado de Excel y que la celda de esa fila tenga un valor.
+
+### El asunto no es el esperado
+
+Revisa el asunto de la plantilla y la columna `Subject:`. Un valor no vacío en esa columna puede sustituir el asunto de la plantilla para la fila correspondiente.
+
+### El mensaje no se envía
+
+Verifica los destinatarios, los adjuntos, la cuenta seleccionada y los detalles del resultado registrado. Asegúrate también de que Outlook Classic esté disponible.
+
+### No aparece la carpeta de destino
+
+Comprueba que la cuenta seleccionada tenga acceso al almacén de Outlook correspondiente. La creación automática de `EMRPS - outbound` depende de que la implementación instalada pueda crear la carpeta.
+
+### Se sospecha que un mensaje se envió dos veces
+
+No vuelvas a enviarlo inmediatamente. Comprueba los elementos enviados y los registros para determinar si el primer intento llegó a Outlook.
+
+## 12. Limitaciones importantes
+
+EMRPS automatiza la preparación y el envío mediante Outlook; no puede garantizar por sí solo que el servidor receptor acepte el mensaje, que llegue a la bandeja de entrada o que el destinatario lo lea.
+
+La aplicación tampoco sustituye la revisión humana de los datos, los documentos adjuntos ni la autorización para enviar información.

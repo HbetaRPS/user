@@ -1,0 +1,446 @@
+cancelled.", flush=True)
+        return None
+
+    output_root = Path(selected).expanduser().resolve()
+    try:
+        SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        temp_settings = SETTINGS_PATH.with_suffix(SETTINGS_PATH.suffix + ".tmp")
+        temp_settings.write_text(
+            json.dumps({"output_root": str(output_root)}, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        temp_settings.replace(SETTINGS_PATH)
+    except OSError as exc:
+        print(f"[SETTINGS WARNING] Could not save output folder memory: {exc}", flush=True)
+
+    print(f"[SETTINGS] Output folder memory: {SETTINGS_PATH}", flush=True)
+    return output_root
+
+
+# =============================================================================
+# SQLITE INDEX
+# =============================================================================
+
+class DownloadIndex:
+    def __init__(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.connection = sqlite3.connect(path)
+        self.connection.execute("""
+            CREATE TABLE IF NOT EXISTS downloaded (
+                store_id TEXT NOT NULL,
+                folder_path TEXT NOT NULL,
+                search_key TEXT NOT NULL,
+                pdf_path TEXT NOT NULL,
+                downloaded_at TEXT NOT NULL,
+                PRIMARY KEY (store_id, folder_path, search_key)
+            )
+        """)
+        self.connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_downloaded_key ON downloaded(search_key)"
+        )
+        self.connection.commit()
+
+    def keys_for_folder(self, store_id: str, folder_path: str) -> set[str]:
+        rows = self.connection.execute(
+            "SELECT search_key FROM downloaded WHERE store_id=? AND folder_path=?",
+            (store_id, folder_path),
+        )
+        return {str(row[0]) for row in rows}
+
+    def contains(self, store_id: str, folder_path: str, key: str) -> bool:
+        row = self.connection.execute(
+            "SELECT 1 FROM downloaded WHERE store_id=? AND folder_path=? AND search_key=?",
+            (store_id, folder_path, key),
+        ).fetchone()
+        return row is not None
+
+    def add(self, store_id: str, folder_path: str, key: str, pdf_path: Path) -> None:
+        self.connection.execute(
+            """INSERT OR REPLACE INTO downloaded
+               (store_id, folder_path, search_key, pdf_path, downloaded_at)
+               VALUES (?, ?, ?, ?, ?)""",
+            (store_id, folder_path, key, str(pdf_path), datetime.now().isoformat(timespec="seconds")),
+        )
+
+    def commit(self) -> None:
+        self.connection.commit()
+
+    def close(self) -> None:
+        self.connection.commit()
+        self.connection.close()
+
+
+# =============================================================================
+# RUNTIME / PROGRESS
+# =============================================================================
+
+class ConsoleRuntime:
+    def write(self, message: str) -> None:
+        print(message, flush=True)
+
+    def choose_stores(self, stores: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not stores:
+            return []
+        self.write("\nOUTLOOK STORES FOUND")
+        for i, entry in enumerate(stores, 1):
+            self.write(f"[{i}] {entry['name']}")
+        while True:
+            try:
+                choice = input("\nScan one store or all stores? (ONE/ALL): ").strip().upper()
+            except (EOFError, OSError, KeyboardInterrupt):
+                return []
+            if choice in ("ONE", "UNO", "1"):
+                try:
+                    number = int(input("Enter the store number: ").strip())
+                    if 1 <= number <= len(stores):
+                        return [stores[number - 1]]
+                except (ValueError, EOFError, OSError, KeyboardInterrupt):
+                    pass
+                self.write("Invalid store number.")
+            elif choice in ("ALL", "TODOS", "2"):
+                raw = input("Store order, comma-separated, or Enter for listed order: ").strip()
+                if not raw:
+                    return list(stores)
+                try:
+                    indexes = [int(part.strip()) for part in raw.split(",")]
+                    if len(indexes) == len(stores) and set(indexes) == set(range(1, len(stores) + 1)):
+                        return [stores[i - 1] for i in indexes]
+                except ValueError:
+                    pass
+                self.write("Invalid order. Enter every store number exactly once.")
+            else:
+                self.write("Enter ONE or ALL.")
+
+    def start_stop_listener(self, stop_event: threading.Event) -> None:
+        def listen() -> None:
+            while not stop_event.is_set():
+                try:
+                    command = input("\nType STOP and press Enter to stop: ").strip().upper()
+                except (EOFError, OSError, KeyboardInterrupt):
+                    return
+                if command == "STOP":
+                    self.write("\nStop requested. Finishing current email and saving progress...")
+                    stop_event.set()
+                    return
+        threading.Thread(target=listen, name="OutlookStopListener", daemon=True).start()
+
+
+@dataclass
+class RunStats:
+    stores_seen: int = 0
+    stores_processed: int = 0
+    folders_seen: int = 0
+    items_encountered: int = 0
+    emails_worked: int = 0
+    pdfs_created: int = 0
+    duplicates_skipped: int = 0
+    emails_without_search_key: int = 0
+    non_mail_items_skipped: int = 0
+    errors: int = 0
+    stopped_by_user: bool = False
+
+
+def discover_folders(outlook: OutlookComAdapter, root: Any) -> list[tuple[Any, str]]:
+    result: list[tuple[Any, str]] = []
+    stack = [(root, outlook.get_folder_name(root))]
+    while stack:
+        folder, path = stack.pop()
+        result.append((folder, path))
+        try:
+            children = outlook.get_subfolders(folder)
+            for child in reversed(tuple(children)):
+                name = outlook.get_folder_name(child)
+                child_path = f"{path}\\{name}" if path else name
+                stack.append((child, child_path))
+        except Exception as exc:
+            print(f"[FOLDER ENUMERATION ERROR] {path}: {exc}", flush=True)
+    return result
+
+
+def estimate_total_items(outlook: OutlookComAdapter, selected: Sequence[dict[str, Any]]) -> int:
+    """Count folder items before processing so progress has a stable denominator."""
+    total = 0
+    for entry in selected:
+        try:
+            folders = discover_folders(outlook, outlook.get_root_folder(entry["store"]))
+            for folder, _ in folders:
+                try:
+                    total += int(folder.Items.Count)
+                except Exception:
+                    pass
+        except Exception as exc:
+            print(f"[COUNT WARNING] {entry['name']}: {exc}", flush=True)
+    return total
+
+
+def main() -> int:
+    global OUTPUT_DIR, INDEX_PATH
+
+    configure_unicode_console()
+    selected_output = choose_output_root()
+    if selected_output is None:
+        return 0
+    OUTPUT_DIR = selected_output
+    INDEX_PATH = OUTPUT_DIR / "_pdf_downloader_index.sqlite3"
+
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    temp_dir = OUTPUT_DIR / "_temp_mhtml"
+    temp_dir.mkdir(parents=True, exist_ok=True)
+
+    stop_event = threading.Event()
+    previous_sigint = None
+    outlook = OutlookComAdapter()
+    converter = WordPdfConverter()
+    index: DownloadIndex | None = None
+    stats = RunStats()
+    selected: list[dict[str, Any]] = []
+    total_items = 0
+
+    def request_stop(_signum: int, _frame: Any) -> None:
+        stop_event.set()
+        print("\nStop requested. Saving progress...", flush=True)
+
+    try:
+        index = DownloadIndex(INDEX_PATH)
+        previous_sigint = signal.getsignal(signal.SIGINT)
+        signal.signal(signal.SIGINT, request_stop)
+
+        outlook.initialize()
+        stores = tuple(outlook.get_stores())
+        stats.stores_seen = len(stores)
+        available: list[dict[str, Any]] = []
+        for i, store in enumerate(stores, 1):
+            try:
+                name = outlook.get_store_name(store) or f"Outlook Store {i}"
+                store_id = outlook.get_store_id(store) or f"__STORE_INDEX_{i}"
+                available.append({"index": i, "name": name, "key": store_id, "store": store})
+            except Exception as exc:
+                stats.errors += 1
+                print(f"[STORE DISCOVERY ERROR] Store #{i}: {exc}", flush=True)
+
+        # Assign paths across all discovered Stores before selection so the
+        # folder naming remains stable even when only one Store is selected.
+        assign_store_output_dirs(available, OUTPUT_DIR)
+
+        if PROCESS_ALL_STORES:
+            selected = ConsoleRuntime().choose_stores(available)
+        else:
+            selected = [
+                entry for entry in available
+                if should_process_store(entry["name"], False, OUTLOOK_STORE_NAMES)
+            ]
+
+        if not selected:
+            print("No stores selected. Nothing to scan.", flush=True)
+            return 0
+
+        if ENABLE_STOP_LISTENER:
+            ConsoleRuntime().start_stop_listener(stop_event)
+
+        print("[COUNT] Estimating Outlook items for progress denominator...", flush=True)
+        total_items = estimate_total_items(outlook, selected)
+        total_items = max(total_items, 1)
+        print(f"[START] Outlook to PDF export. Items found: {total_items:,}", flush=True)
+        print(f"[OUTPUT] {OUTPUT_DIR}", flush=True)
+        converter.initialize()
+
+        for entry in selected:
+            if stop_event.is_set():
+                stats.stopped_by_user = True
+                break
+            stats.stores_processed += 1
+            store_id = entry["key"]
+            store_output_dir = Path(entry["output_dir"])
+            store_output_dir.mkdir(parents=True, exist_ok=True)
+            print(
+                f"\n{'=' * 60}\nScanning store: {entry['name']}\n"
+                f"Output folder: {store_output_dir}\n"
+                f"Monthly subfolders: YYYY-MM\n{'=' * 60}",
+                flush=True,
+            )
+
+            try:
+                folders = discover_folders(outlook, outlook.get_root_folder(entry["store"]))
+            except Exception as exc:
+                stats.errors += 1
+                print(f"[STORE ERROR] {entry['name']}: {exc}", flush=True)
+                continue
+
+            for folder, folder_path in folders:
+                if stop_event.is_set():
+                    stats.stopped_by_user = True
+                    break
+                stats.folders_seen += 1
+                try:
+                    items, newest_first = outlook.get_items_newest_first(folder)
+                except Exception as exc:
+                    stats.errors += 1
+                    print(f"[FOLDER ERROR] {folder_path}: {exc}", flush=True)
+                    continue
+
+                folder_existing = index.keys_for_folder(store_id, folder_path)
+                print(
+                    f"Folder: {folder_path} ({len(items)} items; "
+                    f"{'newest first' if newest_first else 'original order; full scan'})",
+                    flush=True,
+                )
+
+                for item_number, item in enumerate(items, 1):
+                    if stop_event.is_set():
+                        stats.stopped_by_user = True
+                        break
+                    stats.items_encountered += 1
+                    stats.emails_worked += 1
+                    try:
+                        if not retry_com_call(
+                            "Check Outlook item type", lambda: outlook.is_mail_item(item)
+                        ):
+                            stats.non_mail_items_skipped += 1
+                            continue
+
+                        message = retry_com_call(
+                            "Read Outlook message properties",
+                            lambda: outlook.extract_message(item, entry["name"], folder_path),
+                        )
+                        if not message:
+                            stats.emails_without_search_key += 1
+                            print(
+                                f"[WARNING] Skipped email without SEARCH_KEY: "
+                                f"{folder_path} item {item_number}",
+                                flush=True,
+                            )
+                            continue
+
+                        key = message["SEARCH_KEY"]
+                        if index.contains(store_id, folder_path, key):
+                            stats.duplicates_skipped += 1
+                            if ENABLE_INCREMENTAL_STOP and newest_first and key in folder_existing:
+                                print(
+                                    f"[INCREMENTAL STOP] Existing email reached in "
+                                    f"{folder_path}; older items skipped.",
+                                    flush=True,
+                                )
+                                break
+                            continue
+
+                        stamp = message["Received Time"] or datetime.now()
+                        filename = build_pdf_filename(
+                            folder_path, stamp, message["Subject"], key
+                        )
+                        month_dir = store_output_dir / received_month(stamp)
+                        month_dir.mkdir(parents=True, exist_ok=True)
+                        pdf_path = month_dir / filename
+
+                        # Existing PDF is a safety net if the index was lost or copied.
+                        if pdf_path.exists():
+                            index.add(store_id, folder_path, key, pdf_path)
+                            stats.duplicates_skipped += 1
+                            continue
+
+                        temp_mhtml = temp_dir / f"{key[:100] or 'email'}_{threading.get_ident()}.mht"
+                        if temp_mhtml.exists():
+                            try:
+                                temp_mhtml.unlink()
+                            except OSError:
+                                pass
+
+                        try:
+                            retry_com_call(
+                                "Save Outlook email as MHTML",
+                                lambda: outlook.save_as_mhtml(item, temp_mhtml),
+                            )
+                            retry_com_call(
+                                "Convert MHTML to PDF",
+                                lambda: converter.convert(temp_mhtml, pdf_path),
+                            )
+                            if not pdf_path.exists() or pdf_path.stat().st_size == 0:
+                                raise RuntimeError("Word did not create a valid PDF.")
+                            index.add(store_id, folder_path, key, pdf_path)
+                            stats.pdfs_created += 1
+                            if stats.pdfs_created % BATCH_SIZE == 0:
+                                index.commit()
+                        finally:
+                            try:
+                                if temp_mhtml.exists():
+                                    temp_mhtml.unlink()
+                            except OSError:
+                                pass
+
+                        folder_existing.add(key)
+
+                    except Exception as exc:
+                        stats.errors += 1
+                        print(
+                            f"[MESSAGE ERROR] Store={entry['name']}; "
+                            f"Folder={folder_path}; Item={item_number}: {exc}",
+                            flush=True,
+                        )
+                    finally:
+                        item = None
+                        if item_number % 25 == 0:
+                            gc.collect()
+
+                    if item_number % 25 == 0 or item_number == len(items):
+                        pct = min(100.0, stats.emails_worked * 100.0 / total_items)
+                        print(
+                            f"Emails trabajados: {stats.emails_worked:,} / {total_items:,}\n"
+                            f"Progreso: {pct:.2f}% | PDFs creados: {stats.pdfs_created:,} | "
+                            f"Duplicados: {stats.duplicates_skipped:,}",
+                            flush=True,
+                        )
+
+                index.commit()
+
+            if stop_event.is_set():
+                stats.stopped_by_user = True
+                break
+
+    except Exception as exc:
+        stats.errors += 1
+        print(f"[FATAL ERROR] {exc}", flush=True)
+    finally:
+        if index is not None:
+            try:
+                index.commit()
+                index.close()
+            except Exception as exc:
+                stats.errors += 1
+                print(f"[INDEX SAVE ERROR] {exc}", flush=True)
+        try:
+            converter.shutdown()
+        except Exception:
+            pass
+        try:
+            outlook.shutdown()
+        except Exception:
+            pass
+        try:
+            if previous_sigint is not None:
+                signal.signal(signal.SIGINT, previous_sigint)
+        except Exception:
+            pass
+        gc.collect()
+
+    print("\n" + "=" * 60, flush=True)
+    print("PDF EXPORT SUMMARY", flush=True)
+    print("=" * 60, flush=True)
+    print(f"Stores found: {stats.stores_seen}", flush=True)
+    print(f"Stores processed: {stats.stores_processed}", flush=True)
+    print(f"Folders visited: {stats.folders_seen}", flush=True)
+    print(f"Items encountered: {stats.items_encountered}", flush=True)
+    print(f"Emails worked: {stats.emails_worked}", flush=True)
+    print(f"PDFs created: {stats.pdfs_created}", flush=True)
+    print(f"Duplicates skipped: {stats.duplicates_skipped}", flush=True)
+    print(f"Emails without SEARCH_KEY skipped: {stats.emails_without_search_key}", flush=True)
+    print(f"Non-mail items skipped: {stats.non_mail_items_skipped}", flush=True)
+    print(f"Errors: {stats.errors}", flush=True)
+    print(f"Stopped by user: {stats.stopped_by_user}", flush=True)
+    print(f"PDF folder: {OUTPUT_DIR}", flush=True)
+    print(f"Index: {INDEX_PATH}", flush=True)
+    print("Scan stopped by user." if stats.stopped_by_user else "Scan completed.", flush=True)
+    print("=" * 60, flush=True)
+    return 1 if stats.errors else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

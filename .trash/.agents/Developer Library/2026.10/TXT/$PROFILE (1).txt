@@ -1,0 +1,3 @@
+function sanitize {
+    py "C:\Users\Hamilton Betancourt\LOCAL COMPUTER (C-)\codigo\python\batch_sanitizer.py"
+}

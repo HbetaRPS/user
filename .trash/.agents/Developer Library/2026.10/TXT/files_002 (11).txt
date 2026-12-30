@@ -1,0 +1,438 @@
+ns false even though the symlink pointer is still on disk. This caused removeSymlink() to skip cleanup of broken symlinks, thinking they were already gone. Fix: use lstatSync() which examines the symlink itself, not its target. lstatSync succeeds on broken symlinks and isSymbolicLink() returns true. This is the same statSync vs lstatSync distinction documented in the vault but applied to the removal path, not just detection. The lesson: anywhere you check 'does this symlink exist on disk,' use lstatSync, never existsSync.
+
+Related:
+[[Clean up broken symlinks on deactivation]]
+[[Symlink vs Directory Detection with lstatSync]]
+
+================================================================================
+
+FILE: memory\Four Commands to Register in Phase 3.md
+
+================================================================================
+---
+note_id: 20260215-0141-44697ee1
+type: fact
+status: active
+tags:
+- phase-3
+- commands
+- registration
+- implementation
+scope: project
+created_at: '2026-02-15T01:41:57.069822+00:00'
+created_by: ai-agent
+---
+
+Phase 3 registers four commands via this.addCommand() in onload(). (1) 'link-external-folder': triggers createSymlinkFromPicker() — the full create flow with both pickers. (2) 'toggle-symlink': opens the toggle FuzzySuggestModal to pick a symlink and flip it. Guard: if no symlinks exist, show Notice and return. (3) 'enable-all-symlinks': calls toggleAll(true). (4) 'disable-all-symlinks': calls toggleAll(false). Command names shown in palette should be prefixed with 'Symlink Manager: ' for discoverability. IDs are auto-prefixed by Obsidian with the plugin id, so use simple kebab-case. All four commands call existing public API methods on the plugin — no new logic needed, just wiring.
+
+Related:
+[[Toggle Symlink Command needs FuzzySuggestModal]]
+[[Phase 3 Modifies main.ts createSymlinkFromPicker]]
+[[The Create Symlink Flow]]
+
+================================================================================
+
+FILE: memory\Fractal Decomposition Method.md
+
+================================================================================
+---
+note_id: 20260214-2312-e1fc075c
+type: decision
+status: active
+tags:
+- fractal-decomposition
+- methodology
+- planning
+scope: project
+created_at: '2026-02-14T23:12:51.566896+00:00'
+created_by: ai-agent
+---
+
+The build method used for the symlink plugin. Three levels: Level 1 is the plan doc (PLAN.md) — full picture. Level 2 is system notes — one per build area, covering dependency order, API choices, safety boundaries. Level 3 is implementation notes — one per component, the WHAT and WHY only, no code. Key principle: notes carry product decisions, agents make engineering decisions. The test: if an agent with zero prior context can build from the notes without asking product questions, they're good enough.
+
+Related:
+[[Symlink Plugin Build Phases]]
+[[Obsidian Symlink Plugin — Project Overview]]
+
+================================================================================
+
+FILE: memory\FuzzySuggestModal Callback Pattern.md
+
+================================================================================
+---
+note_id: 20260215-0142-17fed898
+type: lesson
+status: active
+tags:
+- phase-3
+- modal
+- async-pattern
+- implementation
+scope: project
+created_at: '2026-02-15T01:42:04.783622+00:00'
+created_by: ai-agent
+---
+
+FuzzySuggestModal's onChooseItem is synchronous and void — it doesn't return a value to the caller. To use it in an async flow (like createSymlinkFromPicker where you need the selected folder before proceeding), wrap it in a Promise. Create a subclass that takes a resolve callback in its constructor, calls resolve(item) in onChooseItem, and resolve(null) in onClose (if nothing was chosen). The caller does: const folder = await new Promise(resolve => new VaultFolderModal(app, resolve).open()). This pattern lets the create flow await both the Electron picker and the vault picker sequentially.
+
+Related:
+[[FuzzySuggestModal for Vault Path Selection]]
+[[Phase 2 createSymlinkFromPicker needs vault folder picker]]
+[[The Create Symlink Flow]]
+
+================================================================================
+
+FILE: memory\FuzzySuggestModal for Vault Path Selection.md
+
+================================================================================
+---
+note_id: 20260215-0125-fc824ea2
+type: fact
+status: active
+tags:
+- obsidian
+- modal
+- fuzzy-search
+- ux
+scope: project
+created_at: '2026-02-15T01:25:54.491751+00:00'
+created_by: ai-agent
+---
+
+After the user picks a source folder, they need to choose where in the vault to place the symlink. Obsidian provides FuzzySuggestModal — a built-in fuzzy search modal that we can populate with vault folder paths. We extend FuzzySuggestModal<TFolder>, override getItems() to return all folders in the vault (this.app.vault.getAllLoadedFiles().filter(f => f instanceof TFolder)), and override getItemText() to return the folder path. onChooseItem() receives the selected folder. The symlink gets created inside that folder with the source folder's name (or a user-specified name). This gives users fast, keyboard-driven folder selection consistent with Obsidian's UX patterns.
+
+Related:
+[[The Create Symlink Flow]]
+[[Vault Root Path Access]]
+[[Obsidian Symlink Plugin — Project Overview]]
+
+================================================================================
+
+FILE: memory\FuzzySuggestModal onClose fires before onChooseItem.md
+
+================================================================================
+---
+note_id: 20260215-0209-150d661b
+type: lesson
+status: active
+tags:
+- obsidian
+- modal
+- bug-fix
+- gotcha
+scope: project
+created_at: '2026-02-15T02:09:40.222561+00:00'
+created_by: ai-agent
+---
+
+In Obsidian's FuzzySuggestModal, onClose() can fire BEFORE onChooseItem() when a user selects an item. If you wrap the modal in a Promise using a picked flag pattern (resolve(item) in onChooseItem, resolve(null) in onClose if \!picked), the Promise resolves with null before the selection arrives. Fix: wrap the onClose null-resolve in setTimeout(0) to defer it to the next tick, giving onChooseItem time to set the flag. This affects both VaultFolderModal and ToggleSymlinkModal in src/modals.ts. Discovered during live testing — the create flow appeared to silently fail because the vault folder selection was lost.
+
+Related:
+[[FuzzySuggestModal Callback Pattern]]
+[[FuzzySuggestModal for Vault Path Selection]]
+
+================================================================================
+
+FILE: memory\Handling Deleted Source Folders Gracefully.md
+
+================================================================================
+---
+note_id: 20260215-0127-0d270223
+type: decision
+status: implemented
+tags:
+- safety
+- resilience
+- source-deleted
+- ux
+scope: project
+created_at: '2026-02-15T01:27:10.453344+00:00'
+created_by: ai-agent
+---
+
+External source folders can disappear: drive disconnected, folder renamed, project moved. The plugin must handle this without crashing. When a source no longer exists: (1) at startup validation, mark the entry as active=false and warn via Notice, (2) in the settings tab, show a visual indicator (e.g., warning text) that the source is missing, (3) don't auto-delete the entry — the source might come back. The user can manually delete the entry if they know it's gone for good. When toggling on an entry whose source is missing, show a Notice explaining the source wasn't found and abort the toggle. This is a recoverable state, not an error.
+
+Related:
+[[Symlink Safety Never Delete the Source Folder]]
+[[Symlink Safety Overwrite Protection]]
+
+================================================================================
+
+FILE: memory\Memory folder is committed to repo.md
+
+================================================================================
+---
+note_id: 20260214-2323-7dcc129c
+type: lesson
+status: active
+tags:
+- git
+- memory-vault
+- conventions
+scope: project
+created_at: '2026-02-14T23:23:32.743385+00:00'
+created_by: ai-agent
+---
+
+The memory/ folder contains vault notes that carry architectural context for the fractal decomposition build method. These notes MUST be committed to the repo — they are not gitignored. The symlink to the global Obsidian vault lives in the global location (pointing into the project), not inside the project itself, so there's no symlink in the codebase to worry about.
+
+Related:
+[[Obsidian Symlink Plugin — Project Overview]]
+[[On-Load Validation of Symlinks]]
+[[Symlink Safety Overwrite Protection]]
+
+================================================================================
+
+FILE: memory\modals.ts File Structure for Phase 3.md
+
+================================================================================
+---
+note_id: 20260215-0142-9f79fcd7
+type: fact
+status: active
+tags:
+- phase-3
+- modal
+- file-structure
+- implementation
+scope: project
+created_at: '2026-02-15T01:42:20.678247+00:00'
+created_by: ai-agent
+---
+
+Phase 3 creates src/modals.ts containing two modal classes: (1) VaultFolderModal — extends FuzzySuggestModal<TFolder>, used in the create flow to pick where in the vault to place the symlink. Uses the Promise/callback pattern to return the selected folder. (2) ToggleSymlinkModal — extends FuzzySuggestModal<SymlinkEntry>, used by the 'toggle-symlink' command to pick which symlink to toggle. Both modals are stateless — they receive data through constructor params and communicate results via callbacks. They don't import or depend on the plugin class directly, just the data types they display.
+
+Related:
+[[Vault Folder Picker Modal Implementation]]
+[[FuzzySuggestModal Callback Pattern]]
+[[The Create Symlink Flow]]
+
+================================================================================
+
+FILE: memory\Name Editing in Settings Tab.md
+
+================================================================================
+---
+note_id: 20260215-0251-7d90c740
+type: decision
+status: implemented
+tags:
+- phase-4
+- name-editing
+- settings
+- rename
+scope: project
+created_at: '2026-02-15T02:51:25.701961+00:00'
+created_by: ai-agent
+---
+
+PLAN.md specifies that symlink names should be editable in the settings tab. Renaming is more than a display change — the name is part of the symlink's filesystem path (vaultBasePath + vaultPath + name). So renaming means: (1) remove the old symlink from disk if active, (2) update entry.name in data.json, (3) recreate the symlink at the new path if it was active. This is essentially an unlink-rename-relink operation. The UI is a text input field in each Setting row. On change (with debounce or on blur), validate the new name (no empty, no path separators, no duplicates at the same vault location), then perform the rename. If the rename fails (e.g., new name conflicts with existing file), revert the name and show a Notice. The text input replaces the static name display in the Setting's name field.
+
+Related:
+[[Obsidian PluginSettingTab Pattern]]
+[[Vault Root Path Access]]
+[[Symlink Safety Loop Prevention]]
+
+================================================================================
+
+FILE: memory\Name editing uses blur not onChange.md
+
+================================================================================
+---
+note_id: 20260215-0320-54257632
+type: lesson
+status: active
+tags:
+- settings
+- ux
+- rename
+- lesson
+scope: project
+created_at: '2026-02-15T03:20:21.046836+00:00'
+created_by: ai-agent
+---
+
+The settings tab name field initially used onChange (fires every keystroke) for rename validation. This made it impossible to clear the field to type a new name — selecting all and deleting triggered the 'invalid name' error immediately and reverted. Fix: switched to an addEventListener('blur') on the input element instead. This lets the user freely edit the text, and validation only runs when they click/tab out of the field. If the field is empty on blur, it reverts with a Notice. This pattern applies to any Obsidian Setting text input where you need deferred validation.
+
+Related:
+[[Name Editing in Settings Tab]]
+[[FuzzySuggestModal onClose fires before onChooseItem]]
+
+================================================================================
+
+FILE: memory\Nested .obsidian folders need glob pattern in gitignore.md
+
+================================================================================
+---
+note_id: 20260215-1714-b48f7ab8
+type: lesson
+status: active
+tags:
+- git
+- gitignore
+- obsidian
+- gotcha
+scope: project
+created_at: '2026-02-15T17:14:25.428676+00:00'
+created_by: ai-agent
+---
+
+The .gitignore pattern .obsidian/ only matches at the repo root. If a subfolder (like memory/) gets symlinked into an Obsidian vault, Obsidian writes .obsidian/ config files inside it (workspace.json, app.json, etc.). These show up as tracked changes. Fix: use **/.obsidian/ to match at any depth. Also need to run git rm -r --cached memory/.obsidian/ to untrack already-committed files. Discovered when memory/ was symlinked into /Users/dev/memory vault for live testing.
+
+Related:
+[[Memory folder is committed to repo]]
+[[Symlink Safety Loop Prevention]]
+[[On-Load Validation of Symlinks]]
+
+================================================================================
+
+FILE: memory\Node.js fs Module Availability in Obsidian Desktop.md
+
+================================================================================
+---
+note_id: 20260215-0124-7cfc00a0
+type: fact
+status: active
+tags:
+- obsidian
+- node-fs
+- desktop-only
+- platform
+scope: project
+created_at: '2026-02-15T01:24:55.984100+00:00'
+created_by: ai-agent
+---
+
+Obsidian desktop runs on Electron, which means Node.js APIs are available. We use the fs module directly for symlink operations: symlinkSync, unlinkSync, existsSync, lstatSync, readlinkSync. We access it via require('fs') or import. This is the entire reason the plugin is desktop-only — mobile Obsidian runs on native iOS/Android without Node.js. The manifest.json flag isDesktopOnly: true enforces this at the Obsidian level so the plugin won't even appear on mobile. The path module is also available and needed for path resolution and normalization.
+
+Related:
+[[Why Desktop Only Mobile Cannot Symlink]]
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+[[Symlink vs Directory Detection with lstatSync]]
+
+================================================================================
+
+FILE: memory\Obsidian community plugin release requirements.md
+
+================================================================================
+---
+note_id: 20260215-1714-568308ea
+type: fact
+status: active
+tags:
+- obsidian
+- release
+- community-plugin
+- open-source
+scope: project
+created_at: '2026-02-15T17:14:20.729852+00:00'
+created_by: ai-agent
+---
+
+To release an Obsidian community plugin: (1) repo needs README.md, LICENSE, manifest.json, versions.json, (2) create a GitHub Release with tag matching the version, attaching main.js, manifest.json, and styles.css as assets, (3) submit a PR to obsidianmd/obsidian-releases adding an entry to community-plugins.json with id, name, author, description, and repo fields. The repo URL in community-plugins.json is permanent — it should be the final org/repo name. Obsidian team reviews for: working plugin, no malicious code, proper manifest, README exists, LICENSE exists, no bundled node_modules. Review takes days to weeks. Future version updates only need a new GitHub Release with bumped versions in manifest.json, package.json, and versions.json — no PR needed. Full guide at docs/public-release/release-guide.md.
+
+Related:
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+[[Nested .obsidian folders need glob pattern in gitignore]]
+
+================================================================================
+
+FILE: memory\Obsidian community review bot rescans automatically after push.md
+
+================================================================================
+---
+note_id: 20260219-2033-200add4b
+type: fact
+status: active
+tags:
+- obsidian
+- community-plugin
+- review
+- workflow
+scope: project
+created_at: '2026-02-19T20:33:15.095122+00:00'
+created_by: ai-agent
+---
+
+After the initial community plugin submission PR on obsidianmd/obsidian-releases, the review bot scans the plugin repo and emails required/optional issues. To resubmit: push fixes to the plugin repo's default branch — the bot rescans within 6 hours automatically. Do NOT open a new PR on obsidian-releases. Do NOT rebase the submission PR (the reviewer handles that after approval). If you think a required issue is incorrect, comment /skip with a reason on the PR. The bot runs eslint-plugin-obsidianmd with the recommended config — exact parity with local npx eslint src/ using our eslint.config.mjs.
+
+Related:
+[[Obsidian community plugin release requirements]]
+[[Community review fixes — run lint baseline before editing code]]
+[[eslint-plugin-obsidianmd Official Obsidian Community Plugin ESLint Rules]]
+
+================================================================================
+
+FILE: memory\Obsidian ESLint require() and Electron access for desktop-only plugins.md
+
+================================================================================
+---
+note_id: 20260219-1906-cd29ef26
+type: fact
+status: implemented
+tags:
+- obsidian
+- eslint
+- electron
+- require
+- desktop-only
+- summary
+scope: project
+created_at: '2026-02-19T19:06:17.660406+00:00'
+created_by: ai-agent
+---
+
+## Summary
+For Obsidian desktop-only plugins, Node.js module imports are allowed if `manifest.isDesktopOnly` is true, but bare `require()` calls are always an error. Use ES module imports like `import fs from 'fs'` and `import { remote } from '@electron/remote'` to access Electron APIs and Node.js modules, avoiding `require()`.
+
+---
+
+The eslint-plugin-obsidianmd recommended config handles Node.js/Electron access through two layered rules:
+
+## 1. import/no-nodejs-modules (conditional)
+In /tmp/package/dist/lib/index.js line 163:
+  'import/no-nodejs-modules': manifest && manifest.isDesktopOnly ? 'off' : 'error'
+
+This means:
+- If manifest.json has isDesktopOnly: true -> Node.js module imports (fs, path, child_process, etc.) are ALLOWED
+- If isDesktopOnly is false or missing -> Node.js module imports are ERRORS
+
+## 2. @typescript-eslint/no-require-imports (inherited from recommendedTypeChecked)
+This rule bans bare require() calls like: const fs = require('fs')
+It is NOT overridden by the Obsidian eslint config, so it applies regardless of isDesktopOnly.
+The approved pattern is ES module imports: import fs from 'fs' or import { readFileSync } from 'fs'
+
+## Accessing Electron APIs
+For Electron access (e.g., remote.dialog for native file pickers):
+- Set isDesktopOnly: true in manifest.json (this disables import/no-nodejs-modules)
+- Use ES module import syntax, not require()
+- The @typescript-eslint/no-require-imports rule means you should NOT do: const { remote } = require('electron')
+- Instead use: import { remote } from '@electron/remote' (or similar ES import)
+- Note: Obsidian uses @electron/remote since the old remote module was deprecated
+
+## Our plugin (obsidian-symlink-plugin)
+We use require('fs') and require('path') — this will trigger both rules unless we either:
+1. Refactor to ES imports (preferred)
+2. Or configure allow exceptions
+
+Since we already have isDesktopOnly: true, the import/no-nodejs-modules rule would be off. But no-require-imports would still flag require() calls.
+
+Related:
+[[eslint-plugin-obsidianmd Official Obsidian Community Plugin ESLint Rules]]
+[[Node.js fs Module Availability in Obsidian Desktop]]
+
+================================================================================
+
+FILE: memory\Obsidian ESLint sentence-case rule exact API calls inspected.md
+
+================================================================================
+---
+note_id: 20260219-1905-485a3872
+type: fact
+status: active
+tags:
+- obsidian
+- eslint
+- sentence-case
+- ui
+- sum

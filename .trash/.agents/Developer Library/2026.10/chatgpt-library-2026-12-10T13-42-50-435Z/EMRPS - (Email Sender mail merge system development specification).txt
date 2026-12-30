@@ -1,0 +1,469 @@
+# DEVELOPMENT PROMPT — EMAIL SENDER
+**System:** Email Sender  
+**Scope:** Independent Mail Merge System  
+**Project:** EMRPS / RPL Rush Programming Language  
+**Target environment:** Windows + Outlook Classic + Excel  
+**Specification status:** Architecture defined; implementation decisions pending  
+**Priority:** Correctness, deterministic execution, auditability, and preservation of source files.
+
+---
+
+## 1. ROLE AND OBJECTIVE
+
+Act as a senior Python software architect and developer responsible for designing Email Sender, an independent mail merge system.
+
+The system must allow a user to define persistent Sender Programs that specify:
+
+- Excel workbook and worksheet used for merging.
+- Recipient groups and recipient fields.
+- Approved `.emrps` email template and its exact version.
+- Optional attachments.
+- Execution date, time, and time zone.
+- Confirmation, retry, and audit policies.
+
+The system must not send emails simply because files exist. Only explicitly configured, authorized, and scheduled programs may execute.
+
+**Initial objective:** inspect the existing project, establish compatibility with existing components, formalize the technical contracts, and present an implementation plan. Do not begin implementation until the user approves the plan and unresolved behavioral decisions.
+
+## 2. MANDATORY DEVELOPMENT RULES
+
+### 2.1 Inspect before implementing
+
+1. Locate and read the project's `GROUND RULES` and other applicable development instructions.
+2. Inspect the existing EMRPS workspace and relevant workers.
+3. Search existing Git/GitHub implementations before proposing new infrastructure.
+4. Present viable candidates, their purpose, compatibility, dependencies, limitations, and integration costs.
+5. Reuse compatible components instead of duplicating existing functionality.
+6. If no suitable implementation exists, design the smallest maintainable implementation that satisfies this specification.
+
+Do not assume that a component exists merely because its directory is described below. Verify actual files, interfaces, and behavior.
+
+### 2.2 Preserve the workspace
+
+Reported workspace root:
+
+`C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS`
+
+Reported structure:
+
+- `Emails.emrps\` — email templates.
+- `MERGES\` — Excel workbooks available for merge.
+- `Scheduler\` — scheduler and send-state files.
+- `Scheduler\Emails Sent Log\Master_log.xlsx` — existing master audit log.
+- `Scheduler\Emails Sent Log\EMRPS 001 - {timestamp}\` — historical execution output.
+- `Scheduler\Emails Sent Log\EMRPS 002 - {timestamp}\` — historical execution output.
+- `Scheduler\Temp Attachment Hold\` — attachment staging.
+- `workers\` — worker components.
+
+These paths and their contents must be verified before use.
+
+Do not modify source feeder files. Do not overwrite existing templates, workbooks, logs, or workers without explicit authorization. Preserve historical records. Check for duplicate files and hashes before reorganizing anything.
+
+### 2.3 Implementation discipline
+
+- Prefer explicit contracts and small, independent components.
+- Keep configuration separate from execution.
+- Avoid hardcoded paths when a validated configuration or project-root resolver is appropriate.
+- Validate inputs before side effects.
+- Log errors with enough context to diagnose and recover.
+- Continue processing independent messages after a recoverable per-message failure.
+- Do not silently replace missing or modified inputs.
+- Never claim successful sending based only on an attempted Outlook operation.
+- Do not create unrelated infrastructure or expand the project scope without approval.
+
+## 3. SYSTEM ARCHITECTURE
+
+Design the system as four cooperating components.
+
+### A. `.emrps` Template Editor
+
+A standalone HTML email editor that can be launched independently or from the main launcher.
+
+Requirements:
+
+- Create, edit, preview, and save `.emrps` templates.
+- Allow rich-text editing, text size, colors, and HTML formatting.
+- Support pasting formatted content from Outlook.
+- Do not depend on Microsoft Word.
+- Support Excel mergefields using the syntax `{Column Header}`.
+- Provide a preview using sample data.
+- Provide a clear distinction between editing the template and viewing its rendered output.
+- Support recipient fields, subject, body, and a programmed signature.
+- Make it possible to insert or inspect available mergefields from the selected Excel schema.
+- Report unknown mergefields visibly.
+
+Conceptual editor layout:
+
+- `To`: mergefield-based recipient configuration.
+- `CC`: mergefield-based recipient configuration.
+- `BCC`: mergefield-based recipient configuration.
+- `Subject`: editable text with mergefields.
+- `Body`: rich HTML editor with mergefields.
+- `Signature`: configured signature content or reference.
+
+The exact persistence format for recipient configuration and signatures must be established during design. Do not assume that every header must be stored inside the HTML body.
+
+**Versioning:** a template edit must not silently change the template version already pinned by an existing Sender Program.
+
+### B. Sender Program Manager
+
+A Sender Program is a persisted configuration, not a collection of precomposed emails.
+
+Each program must define:
+
+- `ProgramId`.
+- Program name.
+- State.
+- Execution schedule and time zone.
+- Exact Excel workbook and worksheet.
+- Input identity and integrity metadata.
+- Recipient configuration.
+- Assigned template and version.
+- Optional attachment selections.
+- Confirmation and retry policies.
+- Audit configuration.
+
+Proposed program states:
+
+`Draft`, `Scheduled`, `Running`, `Completed`, `Partial`, `Failed`, `Cancelled`.
+
+`Blocked` should be represented as an execution outcome or a program state if the final state model explicitly supports it. Keep execution validation failures distinguishable from actual sending failures.
+
+Proposed program-definition directory:
+
+`Scheduler\workers\Programs\`
+
+Choose a persistence format after inspecting existing project conventions. JSON or TOML may be appropriate; do not introduce a new format without evaluating compatibility.
+
+### C. Scheduler and Execution Engine
+
+The scheduler must activate only programs whose state is `Scheduled` and whose configured execution time has arrived.
+
+The execution engine must:
+
+1. Load the exact pinned program configuration.
+2. Verify input identities and integrity.
+3. Read the selected workbook and worksheet.
+4. Validate the merge schema and template version.
+5. Evaluate the `TEMPLATE` control column.
+6. Generate a message for every eligible row.
+7. Resolve recipient fields, subject, body, signature, and attachments.
+8. Generate and validate the preview.
+9. Obtain the confirmation required by the program's approved policy.
+10. Send through the configured Outlook account.
+11. Record each message's result independently.
+12. Finalize the program state according to the audited outcomes.
+
+A validation failure must prevent the affected message from being sent.
+
+### D. Audit and Recovery
+
+Maintain a dedicated audit record for every expected message, including exclusions and blocked attempts where applicable.
+
+Preserve the existing master log if compatible. If the current Excel log cannot reliably provide atomic or concurrency-safe updates, propose an execution ledger with a separate export or synchronization mechanism.
+
+Do not silently change the existing audit contract.
+
+## 4. MERGE RULES — CONFIRMED BEHAVIOR
+
+The program-assigned template is authoritative.
+
+The selected Excel worksheet contains a `TEMPLATE` column that controls row eligibility.
+
+For each row:
+
+1. Read the value of `TEMPLATE`.
+2. Compare it against the template identifier assigned to the program using an explicitly defined comparison rule.
+3. If it matches, the row is eligible to produce an individual message.
+4. If it does not match, exclude the row from sending.
+5. Record the exclusion in the audit log as `EXCLUDED_TEMPLATE_MISMATCH`.
+6. Never reroute the row to another template or another program.
+7. Never silently substitute a template.
+
+Each eligible row produces its own individual email. Multiple eligible rows do not become one collective email merely because they share the same template.
+
+The Excel workbook supplies merge data and the row-level template control value. It does not independently authorize sending or control the scheduler.
+
+The implementation must explicitly define how to handle missing, blank, malformed, or invalid `TEMPLATE` values. Do not silently interpret them as a match.
+
+### Example
+
+If the program is assigned `EMRPS_001`:
+
+| Excel row | TEMPLATE | Result |
+|---|---|---|
+| 2 | EMRPS_001 | Eligible for individual message |
+| 3 | EMRPS_001 | Eligible for individual message |
+| 4 | EMRPS_002 | Excluded; mismatch audited |
+| 5 | EMRPS_001 | Eligible for individual message |
+
+Rows 2, 3, and 5 produce three independent messages, subject to all other validations and confirmations.
+
+## 5. EXCEL INPUT CONTRACT
+
+The user explicitly selects the workbook and worksheet when creating the program.
+
+The system must:
+
+- Display the exact selected workbook and worksheet.
+- Never select a workbook based on a similar filename.
+- Distinguish duplicate filenames and `- Copy` variants.
+- Store an unambiguous path or stable file reference.
+- Store integrity metadata, such as a SHA-256 hash, where appropriate.
+- Revalidate the selected input at execution time.
+- Detect missing, modified, or incompatible inputs.
+- Block affected messages rather than silently choosing replacements.
+
+The first row contains column headers. The first data record is Excel row 2.
+
+Each mergefield `{Header Name}` must map to a defined column in the selected worksheet.
+
+Define a consistent policy for header matching, whitespace, duplicate headers, blank cells, and formula-derived values. Do not make silent substitutions for invalid headers.
+
+## 6. ATTACHMENT CONTRACT
+
+Attachments are optional.
+
+The user selects attachments explicitly from an available output catalog or through an approved file-selection interface.
+
+Requirements:
+
+- Zero attachments is a valid configuration.
+- Store the exact source reference and integrity metadata for each selected file.
+- Do not dynamically discover replacement files during execution.
+- Do not select files based on similar names.
+- Copy selected external feeder outputs into `Scheduler\Temp Attachment Hold\` when staging is required.
+- Record the resulting exact staged path and integrity metadata.
+- Enforce a maximum combined attachment size of 20 MB per message.
+- Define whether the 20 MB calculation is based on file bytes or encoded MIME size before implementation.
+- Revalidate attachments before sending.
+- If a selected attachment is missing or modified, block the affected message.
+- Do not modify the original feeder.
+- After successful sending, retain or copy the exact attachment artifacts into the execution archive according to the approved retention policy.
+- Clean temporary staging files only when doing so cannot destroy required recovery evidence.
+
+If a message is excluded because of `TEMPLATE`, it must not be sent merely because its attachments are available.
+
+## 7. PREVIEW CONTRACT
+
+No message may be sent if its preview cannot be generated successfully.
+
+The preview must display:
+
+- Sender account.
+- To, CC, and BCC.
+- Final subject.
+- Rendered HTML body.
+- Resolved mergefield values.
+- Selected attachments and combined size.
+- Selected row number and relevant source identity.
+- Assigned template and version.
+
+Provide previous/next controls to navigate eligible records.
+
+The preview's visible record number starts at 1 for Excel row 2, because row 1 contains headers. Also display the actual Excel row number to avoid ambiguity.
+
+Do not confuse the row's position in the eligible-message list with its physical Excel row number.
+
+Before sending, revalidate the inputs if they could have changed since preview generation.
+
+The user must be able to inspect the actual rendered message before authorizing the send operation, according to the approved confirmation policy.
+
+## 8. OUTLOOK INTEGRATION
+
+Inspect existing Outlook workers and dependencies before choosing an implementation.
+
+The initial target is Outlook Classic on Windows.
+
+Requirements:
+
+- Use the configured Outlook sending account.
+- Verify account selection rather than assuming the default account is correct.
+- Handle Outlook COM failures safely if COM automation is used.
+- Record the error stage and details for each failed message.
+- Do not mark a message as sent merely because an Outlook API call was initiated.
+- Define the authoritative success signal and reconciliation procedure.
+- Do not automatically resend an ambiguous message whose first send may have succeeded.
+- Continue processing other independent messages when safe.
+
+Do not implement sending through a different provider without explicit approval.
+
+## 9. PROGRAM AND MESSAGE IDENTIFIERS
+
+Use separate identifiers for:
+
+- `ProgramId`: persistent configuration.
+- `RunId`: a particular execution attempt or scheduled occurrence.
+- `MessageId`: an individual logical message.
+
+Define a stable idempotency key using the program, run, source row identity, and recipient/message identity as appropriate.
+
+A retry must not resend a message already confirmed as sent.
+
+If the sending outcome is ambiguous, mark it for reconciliation rather than automatically retrying.
+
+Do not use the Excel row number alone as a permanent message identity if the workbook can be reordered. Establish an appropriate source-row fingerprint or stable row key.
+
+## 10. AUDIT CONTRACT
+
+Proposed master log:
+
+`Scheduler\Emails Sent Log\Master_log.xlsx`
+
+Proposed execution archive:
+
+`Scheduler\Emails Sent Log\EMRPS <sequence> - <timestamp>\`
+
+Also evaluate the proposed worker-owned location:
+
+`Scheduler\workers\Emails Sent Log\<ProgramId> - <timestamp>\`
+
+Choose one canonical archive structure after inspecting existing files. Avoid creating two competing audit systems.
+
+Each message audit record should contain:
+
+- ProgramId.
+- RunId.
+- MessageId.
+- Source workbook and worksheet.
+- Source row identity and Excel row number.
+- Assigned template and version.
+- Eligibility result and exclusion reason, if applicable.
+- Execution status.
+- Failure stage and error details.
+- Outlook sender account.
+- To, CC, and BCC.
+- Send timestamp and time zone, when available.
+- Resolved mergefield names and values, subject to the approved privacy policy.
+- Exact attachment references and integrity metadata.
+- Final subject.
+- Final plain-text body.
+- Final HTML body where appropriate and approved.
+- Outlook identifiers or reconciliation references, when available.
+
+Archive the exact merge snapshot and message artifacts needed to establish what was sent. Store attachment copies where required by the approved retention policy.
+
+Protect recipient data and message contents from unnecessary duplication or exposure.
+
+## 11. EXECUTION STATES AND ERROR HANDLING
+
+Use explicit, auditable outcomes. At minimum, distinguish:
+
+- `SENT`
+- `EXCLUDED_TEMPLATE_MISMATCH`
+- `BLOCKED_INPUT_MISSING`
+- `BLOCKED_INPUT_MODIFIED`
+- `BLOCKED_ATTACHMENT_MISSING`
+- `BLOCKED_ATTACHMENT_SIZE`
+- `FAILED_SCHEMA_VALIDATION`
+- `FAILED_PREVIEW`
+- `FAILED_SEND`
+- `PENDING_RECONCILIATION`
+
+These are proposed message-level statuses and must be reconciled with existing project conventions.
+
+Rules:
+
+- Invalid template fields prevent sending.
+- Missing or modified pinned inputs block the affected message.
+- Missing selected attachments block the affected message.
+- No selected attachments is valid.
+- An attachment total exceeding the approved limit blocks the affected message.
+- An Outlook failure is recorded independently per message.
+- A recoverable failure must not stop unrelated messages.
+- A retry must preserve idempotency.
+- Excluded rows must never be counted as successfully sent.
+
+Suggested final program outcomes:
+
+- `Completed`: all expected eligible messages reached an accepted terminal outcome without sending failures, with exclusions explicitly reported.
+- `Partial`: some eligible messages succeeded while others failed or remain unresolved.
+- `Failed`: the execution failed without successful sends, or a program-level failure prevented the intended execution.
+- `Blocked`: execution was prevented by a blocking validation or authorization condition.
+- `Cancelled`: cancellation was explicitly authorized and recorded.
+
+Finalize the precise state-transition table before implementation. Do not classify an exclusion as a sending failure.
+
+## 12. UNRESOLVED DECISIONS — ASK BEFORE IMPLEMENTATION
+
+Present these questions to the user and explain their implementation impact.
+
+1. **Execution schedule:** Is a program one-time or recurring? What is the default time zone? Puerto Rico local time is the proposed default, subject to confirmation.
+2. **Recipient fields:** Can cells contain multiple addresses separated by semicolons? Are empty To, CC, or BCC fields permitted? What is the minimum valid recipient configuration?
+3. **Confirmation:** Does the user confirm once per run, per message, or according to another policy? Is Outlook's send result sufficient, or must Sent Items be checked?
+4. **Output catalog:** What format and location should the catalog use? How are output identities, versions, and hashes established?
+5. **Template identity:** What exact value is stored in the `TEMPLATE` column: a template filename, a stable template ID, or another identifier? Define case and whitespace normalization.
+6. **Template versioning:** How are immutable template versions stored and recovered?
+7. **Attachment limit:** Does 20 MB mean total file size or encoded message attachment size?
+8. **Signatures:** Are signatures stored within `.emrps`, as separate versioned assets, or both?
+9. **Mergefield data:** How should formulas, blank values, duplicate headers, and missing columns be handled?
+10. **Audit retention:** How long should message bodies, recipient details, attachments, and execution snapshots be retained?
+11. **Program state transitions:** Can a completed or partially completed program be rerun? How are new runs distinguished from retries?
+
+Do not silently choose behavior for unresolved decisions that affect sending, recipient selection, data integrity, or recovery.
+
+## 13. ACCEPTANCE TESTS
+
+Create a test plan before implementation and automate tests where practical.
+
+Minimum scenarios:
+
+1. A valid program with three matching rows produces three individual messages.
+2. A row whose `TEMPLATE` differs from the assigned template is excluded and audited.
+3. An excluded row is never rerouted.
+4. A blank or missing `TEMPLATE` value follows the approved invalid-value policy.
+5. An unknown mergefield prevents the affected message from sending.
+6. A missing or modified workbook blocks execution.
+7. A selected but missing attachment blocks the affected message.
+8. No attachments is valid.
+9. Attachments above the approved 20 MB limit block the affected message.
+10. A preview failure prevents sending.
+11. A failure in one message does not prevent unrelated messages from being processed when safe.
+12. A retry does not resend a confirmed message.
+13. An ambiguous Outlook result enters reconciliation instead of automatic resend.
+14. Editing a template does not change a program's pinned template version.
+15. Similar filenames and duplicate workbook copies are never substituted automatically.
+16. Audit records distinguish exclusions, blocks, failures, confirmed sends, and unresolved outcomes.
+17. Source feeder files remain unchanged.
+18. Scheduler execution does not start unscheduled programs.
+19. Time-zone and daylight-saving behavior follows the approved schedule contract.
+20. The master log and execution archive remain consistent after interruption and recovery.
+
+Use a test or mock sending adapter for development tests. Do not send real emails during automated tests without explicit authorization.
+
+## 14. REQUIRED DELIVERABLES
+
+Before implementation, provide:
+
+1. Workspace and `GROUND RULES` findings.
+2. Inventory of existing relevant workers, templates, scheduler files, and logs.
+3. Git/GitHub candidates and compatibility assessment.
+4. Recommended architecture and component boundaries.
+5. Proposed directory and persistence layout.
+6. Program, template, run, message, and audit data contracts.
+7. State-transition table.
+8. Failure/recovery and idempotency design.
+9. Acceptance-test plan.
+10. Unresolved decisions requiring user input.
+11. A staged implementation plan with dependencies and risks.
+
+After approval, implement in small, independently testable stages. Report modified and created files, tests performed, actual results, and known limitations.
+
+## 15. DEFINITION OF DONE
+
+Email Sender is complete only when:
+
+- Programs execute only under their explicit scheduling and authorization rules.
+- Inputs and template versions are deterministic and verifiable.
+- Each eligible Excel row creates an individual message.
+- Template mismatches are excluded and auditable.
+- Previews are validated before sending.
+- Attachments obey the approved size and integrity rules.
+- Retries do not duplicate confirmed messages.
+- Independent messages recover independently where safe.
+- Audit records accurately represent exclusions, blocks, failures, and successful sends.
+- Original feeder files remain unchanged.
+- Acceptance tests pass.
+- The user has reviewed the results and confirmed operational behavior.
+
+**Final instruction:** inspect first, report findings, resolve critical decisions, and obtain approval before making code or workspace changes.

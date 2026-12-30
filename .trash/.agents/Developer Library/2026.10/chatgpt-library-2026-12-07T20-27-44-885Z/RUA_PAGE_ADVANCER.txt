@@ -1,0 +1,133 @@
+# RUA_PAGE_ADVANCER.py
+# Controla la ventana de Chromium que ya esta abierta mediante teclado.
+# Lee el parametro i de la URL actual y navega a i + 1.
+# No retrocede ni reinicia la secuencia.
+
+# REQUISITOS (PowerShell):
+#   py -m pip install pyautogui pyperclip
+# EJECUCION:
+#   py RUA_PAGE_ADVANCER.txt
+#
+# IMPORTANTE:
+#   1. Deja abierta la ventana de Chromium en la pagina RUA que deseas continuar.
+#   2. Antes de ejecutar, enfoca esa ventana y deja visible la pagina del directorio.
+#   3. No uses el portapapeles mientras el worker este activo.
+#   4. Ctrl+C en la consola detiene el worker.
+
+import re
+import time
+import random
+import sys
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+
+try:
+    import pyautogui
+    import pyperclip
+except ImportError as exc:
+    print(f"Falta una dependencia: {exc}")
+    print("Instala con: py -m pip install pyautogui pyperclip")
+    raise SystemExit(1)
+
+pyautogui.FAILSAFE = True  # Mueve el raton a la esquina superior izquierda para activar el failsafe.
+pyautogui.PAUSE = 0.15
+
+MIN_WAIT = 40.0
+MAX_WAIT = 80.0
+MEAN_WAIT = 60.0
+STDDEV_WAIT = 8.0
+
+
+def read_current_url():
+    """Copia la URL de la barra de direcciones de Chromium y la devuelve."""
+    pyautogui.hotkey("ctrl", "l")
+    time.sleep(0.2)
+    pyautogui.hotkey("ctrl", "c")
+    time.sleep(0.3)
+    url = pyperclip.paste().strip()
+    pyautogui.press("esc")
+    if not url.startswith(("http://", "https://")):
+        raise ValueError(f"No pude leer una URL HTTP/HTTPS de Chromium: {url!r}")
+    return url
+
+
+def next_page_url(url):
+    """Incrementa exclusivamente el parametro i y conserva los demas parametros."""
+    parts = urlsplit(url)
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    indexes = [idx for idx, (key, _value) in enumerate(pairs) if key == "i"]
+    if not indexes:
+        raise ValueError("La URL actual no contiene el parametro 'i'. No navego para evitar adivinar.")
+
+    # Si hubiera parametros i repetidos, usar el primero y quitar los duplicados.
+    first = indexes[0]
+    try:
+        current = int(pairs[first][1])
+    except (TypeError, ValueError):
+        raise ValueError("El parametro 'i' no contiene un numero valido. No navego.")
+
+    if current < 1:
+        raise ValueError(f"El numero de pagina no es valido: i={current}")
+
+    new_pairs = []
+    inserted = False
+    for idx, (key, value) in enumerate(pairs):
+        if key == "i":
+            if not inserted:
+                new_pairs.append(("i", str(current + 1)))
+                inserted = True
+            # Omitir parametros i duplicados.
+        else:
+            new_pairs.append((key, value))
+
+    new_query = urlencode(new_pairs, doseq=True)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, new_query, parts.fragment)), current, current + 1
+
+
+def bell_curve_wait():
+    """Espera 40-80 segundos, con mayor probabilidad cerca de 60 segundos."""
+    while True:
+        delay = random.gauss(MEAN_WAIT, STDDEV_WAIT)
+        if MIN_WAIT <= delay <= MAX_WAIT:
+            return delay
+
+
+def navigate(url):
+    pyautogui.hotkey("ctrl", "l")
+    pyperclip.copy(url)
+    pyautogui.hotkey("ctrl", "v")
+    pyautogui.press("enter")
+
+
+def main():
+    print("RUA PAGE ADVANCER — Chromium existente")
+    print("Asegurate de que Chromium este enfocado y abierto en una pagina RUA.")
+    input("Pulsa ENTER para comenzar. Ctrl+C detiene el worker. ")
+
+    try:
+        while True:
+            current_url = read_current_url()
+            target_url, current_page, next_page = next_page_url(current_url)
+            delay = bell_curve_wait()
+            print(f"Pagina detectada: {current_page}")
+            print(f"Proxima pagina:  {next_page}")
+            print(f"Espera: {delay:.1f} segundos")
+            time.sleep(delay)
+
+            # Vuelve a leer la URL antes de navegar: si el usuario cambio de pagina
+            # durante la espera, se toma esa pagina como punto de partida.
+            latest_url = read_current_url()
+            target_url, latest_page, next_page = next_page_url(latest_url)
+            print(f"Navegando de i={latest_page} a i={next_page}")
+            navigate(target_url)
+            # El siguiente ciclo lee la URL real del navegador; no supone que la
+            # navegacion tuvo exito ni avanza usando un contador interno.
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        print("\nWorker detenido por el usuario.")
+    except Exception as exc:
+        print(f"\nWorker detenido para evitar una navegacion incorrecta: {exc}")
+        print("Corrige la pagina/URL en Chromium y vuelve a ejecutar el worker.")
+
+
+if __name__ == "__main__":
+    main()

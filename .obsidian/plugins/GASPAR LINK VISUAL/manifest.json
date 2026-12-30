@@ -1,0 +1,10 @@
+{
+  "id": "gaspar-link-visual",
+  "name": "GASPAR LINK VISUAL",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "Detect and visually identify Windows Junctions, Symbolic Links, Hard Links and Shortcuts.",
+  "author": "Hamilton R. Betancourt",
+  "authorUrl": "",
+  "isDesktopOnly": true
+}

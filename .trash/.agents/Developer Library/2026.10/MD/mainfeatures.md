@@ -1,0 +1,78 @@
+:::{index} PyScripter; Features
+:::
+
+# Main Features
+
+- **Syntax Highlighting [Editor](editorfeatures)**
+  - Unicode  based
+  - Full  support for [encoded  Python source files](encodedsourcefiles)
+  - Code folding
+  - Brace highlighting
+  - Python  source code utilities (format code, (un)tabify, (un)comment, (un)indent, etc.)
+  - [Code completion and call tips](codecompletion)
+  - [Code  and debugger hints](codeanddebuggerhints)
+  - Syntax checking as you type
+  - Context  sensitive help on Python keywords
+  - Parameterized [Code Templates](codetemplates)
+  - Accept  files dropped from File Explorer
+  - File  change notification
+  - Converting line breaks (Windows, Unix, Mac)
+  - Print preview and print syntax highlighted Python code
+  - Syntax highlighting of HTML, XML and CSS files
+  - Split view file editing
+  - Firefox-like  search and replace
+  - [Side-by-side  file editing](splitworkspace)
+  - [Work with remote files](remotefiles)
+  - [Multi-caret and multi-selection editing](https://pyscripter.blogspot.com/2024/10/teaser-multi-caret-editing-is-coming-to.html)
+  - [Annotated scrollbars](https://pyscripter.blogspot.com/2024/10/teaser-annotated-scrollbars-are-coming.html)
+- **[Integrated Python Interpreter](interpreter)**
+- **Integrated Python Debugging**
+  - [Remote  Python](pythonengines) Debugger
+  - [Thread debugging](https://pyscripter.blogspot.gr/2018/03/thread-debugging.html)
+  - [Call  Stack](callstackwindow)
+  - [Variables  Window](variableswindow)
+  - [Watches Window](watcheswindow)
+  - [Conditional breakpoints](breakpointswindow)
+  - [Debugger hints](codeanddebuggerhints)
+  - [Post-mortem](postmortemanalysis) analysis
+  - Can run or debug files without first saving them 
+  - [Run/debug scipts remotely on Windows and Linux servers](pythonengines.md#ssh-engine)
+- **Built-in integration with LLM models**
+  - [Assistant](assistant) functionality in the editor (Suggest, Find Bugs, Optimize, etc.)
+  - [Chat window](chatwindow) for interacting with LLM.
+  - [Openai](https://openai.com/), [Gemini](https://gemini.google.com/), [DeepSeek](https://www.deepseek.com/), [Grok](https://grok.com/) and local LLM models supported
+- **Editor Views**
+  - [Disassembly](disassemblyview)
+  - [HTML Documentation](documentationview) (pydoc)
+- **[Code Explorer](codeexplorer)**
+- **[File Explorer](fileexplorer)**
+  - Easy configuration and browsing of the Python Path
+  - Integrated Version Control using [TortoiseGit](https://tortoisegit.org/),
+   [Tortoise SVN](http://tortoisesvn.tigris.org/) or [Tortoise CVS](http://www.tortoisecvs.org/)
+- **[Project Explorer](projectexplorer)**
+  - Import existing paths
+  - Multiple run configurations
+- **Integrated Unit Testing**
+  - [Automatic generation of tests](unittesting)
+  - [Unit testing GUI](unittestwindow)
+- **[Refactoring support](refactoring)**
+  - Organize imports
+  - Rename
+  - Extract variable
+  - Extract function
+  - Inline 
+- **[Code Diagnostics](diagnostics) with quick fixes**
+- **Other Features**
+  - Access to Python manuals through the Help menu 
+  - [To Do List](todolistwindow)
+  - [Find and Replace in Files](findinfileswindow)
+  - Integrated [regular expression testing](regularexpressiontesting)
+  - Switching between Python versions
+  - Run Python Script externally (highly configurable)
+  -[External Tools](externaltools) (External run and capture output)
+    - Integration  with Python tools such as PyLint, TabNanny, Profile etc.
+    - Powerful [parameter](parameters) functionality for customized external tool integration
+  - [Find Definition](finddefinition)/[Find references](findreferences)
+  - Find  definition by clicking and browsing history
+  - Modern  GUI with docked forms and configurable look&feel (themes)
+  - [Persistent configurable IDE options](persistentoptions)

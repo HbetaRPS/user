@@ -1,0 +1,21 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.venv/
+.venv-build/
+*.egg-info/
+
+# Generated packaging output
+/build/
+/dist/
+/installer-output/
+
+# Local runtime data and generated test fixtures
+/data/
+/tests/_testdata_*/
+
+# Editor and operating-system files
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

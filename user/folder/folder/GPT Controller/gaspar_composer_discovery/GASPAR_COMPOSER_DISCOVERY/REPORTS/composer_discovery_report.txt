@@ -1,0 +1,360 @@
+========================================================================
+GASPAR OS - COMPOSER DISCOVERY REPORT
+========================================================================
+GENERATED: 2026-12-04T10:01:06.753-04:00
+AUTHOR: Hamilton R. Betancourt
+AGENT: ChatGPT OpenAI
+VERSION: 1.0.0
+SAFETY: STRICT READ-ONLY
+
+[OVERALL ASSESSMENT]
+composer: PARTIALLY VERIFIED
+send_button: NOT VERIFIED
+send_mechanism: NOT VERIFIED
+enter_behavior: NOT VERIFIED
+legacy_default_action: NOT VERIFIED
+generation_state: NOT VERIFIED
+
+[WINDOWS]
+HWND=789634 PID=11652 TITLE= CLASS=ThumbnailDeviceHelperWnd
+HWND=65994 PID=11652 TITLE= CLASS=ForegroundStaging
+HWND=65910 PID=11652 TITLE= CLASS=ForegroundStaging
+HWND=265454 PID=13216 TITLE=ChatGPT CLASS=Chrome_WidgetWin_1
+HWND=65836 PID=11652 TITLE= CLASS=tooltips_class32
+HWND=131346 PID=11652 TITLE= CLASS=Shell_TrayWnd
+HWND=524310 PID=5820 TITLE=HardwareMonitorWindow CLASS=HardwareMonitorWindowClass
+HWND=65846 PID=11652 TITLE= CLASS=tooltips_class32
+HWND=65838 PID=11652 TITLE= CLASS=Shell_SecondaryTrayWnd
+HWND=1444758 PID=19608 TITLE=Microsoft Teams CLASS=TeamsWebView
+HWND=787384 PID=9824 TITLE=Copilot Quick View CLASS=Microsoft Copilot (Undocked) Host
+HWND=265484 PID=5488 TITLE=ChatGPT is using your computer. Esc to cancel CLASS=CodexComputerUseSwiftOverlay
+HWND=458986 PID=11652 TITLE=PopupHost CLASS=Microsoft.UI.Content.PopupWindowSiteBridge
+HWND=66730 PID=11652 TITLE= CLASS=XamlExplorerHostIslandWindow_WASDK
+HWND=134500 PID=16464 TITLE=[CustomNotification]CustomNotificationView CLASS=HwndWrapper[OmenCommandCenterBackground.exe;;0f71df07-7f03-4750-844d-31b195270c51]
+HWND=66278 PID=15584 TITLE= CLASS=Wnd_StartFeed
+HWND=65868 PID=11652 TITLE= CLASS=tooltips_class32
+HWND=2886340 PID=11652 TITLE= CLASS=tooltips_class32
+HWND=3344590 PID=11652 TITLE= CLASS=tooltips_class32
+HWND=1706510 PID=11652 TITLE= CLASS=tooltips_class32
+HWND=1509804 PID=13200 TITLE=7294593/6372 CLASS=CASCADIA_HOSTING_WINDOW_CLASS
+HWND=1049178 PID=11652 TITLE= CLASS=tooltips_class32
+HWND=985164 PID=11652 TITLE=PopupHost CLASS=Microsoft.UI.Content.PopupWindowSiteBridge
+HWND=396292 PID=11652 TITLE=gaspar_composer_discovery - File Explorer CLASS=CabinetWClass
+HWND=593066 PID=13216 TITLE=ChatGPT CLASS=Chrome_WidgetWin_1
+HWND=1444502 PID=3304 TITLE= CLASS=PseudoConsoleWindow
+HWND=1444338 PID=13200 TITLE=C:\Users\Hamilton Betancourt\AppData\Local\Programs\Python\Launcher\py.exe CLASS=CASCADIA_HOSTING_WINDOW_CLASS
+HWND=3803790 PID=17924 TITLE= CLASS=PseudoConsoleWindow
+HWND=3803954 PID=13200 TITLE=DDE Server Window CLASS=OleDdeWndClass
+HWND=1247376 PID=13200 TITLE=Windows Terminal CLASS=Windows Terminal 0e0980dda32ef1b8
+HWND=854434 PID=11652 TITLE=Problem with Shortcut CLASS=#32770
+HWND=1051226 PID=11652 TITLE= CLASS=Static
+HWND=330320 PID=11652 TITLE=93% complete CLASS=OperationStatusWindow
+HWND=2230870 PID=11652 TITLE= CLASS=tooltips_class32
+HWND=3213020 PID=11652 TITLE=.assets, ... Properties CLASS=#32770
+HWND=5114580 PID=11652 TITLE= CLASS=StubWindow32
+HWND=4983674 PID=11652 TITLE= CLASS=WorkerW
+HWND=2034166 PID=11652 TITLE= CLASS=tooltips_class32
+HWND=3869520 PID=11652 TITLE=Home - File Explorer CLASS=CabinetWClass
+HWND=2165600 PID=11652 TITLE= CLASS=WorkerW
+HWND=199726 PID=11652 TITLE= CLASS=tooltips_class32
+HWND=527108 PID=11652 TITLE=PopupHost CLASS=Microsoft.UI.Content.PopupWindowSiteBridge
+HWND=3411066 PID=11652 TITLE=PopupHost CLASS=Microsoft.UI.Content.PopupWindowSiteBridge
+HWND=5180244 PID=11652 TITLE=PopupHost CLASS=Microsoft.UI.Content.PopupWindowSiteBridge
+HWND=1049526 PID=11652 TITLE=2026.10 - File Explorer CLASS=CabinetWClass
+HWND=330668 PID=22208 TITLE=Claude CLASS=Chrome_WidgetWin_1
+HWND=264000 PID=11652 TITLE=DesktopWindowXamlSource CLASS=Windows.UI.Core.CoreWindow
+HWND=854840 PID=22208 TITLE= CLASS=WorkerW
+HWND=592896 PID=11652 TITLE= CLASS=WorkerW
+HWND=852618 PID=2636 TITLE= CLASS=WinBridgeComm
+HWND=132942 PID=5820 TITLE= CLASS=Hidden Window of the IM Abstraction layer
+HWND=198272 PID=5820 TITLE=W CLASS=WMS Notif Engine:Dispatch Window Class
+HWND=198508 PID=5820 TITLE= CLASS=MsoPeopleSearchMessages
+HWND=132944 PID=5820 TITLE= CLASS=MsoStdCompMgr
+HWND=133004 PID=5820 TITLE= CLASS=ComboLBox
+HWND=328710 PID=5820 TITLE=AcroStubUnloadWClass CLASS=AcroStubUnloadWClass
+HWND=329778 PID=5820 TITLE=Excel CLASS=XLMAIN
+HWND=198618 PID=5820 TITLE=Excel CLASS=XLMAIN
+HWND=133036 PID=5820 TITLE=DDE Server Window CLASS=OleDdeWndClass
+HWND=133080 PID=5820 TITLE= CLASS=ThunderMain
+HWND=133046 PID=5820 TITLE= CLASS=ComboLBox
+HWND=460900 PID=5820 TITLE= CLASS=ComboLBox
+HWND=329886 PID=5820 TITLE= CLASS=ComboLBox
+HWND=329784 PID=5820 TITLE=OfficePowerManagerWindow CLASS=OfficePowerManagerWindow
+HWND=460904 PID=5820 TITLE= CLASS=ARC Event Window 00
+HWND=460894 PID=5820 TITLE= CLASS=ARC Event Window 00
+HWND=460988 PID=5820 TITLE= CLASS=ARC Event Window 00
+HWND=65894 PID=11652 TITLE= CLASS=ApplicationManager_DesktopShellWindow
+HWND=395940 PID=3732 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=199654 PID=13992 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=396474 PID=13992 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=199744 PID=22208 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=658378 PID=22208 TITLE= CLASS=Electron_NotifyIconHostWindow
+HWND=330684 PID=22208 TITLE=DDE Server Window CLASS=OleDdeWndClass
+HWND=199736 PID=22208 TITLE= CLASS=Chrome_WidgetWin_1
+HWND=396244 PID=9512 TITLE= CLASS=crashpad_SessionEndWatcher
+HWND=461772 PID=22208 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=265194 PID=22208 TITLE= CLASS=Base_PowerMessageWindow
+HWND=396628 PID=18876 TITLE=Copilot CLASS=Chrome_WidgetWin_1
+HWND=984018 PID=11652 TITLE= CLASS=WorkerW
+HWND=527536 PID=18876 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=655972 PID=9824 TITLE= CLASS=Microsoft Copilot (Undocked) Staging Area
+HWND=593192 PID=9824 TITLE=.NET-BroadcastEventWindow.242a7ef.0 CLASS=.NET-BroadcastEventWindow.242a7ef.0
+HWND=658694 PID=4420 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=1114390 PID=18876 TITLE= CLASS=Chrome_StatusTrayWindow
+HWND=330238 PID=18876 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=462046 PID=18644 TITLE= CLASS=crashpad_SessionEndWatcher
+HWND=461972 PID=18876 TITLE= CLASS=Base_PowerMessageWindow
+HWND=262540 PID=3308 TITLE= CLASS=PersonalizationThemeChangeListener
+HWND=331066 PID=3308 TITLE=Settings CLASS=Windows.UI.Core.CoreWindow
+HWND=724270 PID=3308 TITLE= CLASS=WorkerW
+HWND=787028 PID=11908 TITLE=Settings CLASS=ApplicationFrameWindow
+HWND=984060 PID=13216 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=331010 PID=15624 TITLE=AdobeCollabSynchronizerNotification CLASS=AdobeCollabSynchronizerNotification
+HWND=199894 PID=21748 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=200014 PID=21748 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=331018 PID=13216 TITLE= CLASS=OwlElectron_NotifyIconHostWindow
+HWND=592338 PID=13216 TITLE= CLASS=Base_PowerMessageWindow
+HWND=593068 PID=13216 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=854458 PID=2024 TITLE= CLASS=crashpad_SessionEndWatcher
+HWND=1576280 PID=14020 TITLE= CLASS=crashpad_SessionEndWatcher
+HWND=328646 PID=11652 TITLE=GDI+ Window (Explorer.EXE) CLASS=GDI+ Hook Window Class
+HWND=134876 PID=13112 TITLE=.NET-BroadcastEventWindow.4.0.0.0.3c47a4f.0 CLASS=.NET-BroadcastEventWindow.4.0.0.0.3c47a4f.0
+HWND=199132 PID=13112 TITLE= CLASS=HwndWrapper[HPEnhancedLighting.Bg.exe;;644e6890-487f-4e5e-9708-1c4201e0c6b7]
+HWND=265966 PID=16372 TITLE=Scan To Computer - HP LJ Pro MFP 31013108 (USB) CLASS=#32770
+HWND=134950 PID=10796 TITLE= CLASS=EVERYTHING_TASKBAR_NOTIFICATION
+HWND=69408 PID=15292 TITLE=GDI+ Window (LGMonitorAppManager.exe) CLASS=GDI+ Hook Window Class
+HWND=69406 PID=15292 TITLE=.NET-BroadcastEventWindow.4.0.0.0.3d275ca.0 CLASS=.NET-BroadcastEventWindow.4.0.0.0.3d275ca.0
+HWND=69404 PID=15292 TITLE= CLASS=WindowsForms10.Window.0.app.0.3d275ca_r7_ad1
+HWND=197838 PID=15292 TITLE= CLASS=HwndWrapper[LGMonitorAppManager.exe;;bb8c749c-2402-4c55-8ccb-fda1dc5fc837]
+HWND=396634 PID=15292 TITLE=LG Monitor App Installer CLASS=HwndWrapper[LGMonitorAppManager.exe;;8a19926b-b07d-4f19-a3be-c0a3f9a11e5f]
+HWND=331188 PID=15292 TITLE=Hidden Window CLASS=HwndWrapper[LGMonitorAppManager.exe;;3c78c0fc-130c-4111-a5b9-c04f23ccf52e]
+HWND=196708 PID=15292 TITLE=SystemResourceNotifyWindow CLASS=HwndWrapper[LGMonitorAppManager.exe;;17628cd2-6cd7-487a-81f1-2be6a31e2a23]
+HWND=69386 PID=15292 TITLE=MediaContextNotificationWindow CLASS=HwndWrapper[LGMonitorAppManager.exe;;c476aa5f-a2c6-49dd-83a9-9c27b744e903]
+HWND=69382 PID=15292 TITLE= CLASS=HwndWrapper[LGMonitorAppManager.exe;;d0f06f60-db69-474b-a457-476ea10803af]
+HWND=69348 PID=11652 TITLE= CLASS=WorkerW
+HWND=265622 PID=16464 TITLE=GDI+ Window (OmenCommandCenterBackground.exe) CLASS=GDI+ Hook Window Class
+HWND=197464 PID=6828 TITLE=GDI+ Window (HP.ContextAware.exe) CLASS=GDI+ Hook Window Class
+HWND=328924 PID=16464 TITLE=Hidden Window CLASS=HwndWrapper[OmenCommandCenterBackground.exe;;92a30e3c-2b9d-46de-81ab-07d3f727e741]
+HWND=200028 PID=16464 TITLE=OMEN Background Process CLASS=HwndWrapper[OmenCommandCenterBackground.exe;;0bcfa980-535e-4964-8c1f-f35989f067c7]
+HWND=200030 PID=16464 TITLE=Hidden Window CLASS=HwndWrapper[OmenCommandCenterBackground.exe;;20e5c9ba-3b02-4c7e-b70b-2fc3d6862925]
+HWND=131876 PID=16464 TITLE=DDE Server Window CLASS=OleDdeWndClass
+HWND=131846 PID=16464 TITLE= CLASS=HwndWrapper[OmenCommandCenterBackground.exe;;0e713592-cdd2-424f-ab3b-e9560ef2f4f7]
+HWND=131994 PID=16464 TITLE= CLASS=HwndWrapper[OmenCommandCenterBackground.exe;;39de2bb7-e06a-4ac5-9593-638b63bd33fb]
+HWND=196706 PID=16464 TITLE=MediaContextNotificationWindow CLASS=HwndWrapper[OmenCommandCenterBackground.exe;;72e88c49-0988-48bd-bba9-c71b3d136ca4]
+HWND=134706 PID=16464 TITLE=.NET-BroadcastEventWindow.4.0.0.0.238eeb2.0 CLASS=.NET-BroadcastEventWindow.4.0.0.0.238eeb2.0
+HWND=131890 PID=16464 TITLE= CLASS=HwndWrapper[OmenCommandCenterBackground.exe;;d1510282-980c-4a4f-b949-cf464215b0c3]
+HWND=131888 PID=16464 TITLE=SystemResourceNotifyWindow CLASS=HwndWrapper[OmenCommandCenterBackground.exe;;dde34e6d-d34b-45ac-b8ea-5ace897ae1e0]
+HWND=69050 PID=19608 TITLE=Chat | Doris Padilla | Microsoft Teams CLASS=TeamsWebView
+HWND=69134 PID=3732 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=134624 PID=18244 TITLE= CLASS=DeviceNotificationObserverWinClass0
+HWND=134644 PID=18244 TITLE=Rtc Video PnP Listener CLASS=RtcPalVideoPnPMonitorHWND
+HWND=134632 PID=19608 TITLE= CLASS=TeamsMessageWindow
+HWND=134584 PID=18244 TITLE= CLASS=SkyLibWindowsReactor
+HWND=69062 PID=3732 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=69122 PID=19608 TITLE=Microsoft Teams CLASS=TeamsWebView
+HWND=590416 PID=19608 TITLE= CLASS=ContextSwitcherImpl
+HWND=69032 PID=18244 TITLE= CLASS=TeamsMessageWindow
+HWND=69028 PID=1940 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=69018 PID=3732 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=69002 PID=1940 TITLE= CLASS=Chrome_WidgetWin_0
+HWND=68998 PID=1940 TITLE= CLASS=Base_PowerMessageWindow
+HWND=68984 PID=21180 TITLE= CLASS=crashpad_SessionEndWatcher
+HWND=68974 PID=19608 TITLE=DDE Server Window CLASS=OleDdeWndClass
+HWND=132218 PID=19608 TITLE= CLASS=TeamsMessageWindow
+HWND=131246 PID=20208 TITLE=RealtekAudioBackgroundProcessClass CLASS=RealtekAudioBackgroundProcessClass
+HWND=131960 PID=19744 TITLE=Microsoft OneDrive Sync Service CLASS=Nucleus Auth Window
+HWND=197966 PID=19744 TITLE= CLASS=ATL:00007FFD340AE0C0
+HWND=66886 PID=19620 TITLE= CLASS=ContextSwitcherImpl
+HWND=66882 PID=19620 TITLE= CLASS=ATL:00007FFD340AE0C0
+HWND=66876 PID=19620 TITLE= CLASS=ATL:00007FFD340AE0C0
+HWND=66870 PID=19620 TITLE= CLASS=ATL:00007FFD340AE0C0
+HWND=66796 PID=19620 TITLE=OneDrive - Rush Paralegals CLASS=SkyDrive Class Name {090B42FF-7B26-4416-99B6-CB17896CF07C}-Business1
+HWND=66792 PID=19620 TITLE= CLASS=ATL:00007FFD340AE0C0
+HWND=66734 PID=6828 TITLE=.NET-BroadcastEventWindow.4.0.0.0.3ce0bb8.0 CLASS=.NET-BroadcastEventWindow.4.0.0.0.3ce0bb8.0
+HWND=66672 PID=19220 TITLE= CLASS=ATL:00007FFD44B0F000
+HWND=525420 PID=19220 TITLE=SecurityHealthSystray CLASS=SecHealth Window Class
+HWND=66568 PID=18744 TITLE=Windows Input Experience CLASS=Windows.UI.Core.CoreWindow
+HWND=66508 PID=17812 TITLE=.NET-BroadcastEventWindow.bf7771.0 CLASS=.NET-BroadcastEventWindow.bf7771.0
+HWND=66470 PID=17152 TITLE=.NET-BroadcastEventWindow.4.0.0.0.19c1610.0 CLASS=.NET-BroadcastEventWindow.4.0.0.0.19c1610.0
+HWND=131988 PID=17600 TITLE=.NET-BroadcastEventWindow.4.0.0.0.198698e.0 CLASS=.NET-BroadcastEventWindow.4.0.0.0.198698e.0
+HWND=131992 PID=17600 TITLE=GDI+ Window (HPMediaNetwork.exe) CLASS=GDI+ Hook Window Class
+HWND=131970 PID=17464 TITLE= CLASS=WindowsForms10.Window.8.app.0.198698e_r10_ad1
+HWND=66436 PID=17600 TITLE= CLASS=HwndWrapper[HPMediaNetwork.exe;;1d3a9147-7d8a-408e-a36e-a385b387ede3]
+HWND=66418 PID=17464 TITLE=.NET-BroadcastEventWindow.4.0.0.0.198698e.0 CLASS=.NET-BroadcastEventWindow.4.0.0.0.198698e.0
+HWND=66400 PID=17464 TITLE= CLASS=HwndWrapper[HPSystemEventUtilityHost.exe;;9442f883-fe37-493a-982d-c2271d03231a]
+HWND=262324 PID=17152 TITLE= CLASS=HwndWrapper[ReconsentNotification.exe;;1a7c6e14-a52a-4ba1-9d31-1b61d0fa0673]
+HWND=262238 PID=17304 TITLE=.NET-BroadcastEventWindow.4.0.0.0.bf7771.0 CLASS=.NET-BroadcastEventWindow.4.0.0.0.bf7771.0
+HWND=66162 PID=11652 TITLE= CLASS=BluetoothNotificationAreaIconWindowClass
+HWND=197224 PID=13432 TITLE= CLASS=WorkerW
+HWND=131648 PID=11652 TITLE=MiracastConnectionWindow CLASS=MiracastConnectionWindow
+HWND=66096 PID=11652 TITLE=MS_WebcheckMonitor CLASS=MS_WebcheckMonitor
+HWND=66086 PID=11652 TITLE= CLASS=WorkerW
+HWND=66076 PID=11652 TITLE= CLASS=ATL:00007FFD9133A050
+HWND=131588 PID=11652 TITLE=Battery Meter CLASS=SystemTray_Main
+HWND=131594 PID=11652 TITLE= CLASS=WorkerW
+HWND=66034 PID=11652 TITLE= CLASS=WorkerW
+HWND=66036 PID=11652 TITLE= CLASS=WorkerW
+HWND=65984 PID=11652 TITLE= CLASS=DummyDWMListenerWindow
+HWND=65978 PID=11652 TITLE= CLASS=EdgeUiInputTopWndClass
+HWND=65960 PID=11652 TITLE= CLASS=EdgeUiInputTopWndClass
+HWND=65920 PID=11652 TITLE= CLASS=DummyDWMListenerWindow
+HWND=65918 PID=11652 TITLE= CLASS=DummyDWMListenerWindow
+HWND=65916 PID=11652 TITLE= CLASS=DummyDWMListenerWindow
+HWND=65914 PID=11652 TITLE= CLASS=DummyDWMListenerWindow
+HWND=65908 PID=11652 TITLE= CLASS=GamingFallbackWindow
+HWND=65892 PID=11652 TITLE= CLASS=Postures Broadcast Listener Class
+HWND=65888 PID=11652 TITLE= CLASS=WorkerW
+HWND=65886 PID=11652 TITLE= CLASS=WorkerW
+HWND=65878 PID=11652 TITLE= CLASS=WorkerW
+HWND=65856 PID=11652 TITLE= CLASS=WorkerW
+HWND=65852 PID=11652 TITLE= CLASS=WorkerW
+HWND=196872 PID=12084 TITLE=CrossDeviceResumeWindow CLASS=CrossDeviceResumeWindowClass
+HWND=131298 PID=11920 TITLE=DesktopWindowXamlSource CLASS=Windows.UI.Core.CoreWindow
+HWND=65750 PID=10568 TITLE= CLASS=mc-fw-host-user
+HWND=65746 PID=10568 TITLE=NotificationIcon CLASS=1F9CD9A4-3D32-4EE7-B73F-F7D1FD10AAE0
+HWND=131276 PID=10404 TITLE= CLASS=WA_DisplaySettingsMonitor
+HWND=65738 PID=11652 TITLE= CLASS=DDEMLEvent
+HWND=65734 PID=11652 TITLE= CLASS=DDEMLMom
+HWND=65722 PID=10904 TITLE=Windows Push Notifications Platform CLASS=PushNotificationsPowerManagement
+HWND=262194 PID=11084 TITLE=Task Host Window CLASS=COMTASKSWINDOWCLASS
+HWND=65610 PID=1112 TITLE=DWM Notification Window CLASS=Dwm
+HWND=131196 PID=16500 TITLE= CLASS=CicLoaderWndClass
+HWND=659056 PID=20788 TITLE=.NET-BroadcastEventWindow.4.0.0.0.5c39d4.0 CLASS=.NET-BroadcastEventWindow.4.0.0.0.5c39d4.0
+HWND=395386 PID=5820 TITLE= CLASS=XLMAIN
+HWND=198560 PID=5820 TITLE=Consumidores - de Hamilton.xlsx - Excel CLASS=XLMAIN
+HWND=65854 PID=11652 TITLE=Program Manager CLASS=Progman
+HWND=65996 PID=11652 TITLE=Default IME CLASS=IME
+HWND=65850 PID=11652 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=131364 PID=11652 TITLE=Default IME CLASS=IME
+HWND=1116604 PID=9824 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=330234 PID=9824 TITLE=Default IME CLASS=IME
+HWND=199922 PID=5488 TITLE=Default IME CLASS=IME
+HWND=69400 PID=15292 TITLE=CiceroUIWndFrame CLASS=CiceroUIWndFrame
+HWND=328926 PID=16464 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=131884 PID=16464 TITLE=Default IME CLASS=IME
+HWND=328922 PID=16464 TITLE=CiceroUIWndFrame CLASS=CiceroUIWndFrame
+HWND=66280 PID=15584 TITLE=Default IME CLASS=IME
+HWND=2361818 PID=13200 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=11141882 PID=13200 TITLE=Default IME CLASS=IME
+HWND=3146126 PID=11652 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=265236 PID=11652 TITLE=Default IME CLASS=IME
+HWND=526784 PID=13216 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=265470 PID=13216 TITLE=Default IME CLASS=IME
+HWND=658508 PID=11652 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=461380 PID=11652 TITLE=Default IME CLASS=IME
+HWND=328656 PID=11652 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=263108 PID=11652 TITLE=Default IME CLASS=IME
+HWND=6359790 PID=11652 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=2689602 PID=11652 TITLE=Default IME CLASS=IME
+HWND=3410618 PID=11652 TITLE=Default IME CLASS=IME
+HWND=658738 PID=11652 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=1183334 PID=11652 TITLE=Default IME CLASS=IME
+HWND=199704 PID=22208 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=724178 PID=22208 TITLE=Default IME CLASS=IME
+HWND=3607412 PID=22208 TITLE=Default IME CLASS=IME
+HWND=328836 PID=2636 TITLE=Default IME CLASS=IME
+HWND=198506 PID=5820 TITLE=Default IME CLASS=IME
+HWND=1772434 PID=11652 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=65890 PID=11652 TITLE=Default IME CLASS=IME
+HWND=199488 PID=13992 TITLE=Default IME CLASS=IME
+HWND=265244 PID=9512 TITLE=Default IME CLASS=IME
+HWND=1048702 PID=18876 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=1051076 PID=18876 TITLE=Default IME CLASS=IME
+HWND=721834 PID=9824 TITLE=Default IME CLASS=IME
+HWND=721736 PID=4420 TITLE=Default IME CLASS=IME
+HWND=1114744 PID=18644 TITLE=Default IME CLASS=IME
+HWND=1117410 PID=3308 TITLE=Default IME CLASS=IME
+HWND=396598 PID=3308 TITLE=Default IME CLASS=IME
+HWND=1049518 PID=3308 TITLE=Default IME CLASS=IME
+HWND=658544 PID=11908 TITLE=Default IME CLASS=IME
+HWND=984020 PID=11908 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=265464 PID=15624 TITLE=Default IME CLASS=IME
+HWND=200012 PID=21748 TITLE=Default IME CLASS=IME
+HWND=526792 PID=2024 TITLE=Default IME CLASS=IME
+HWND=655970 PID=14020 TITLE=Default IME CLASS=IME
+HWND=330232 PID=11652 TITLE=Default IME CLASS=IME
+HWND=134874 PID=13112 TITLE=Default IME CLASS=IME
+HWND=69396 PID=15292 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=69384 PID=15292 TITLE=Default IME CLASS=IME
+HWND=69376 PID=16372 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=331450 PID=16372 TITLE=Default IME CLASS=IME
+HWND=134952 PID=10796 TITLE=Default IME CLASS=IME
+HWND=69410 PID=15292 TITLE=Default IME CLASS=IME
+HWND=69398 PID=15292 TITLE=CiceroUIWndFrame CLASS=CiceroUIWndFrame
+HWND=69350 PID=11652 TITLE=Default IME CLASS=IME
+HWND=131900 PID=16464 TITLE=Default IME CLASS=IME
+HWND=131836 PID=6828 TITLE=Default IME CLASS=IME
+HWND=200034 PID=16464 TITLE=CiceroUIWndFrame CLASS=CiceroUIWndFrame
+HWND=69066 PID=19608 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=328914 PID=19608 TITLE=Default IME CLASS=IME
+HWND=134594 PID=1940 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=69000 PID=1940 TITLE=Default IME CLASS=IME
+HWND=134626 PID=18244 TITLE=Default IME CLASS=IME
+HWND=69110 PID=18244 TITLE=Default IME CLASS=IME
+HWND=134634 PID=19608 TITLE=Default IME CLASS=IME
+HWND=134582 PID=18244 TITLE=Default IME CLASS=IME
+HWND=69034 PID=18244 TITLE=Default IME CLASS=IME
+HWND=69020 PID=3732 TITLE=Default IME CLASS=IME
+HWND=68986 PID=21180 TITLE=Default IME CLASS=IME
+HWND=591074 PID=20208 TITLE=Default IME CLASS=IME
+HWND=131966 PID=19744 TITLE=Default IME CLASS=IME
+HWND=132432 PID=19744 TITLE=Default IME CLASS=IME
+HWND=66884 PID=19620 TITLE=Default IME CLASS=IME
+HWND=66878 PID=19620 TITLE=Default IME CLASS=IME
+HWND=66872 PID=19620 TITLE=Default IME CLASS=IME
+HWND=66794 PID=19620 TITLE=Default IME CLASS=IME
+HWND=66736 PID=6828 TITLE=Default IME CLASS=IME
+HWND=66670 PID=19220 TITLE=Default IME CLASS=IME
+HWND=66570 PID=18744 TITLE=Default IME CLASS=IME
+HWND=66510 PID=17812 TITLE=Default IME CLASS=IME
+HWND=131990 PID=17600 TITLE=Default IME CLASS=IME
+HWND=66442 PID=17464 TITLE=Default IME CLASS=IME
+HWND=66440 PID=17600 TITLE=Default IME CLASS=IME
+HWND=66402 PID=17464 TITLE=Default IME CLASS=IME
+HWND=66388 PID=17152 TITLE=Default IME CLASS=IME
+HWND=196720 PID=17304 TITLE=Default IME CLASS=IME
+HWND=66154 PID=13432 TITLE=Default IME CLASS=IME
+HWND=66088 PID=11652 TITLE=Default IME CLASS=IME
+HWND=66078 PID=11652 TITLE=Default IME CLASS=IME
+HWND=131596 PID=11652 TITLE=Default IME CLASS=IME
+HWND=65858 PID=11652 TITLE=Default IME CLASS=IME
+HWND=65802 PID=12084 TITLE=Default IME CLASS=IME
+HWND=65752 PID=10568 TITLE=Default IME CLASS=IME
+HWND=65748 PID=10568 TITLE=Default IME CLASS=IME
+HWND=65744 PID=10404 TITLE=Default IME CLASS=IME
+HWND=65724 PID=10904 TITLE=Default IME CLASS=IME
+HWND=459358 PID=20788 TITLE=Default IME CLASS=IME
+HWND=133100 PID=5820 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=591992 PID=5820 TITLE=Default IME CLASS=IME
+HWND=65792 PID=11652 TITLE=MSCTFIME UI CLASS=MSCTFIME UI
+HWND=65736 PID=11652 TITLE=Default IME CLASS=IME
+
+========================================================================
+[CAPTURE: EMPTY]
+========================================================================
+CAPTURED: 2026-12-04T09:58:59.421-04:00
+NODE COUNT: 559
+
+[COMPOSER CANDIDATES]
+{"node_index": 428, "classification": "POSSIBLE_COMPOSER_CANDIDATE", "confidence_score": 2, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Name contains 'ask chatgpt'"], "observed_name": "Identificar el compositorBuscar elementos relacionados con el campo donde escribes mensajes, incluyendo ProseMirror, Ask ChatGPT y controles equivalentes.", "observed_control_type": "ListItem", "observed_class_name": "Item-EWTmaR", "value_pattern_available": false, "text_pattern_available": false}
+{"node_index": 433, "classification": "POSSIBLE_COMPOSER_CANDIDATE", "confidence_score": 2, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Name contains 'ask chatgpt'"], "observed_name": "Ask ChatGPT", "observed_control_type": "Text", "observed_class_name": "", "value_pattern_available": false, "text_pattern_available": false}
+{"node_index": 435, "classification": "POSSIBLE_COMPOSER_CANDIDATE", "confidence_score": 2, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Name contains 'ask chatgpt'"], "observed_name": "Identificar posibles controles de envíoRegistrar botones y otros controles candidatos, sin ejecutarlos ni asumir que el texto «Ask ChatGPT» identifica el botón.", "observed_control_type": "ListItem", "observed_class_name": "Item-EWTmaR", "value_pattern_available": false, "text_pattern_available": false}
+{"node_index": 437, "classification": "POSSIBLE_COMPOSER_CANDIDATE", "confidence_score": 2, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Name contains 'ask chatgpt'"], "observed_name": "Registrar botones y otros controles candidatos, sin ejecutarlos ni asumir que el texto «Ask ChatGPT» identifica el botón.", "observed_control_type": "Text", "observed_class_name": "", "value_pattern_available": false, "text_pattern_available": false}
+{"node_index": 531, "classification": "STRONG_COMPOSER_CANDIDATE", "confidence_score": 8, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Control Type is Edit", "Class Name contains ProseMirror", "Name contains 'ask chatgpt'"], "observed_name": "Ask ChatGPT", "observed_control_type": "Edit", "observed_class_name": "ProseMirror", "value_pattern_available": false, "text_pattern_available": false}
+{"node_index": 532, "classification": "POSSIBLE_COMPOSER_CANDIDATE", "confidence_score": 4, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Class Name contains ProseMirror"], "observed_name": "\n", "observed_control_type": "Text", "observed_class_name": "ProseMirror-trailingBreak", "value_pattern_available": false, "text_pattern_available": false}
+
+[INTERACTIVE CANDIDATES]
+{"node_index": 8, "classification": "INTERACTIVE_CONTROL_CANDIDATE", "confidence_score": 1, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Automation ID is populated"], "in_composer_related_area": false, "name": "Desarrollar descubrimiento del compositor", "control_type": "Document", "class_name": "", "automation_id": "RootWebArea", "invoke_available": null, "legacy_accessible": {"available": false, "name": null, "value": null, "description": null, "role": null, "state": null, "default_action": null, "keyboard_shortcut": null, "error": "CurrentIsLegacyIAccessiblePatternAvailable"}}
+{"node_index": 10, "classification": "INTERACTIVE_CONTROL_CANDIDATE", "confidence_score": 4, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Located in composer-related hierarchy", "Automation ID is populated"], "in_composer_related_area": true, "name": "", "control_type": "Group", "class_name": "", "automation_id": "root", "invoke_available": null, "legacy_accessible": {"available": false, "name": null, "value": null, "description": null, "role": null, "state": null, "default_action": null, "keyboard_shortcut": null, "error": "CurrentIsLegacyIAccessiblePatternAvailable"}}
+{"node_index": 11, "classification": "INTERACTIVE_CONTROL_CANDIDATE", "confidence_score": 3, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Located in composer-related hierarchy"], "in_composer_related_area": true, "name": "", "control_type": "Group", "class_name": "contents", "automation_id": "", "invoke_available": null, "legacy_accessible": {"available": false, "name": null, "value": null, "description": null, "role": null, "state": null, "default_action": null, "keyboard_shortcut": null, "error": "CurrentIsLegacyIAccessiblePatternAvailable"}}
+{"node_index": 12, "classification": "INTERACTIVE_CONTROL_CANDIDATE", "confidence_score": 3, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Located in composer-related hierarchy"], "in_composer_related_area": true, "name": "", "control_type": "Group", "class_name": "", "automation_id": "", "invoke_available": null, "legacy_accessible": {"available": false, "name": null, "value": null, "description": null, "role": null, "state": null, "default_action": null, "keyboard_shortcut": null, "error": "CurrentIsLegacyIAccessiblePatternAvailable"}}
+{"node_index": 13, "classification": "INTERACTIVE_CONTROL_CANDIDATE", "confidence_score": 3, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Located in composer-related hierarchy"], "in_composer_related_area": true, "name": "Skip to content", "control_type": "Hyperlink", "class_name": "no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-button-action border-default bg-primary-solid not-disabled:not-aria-disabled:hover:bg-primary-solid-hover data-[state=open]:bg-primary-solid-hover text-primary-solid px-4 py-1.5 text-base leading-[18px] button-link", "automation_id": "", "invoke_available": null, "legacy_accessible": {"available": false, "name": null, "value": null, "description": null, "role": null, "state": null, "default_action": null, "keyboard_shortcut": null, "error": "CurrentIsLegacyIAccessiblePatternAvailable"}}
+{"node_index": 14, "classification": "RELATED_BUTTON_CANDIDATE", "confidence_score": 6, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Located in composer-related hierarchy", "Control Type is Button"], "in_composer_related_area": true, "name": "Hide sidebar", "control_type": "Button", "class_name": "Button-bP61lc before:transition-transform [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-tertiary)] browser:data-selected:[--button-text-color:var(--color-text)] browser:data-selected:[--button-text-color-hover:var(--color-text)] [--display-icon-compact:contents] [--display-icon-leading:none] group/sidebar-trigger", "automation_id": "", "invoke_available": null, "legacy_accessible": {"available": false, "name": null, "value": null, "description": null, "role": null, "state": null, "default_action": null, "keyboard_shortcut": null, "error": "CurrentIsLegacyIAccessiblePatternAvailable"}}
+{"node_index": 15, "classification": "RELATED_BUTTON_CANDIDATE", "confidence_score": 6, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Located in composer-related hierarchy", "Control Type is Button"], "in_composer_related_area": true, "name": "Back", "control_type": "Button", "class_name": "Button-bP61lc before:transition-transform [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-tertiary)] browser:data-selected:[--button-text-color:var(--color-text)] browser:data-selected:[--button-text-color-hover:var(--color-text)] [--display-icon-compact:contents] [--display-icon-leading:none]", "automation_id": "", "invoke_available": null, "legacy_accessible": {"available": false, "name": null, "value": null, "description": null, "role": null, "state": null, "default_action": null, "keyboard_shortcut": null, "error": "CurrentIsLegacyIAccessiblePatternAvailable"}}
+{"node_index": 16, "classification": "RELATED_BUTTON_CANDIDATE", "confidence_score": 6, "confidence_scale": "HEURISTIC_NOT_PROBABILITY", "evidence": ["Located in composer-related hierarchy", "Control Type is Button"], "in_composer_related_area": true, "name": "Forward", "control_type": "Button", "class_name": "Button-bP61lc before:transition-transform [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary)] browser:[--button-text-color-hover:var(--color-text-tertiary)] browser:data-selected:[--button-text-color:var(--color-text)] browser:data-selected:[--button-text-color-hover:var(--color-text)] [--display-icon-compact:contents] [--display-icon-leading:none]", "automation_id": "", "invoke_available": 
+
+========================================================================
+TXT REPORT TRUNCATED
+MAXIMUM CHARACTERS: 30000
+The complete information is preserved in JSON.
+========================================================================

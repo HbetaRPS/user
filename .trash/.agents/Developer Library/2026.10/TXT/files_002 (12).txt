@@ -1,0 +1,1041 @@
+     Explorer uses recursive=False and no filters to show every
+        immediate child of the selected directory.
+
+        Recursive Python/keyword views show matching files only.
+        Favorites are displayed as a flat list.
+        """
+
+        with self._index_lock:
+            if not self._index_ready:
+                return []
+
+            index = list(self._file_index.values())
+            indexed_root = self._indexed_root
+
+        requested_root = (
+            self.normalize_path(root_directory)
+            if root_directory is not None
+            else indexed_root
+        )
+
+        if requested_root != indexed_root:
+            return []
+
+        search = str(search_term).casefold().strip()
+
+        words = tuple(
+            str(word).casefold().strip()
+            for word in keywords
+            if str(word).strip()
+        )
+
+        hidden = {
+            self._path_key(path)
+            for path in hidden_paths
+        }
+
+        favorite_keys = {
+            self._path_key(path)
+            for path in favorites
+        }
+
+        results = []
+
+        for record in index:
+            path = record["path"]
+            is_dir = record["is_dir"]
+            key = self._path_key(path)
+
+            try:
+                relative = path.relative_to(requested_root)
+            except ValueError:
+                continue
+
+            if favorites_only:
+                # Favorites are flattened into one list.
+                if is_dir or key not in favorite_keys:
+                    continue
+
+            else:
+                # Non-recursive views show immediate children only.
+                if not recursive and len(relative.parts) != 1:
+                    continue
+
+                if key in hidden:
+                    continue
+
+                if python_only:
+                    if (
+                        is_dir
+                        or path.suffix.casefold() != ".py"
+                    ):
+                        continue
+
+                if words:
+                    filename = path.name.casefold()
+
+                    if not any(
+                        word in filename
+                        for word in words
+                    ):
+                        continue
+
+                if recursive and (python_only or words) and is_dir:
+                    continue
+
+            if search and search not in str(path).casefold():
+                continue
+
+            results.append(record)
+
+        # Stable ordering: folders first, then filenames.
+        if not favorites_only:
+            results.sort(
+                key=lambda record: (
+                    not record["is_dir"],
+                    record["path"].name.casefold(),
+                    str(record["path"]).casefold(),
+                )
+            )
+        else:
+            results.sort(
+                key=lambda record: (
+                    record["path"].name.casefold(),
+                    str(record["path"]).casefold(),
+                )
+            )
+
+        return results
+
+    # --------------------------------------------------------
+    # -- PATH KEYS
+    # --------------------------------------------------------
+
+    @staticmethod
+    def _path_key(value):
+        return os.path.normcase(
+            os.path.abspath(
+                os.path.normpath(str(value))
+            )
+        )
+
+    # --------------------------------------------------------
+    # -- BACKWARD-COMPATIBLE DISCOVERY API
+    # --------------------------------------------------------
+
+    def discover_files(
+        self,
+        recursive=False,
+        python_only=False,
+        keywords=(),
+        search_term="",
+        root_directory=None,
+        should_cancel: Callable[[], bool] | None = None,
+    ):
+        """
+        Compatibility wrapper for older callers.
+
+        The GUI should use scan_directory() when opening a directory
+        or when the user explicitly requests Refresh.
+        """
+
+        root = self.normalize_path(
+            root_directory
+            if root_directory is not None
+            else self.state.current_dir
+        )
+
+        if (
+            not self.index_ready
+            or self.indexed_root != root
+        ):
+            scanned = self.scan_directory(
+                root_directory=root,
+                should_cancel=should_cancel,
+            )
+
+            if scanned is None:
+                return []
+
+        records = self.filter_index(
+            recursive=recursive,
+            python_only=python_only,
+            keywords=keywords,
+            search_term=search_term,
+            root_directory=root,
+        )
+
+        return [
+            record["path"]
+            for record in records
+        ]
+
+    # --------------------------------------------------------
+    # -- FILE METADATA
+    # --------------------------------------------------------
+
+    @staticmethod
+    def file_details(path):
+        path = Path(path)
+
+        try:
+            stat = path.stat()
+
+            modified = datetime.fromtimestamp(
+                stat.st_mtime
+            ).strftime("%Y-%m-%d %H:%M")
+
+            size = stat.st_size
+            is_dir = path.is_dir()
+
+        except OSError:
+            modified = ""
+            size = None
+            is_dir = False
+
+        if is_dir:
+            return "Folder", "", modified
+
+        file_type = (
+            f"{path.suffix.lower()} file"
+            if path.suffix
+            else "File"
+        )
+
+        size_text = (
+            GasparModel.format_size(size)
+            if size is not None
+            else ""
+        )
+
+        return file_type, size_text, modified
+
+    @staticmethod
+    def format_size(size):
+        value = float(size)
+
+        for unit in ("B", "KB", "MB", "GB", "TB"):
+            if value < 1024 or unit == "TB":
+                if unit == "B":
+                    return f"{value:.0f} {unit}"
+
+                return f"{value:.1f} {unit}"
+
+            value /= 1024
+
+        return str(size)
+
+    def set_status(self, text):
+        self.state.status = str(text)
+
+================================================================================
+
+FILE: gaspar\terminal.py
+
+================================================================================
+# ============================================================
+# GASPAR — INTERACTIVE POWERSHELL TERMINAL
+# ============================================================
+
+import os
+import queue
+import threading
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+
+TERMINAL_COLS = 100
+TERMINAL_ROWS = 24
+
+
+class IntegratedTerminal(ttk.Frame):
+    """PowerShell terminal rendered with pyte and backed by pywinpty."""
+
+    def __init__(
+        self,
+        master,
+        shell_path=None,
+        python_command="py",
+        columns=TERMINAL_COLS,
+        rows=TERMINAL_ROWS,
+    ):
+        super().__init__(master)
+
+        self.shell_path = shell_path
+        self.python_command = python_command
+        self.columns = columns
+        self.rows = rows
+
+        self.process = None
+        self.reader_thread = None
+        self.output_queue = queue.Queue()
+        self.closed = False
+
+        self.pyte = None
+        self.PtyProcess = None
+        self.screen = None
+        self.stream = None
+        self.last_render = None
+
+        self._build_ui()
+        self._load_dependencies()
+
+        self.after(50, self._poll_output)
+
+    def _build_ui(self):
+        toolbar = ttk.Frame(self, padding=4)
+        toolbar.pack(fill="x")
+
+        ttk.Button(
+            toolbar,
+            text="New Terminal",
+            command=self.start_shell,
+        ).pack(side="left")
+
+        ttk.Button(
+            toolbar,
+            text="Clear View",
+            command=self.clear_view,
+        ).pack(side="left", padx=4)
+
+        ttk.Button(
+            toolbar,
+            text="Stop Session",
+            command=self.stop_shell,
+        ).pack(side="left")
+
+        self.status = tk.StringVar(value="Initializing terminal")
+
+        ttk.Label(
+            toolbar,
+            textvariable=self.status,
+        ).pack(side="left", padx=10)
+
+        self.output = tk.Text(
+            self,
+            wrap="none",
+            font=("Consolas", 10),
+            background="#111111",
+            foreground="#E6E6E6",
+            insertbackground="#FFFFFF",
+            padx=8,
+            pady=6,
+            undo=False,
+        )
+        self.output.pack(fill="both", expand=True)
+
+        self.output.bind("<KeyPress>", self._on_keypress)
+        self.output.bind("<Control-v>", self._paste)
+        self.output.bind("<Control-V>", self._paste)
+
+        self.output.bind(
+            "<Control-Shift-C>",
+            self._copy_selection,
+        )
+
+        self.output.bind(
+            "<Control-Shift-c>",
+            self._copy_selection,
+        )
+
+    def _load_dependencies(self):
+        try:
+            import pyte
+            from winpty import PtyProcess
+
+            self.pyte = pyte
+            self.PtyProcess = PtyProcess
+
+            self.screen = pyte.Screen(
+                self.columns,
+                self.rows,
+            )
+            self.stream = pyte.Stream(self.screen)
+
+            self.start_shell()
+
+        except ImportError as exc:
+            self.status.set("Terminal dependencies missing")
+            self._write_notice(
+                "Install terminal dependencies in PowerShell:\n"
+                "  py -m pip install pywinpty pyte\n\n"
+                f"Details: {exc}\n"
+            )
+
+    def _write_notice(self, text):
+        self.output.configure(state="normal")
+        self.output.insert("end", text)
+        self.output.see("end")
+
+    def start_shell(self):
+        if self.closed:
+            return
+
+        if self.PtyProcess is None:
+            messagebox.showwarning(
+                "Terminal Unavailable",
+                "Install dependencies:\n\n"
+                "py -m pip install pywinpty pyte",
+            )
+            return
+
+        if self.process is not None:
+            try:
+                if self.process.isalive():
+                    self.status.set("Terminal is already running")
+                    return
+            except Exception:
+                pass
+
+        try:
+            shell = self.shell_path or os.path.join(
+                os.environ.get("SystemRoot", r"C:\Windows"),
+                "System32",
+                "WindowsPowerShell",
+                "v1.0",
+                "powershell.exe",
+            )
+
+            if not os.path.isfile(shell):
+                shell = "powershell.exe"
+
+            self.process = self.PtyProcess.spawn(
+                shell,
+                cwd=os.getcwd(),
+                dimensions=(self.rows, self.columns),
+            )
+
+            process = self.process
+
+            self.reader_thread = threading.Thread(
+                target=self._reader_loop,
+                args=(process,),
+                daemon=True,
+                name="GASPAR-Terminal-Reader",
+            )
+            self.reader_thread.start()
+
+            self.status.set("PowerShell connected")
+            self.output.focus_set()
+
+        except Exception as exc:
+            self.process = None
+            self.status.set("Terminal start failed")
+            self._write_notice(
+                f"\n[Terminal error: {exc}]\n"
+            )
+
+    def _reader_loop(self, process):
+        while not self.closed:
+            try:
+                if not process.isalive():
+                    break
+
+                try:
+                    chunk = process.read(4096, timeout=0.1)
+                except TypeError:
+                    chunk = process.read(4096)
+
+                if chunk:
+                    if isinstance(chunk, bytes):
+                        chunk = chunk.decode(
+                            "utf-8",
+                            errors="replace",
+                        )
+
+                    self.output_queue.put(chunk)
+
+            except Exception as exc:
+                self.output_queue.put(
+                    f"\r\n[Terminal read error: {exc}]\r\n"
+                )
+                break
+
+        self.output_queue.put(None)
+
+    def _poll_output(self):
+        if self.closed:
+            return
+
+        changed = False
+
+        while True:
+            try:
+                chunk = self.output_queue.get_nowait()
+            except queue.Empty:
+                break
+
+            if chunk is None:
+                self.status.set("Shell session ended")
+                continue
+
+            try:
+                self.stream.feed(chunk)
+                changed = True
+            except Exception as exc:
+                self.status.set(f"Terminal parsing error: {exc}")
+
+        if changed:
+            self._render_screen()
+
+        self.after(50, self._poll_output)
+
+    def _render_screen(self):
+        if self.screen is None or self.closed:
+            return
+
+        rendered = "\n".join(
+            self.screen.display[row]
+            for row in range(self.rows)
+        )
+
+        if rendered == self.last_render:
+            return
+
+        try:
+            self.output.delete("1.0", "end")
+            self.output.insert("1.0", rendered)
+            self.output.mark_set("insert", "end-1c")
+            self.output.see("end")
+            self.last_render = rendered
+        except tk.TclError:
+            pass
+
+    def send(self, text):
+        process = self.process
+
+        if process is None:
+            self.status.set("No active terminal")
+            return
+
+        try:
+            if process.isalive():
+                process.write(text)
+            else:
+                self.status.set("Shell session ended")
+        except Exception as exc:
+            self.status.set(f"Input failed: {exc}")
+
+    def _paste(self, _event=None):
+        try:
+            self.send(self.clipboard_get())
+        except tk.TclError:
+            pass
+
+        return "break"
+
+    def _copy_selection(self, _event=None):
+        try:
+            text = self.output.get("sel.first", "sel.last")
+            self.clipboard_clear()
+            self.clipboard_append(text)
+        except tk.TclError:
+            pass
+
+        return "break"
+
+    def _on_keypress(self, event):
+        if event.state & 0x4:
+            key = event.keysym.casefold()
+
+            if key == "c":
+                self.send("\x03")
+                return "break"
+
+            if key == "d":
+                self.send("\x04")
+                return "break"
+
+        special_keys = {
+            "Return": "\r",
+            "BackSpace": "\x7f",
+            "Tab": "\t",
+            "Escape": "\x1b",
+            "Up": "\x1b[A",
+            "Down": "\x1b[B",
+            "Right": "\x1b[C",
+            "Left": "\x1b[D",
+            "Home": "\x1b[H",
+            "End": "\x1b[F",
+            "Delete": "\x1b[3~",
+            "Prior": "\x1b[5~",
+            "Next": "\x1b[6~",
+        }
+
+        if event.keysym in special_keys:
+            self.send(special_keys[event.keysym])
+            return "break"
+
+        if event.char and event.char.isprintable():
+            self.send(event.char)
+
+        return "break"
+
+    def run_script(self, script_path):
+        from pathlib import Path
+
+        path = Path(script_path).resolve()
+
+        if not path.is_file() or path.suffix.casefold() != ".py":
+            raise ValueError("Select an existing .py file.")
+
+        if self.process is None:
+            self.start_shell()
+
+        if self.process is None or not self.process.isalive():
+            raise RuntimeError("The integrated terminal is unavailable.")
+
+        # Escape apostrophes for PowerShell single-quoted strings.
+        escaped = str(path).replace("'", "''")
+        command = f"& {self.python_command} -u '{escaped}'"
+
+        self.send(command + "\r")
+        self.status.set(f"Running: {path.name}")
+
+    def clear_view(self):
+        if self.screen is not None:
+            self.screen.reset()
+            self.last_render = None
+            self._render_screen()
+        else:
+            self.output.delete("1.0", "end")
+
+    def stop_shell(self):
+        process = self.process
+        self.process = None
+
+        if process is not None:
+            try:
+                if process.isalive():
+                    process.terminate(force=True)
+            except Exception:
+                pass
+
+        self.status.set("Terminal stopped")
+
+    def shutdown(self):
+        self.closed = True
+        self.stop_shell()
+
+================================================================================
+
+FILE: gaspar\views.py
+
+================================================================================
+
+# ============================================================
+# GASPAR — FILTERED AND SAVED VIEWS
+# Version: 4.0.0
+#
+# PURPOSE:
+#   Persistent user views, per-view hidden files, and favorites.
+#   View operations never scan the filesystem.
+# ============================================================
+
+import json
+import os
+from pathlib import Path
+
+
+BUILTIN_VIEWS = {
+    "Explorer": {
+        "recursive": False,
+        "python_only": False,
+        "keywords": [],
+        "search_term": "",
+    },
+    "Python (.py)": {
+        "recursive": True,
+        "python_only": True,
+        "keywords": [],
+        "search_term": "",
+    },
+    "UI / Launcher": {
+        "recursive": True,
+        "python_only": False,
+        "keywords": [
+            "gaspar",
+            "launcher",
+            "ui",
+            "panel",
+        ],
+        "search_term": "",
+    },
+    "Favorites": {
+        "recursive": True,
+        "python_only": False,
+        "keywords": [],
+        "search_term": "",
+        "favorites_only": True,
+    },
+}
+
+
+class ViewManager:
+    """Loads and saves views, hidden paths, and favorites."""
+
+    def __init__(self, project_root=None):
+        self.project_root = (
+            Path(project_root).resolve()
+            if project_root
+            else Path(__file__).resolve().parent.parent
+        )
+
+        self.config_dir = self.project_root / "config"
+        self.config_file = self.config_dir / "views.json"
+
+        self.user_views = {}
+        self.hidden_by_view = {}
+        self.favorites = set()
+
+        self.load()
+
+    # --------------------------------------------------------
+    # -- PERSISTENCE
+    # --------------------------------------------------------
+
+    def load(self):
+        self.config_dir.mkdir(parents=True, exist_ok=True)
+
+        if not self.config_file.exists():
+            self.user_views = {}
+            self.hidden_by_view = {}
+            self.favorites = set()
+            return
+
+        try:
+            data = json.loads(
+                self.config_file.read_text(encoding="utf-8")
+            )
+
+            if not isinstance(data, dict):
+                raise ValueError("Invalid views configuration.")
+
+            # New schema.
+            if "user_views" in data:
+                raw_views = data.get("user_views", {})
+                raw_hidden = data.get("hidden_by_view", {})
+                raw_favorites = data.get("favorites", [])
+
+                self.user_views = (
+                    raw_views if isinstance(raw_views, dict) else {}
+                )
+                self.hidden_by_view = (
+                    raw_hidden if isinstance(raw_hidden, dict) else {}
+                )
+                self.favorites = {
+                    self._path_key(path)
+                    for path in raw_favorites
+                    if isinstance(path, str)
+                }
+
+            else:
+                # Migrate the old format, where the entire JSON
+                # object was the user_views dictionary.
+                self.user_views = {
+                    name: definition
+                    for name, definition in data.items()
+                    if isinstance(definition, dict)
+                }
+                self.hidden_by_view = {}
+                self.favorites = set()
+
+        except (OSError, json.JSONDecodeError, ValueError):
+            self.user_views = {}
+            self.hidden_by_view = {}
+            self.favorites = set()
+
+    def save(self):
+        self.config_dir.mkdir(parents=True, exist_ok=True)
+
+        payload = {
+            "user_views": self.user_views,
+            "hidden_by_view": self.hidden_by_view,
+            "favorites": sorted(self.favorites),
+        }
+
+        temporary = self.config_file.with_suffix(".tmp")
+
+        temporary.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
+        os.replace(temporary, self.config_file)
+
+    # --------------------------------------------------------
+    # -- VIEW DEFINITIONS
+    # --------------------------------------------------------
+
+    def names(self):
+        return list(BUILTIN_VIEWS) + [
+            name for name in self.user_views
+            if name not in BUILTIN_VIEWS
+        ]
+
+    def get(self, name):
+        if name in BUILTIN_VIEWS:
+            return dict(BUILTIN_VIEWS[name])
+
+        if name in self.user_views:
+            return dict(self.user_views[name])
+
+        return dict(BUILTIN_VIEWS["Explorer"])
+
+    def save_view(
+        self,
+        name,
+        root_directory,
+        recursive,
+        python_only,
+        keywords,
+        search_term="",
+    ):
+        name = name.strip()
+
+        if not name:
+            raise ValueError("Enter a name for the saved view.")
+
+        if name in BUILTIN_VIEWS:
+            raise ValueError(
+                "Built-in views cannot be overwritten."
+            )
+
+        self.user_views[name] = {
+            "root_directory": str(
+                Path(root_directory).expanduser().resolve()
+            ),
+            "recursive": bool(recursive),
+            "python_only": bool(python_only),
+            "keywords": [
+                str(word).strip()
+                for word in keywords
+                if str(word).strip()
+            ],
+            "search_term": str(search_term).strip(),
+        }
+
+        self.save()
+
+    def delete_view(self, name):
+        if name in BUILTIN_VIEWS:
+            raise ValueError(
+                "Built-in views cannot be deleted."
+            )
+
+        if name not in self.user_views:
+            raise KeyError(name)
+
+        del self.user_views[name]
+        self.hidden_by_view.pop(name, None)
+        self.save()
+
+    # --------------------------------------------------------
+    # -- HIDDEN FILES
+    # --------------------------------------------------------
+
+    @staticmethod
+    def _path_key(value):
+        return os.path.normcase(
+            os.path.normpath(str(value))
+        )
+
+    def hidden_paths(self, view_name):
+        return set(
+            self.hidden_by_view.get(view_name, [])
+        )
+
+    def hide_path(self, view_name, path):
+        key = self._path_key(path)
+        current = set(self.hidden_by_view.get(view_name, []))
+        current.add(key)
+        self.hidden_by_view[view_name] = sorted(current)
+        self.save()
+
+    def unhide_path(self, view_name, path):
+        key = self._path_key(path)
+        current = set(self.hidden_by_view.get(view_name, []))
+        current.discard(key)
+
+        if current:
+            self.hidden_by_view[view_name] = sorted(current)
+        else:
+            self.hidden_by_view.pop(view_name, None)
+
+        self.save()
+
+    # --------------------------------------------------------
+    # -- FAVORITES
+    # --------------------------------------------------------
+
+    def is_favorite(self, path):
+        return self._path_key(path) in self.favorites
+
+    def toggle_favorite(self, path):
+        key = self._path_key(path)
+
+        if key in self.favorites:
+            self.favorites.remove(key)
+            result = False
+        else:
+            self.favorites.add(key)
+            result = True
+
+        self.save()
+        return result
+
+    def add_favorite(self, path):
+        self.favorites.add(self._path_key(path))
+        self.save()
+
+    def remove_favorite(self, path):
+        self.favorites.discard(self._path_key(path))
+        self.save()
+
+================================================================================
+
+FILE: gaspar_launcher.py
+
+================================================================================
+# ============================================================
+# GASPAR OS — PYTHON LAUNCHER
+# Version: 3.0.0
+#
+# PURPOSE:
+#   Modular Python development and execution environment.
+#
+# ENTRY POINT:
+#   py gaspar_launcher.py
+#   py gaspar_launcher.py --open "Scripts\example.py"
+#   py gaspar_launcher.py --run "Scripts\example.py"
+#
+# DEPENDENCIES:
+#   Python + Tkinter + pywinpty + pyte
+# ============================================================
+
+import argparse
+import time
+import tkinter as tk
+
+from pathlib import Path
+
+from gaspar.model import GasparModel
+from gaspar.views import ViewManager
+from gaspar.ipc import IPCServer, send_request
+from gaspar.terminal import IntegratedTerminal
+from gaspar.gui import PythonLauncher
+
+
+# ============================================================
+# -- PATHS
+# ============================================================
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+
+# ============================================================
+# -- CLI
+# ============================================================
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="GASPAR Python Launcher"
+    )
+
+    operation = parser.add_mutually_exclusive_group()
+
+    operation.add_argument(
+        "--open",
+        dest="open_path",
+        metavar="PATH",
+        help="Open and select a path without executing it.",
+    )
+
+    operation.add_argument(
+        "--run",
+        dest="run_path",
+        metavar="PATH",
+        help="Open, select, and execute a Python script.",
+    )
+
+    return parser.parse_args()
+
+
+# ============================================================
+# -- INSTANCE FORWARDING
+# ============================================================
+
+def forward_request(action, path):
+    """
+    Retry briefly to allow an existing instance's IPC server
+    to finish starting before creating another GUI instance.
+    """
+
+    for _ in range(8):
+        if send_request(action, path):
+            return True
+
+        time.sleep(0.15)
+
+    return False
+
+
+# ============================================================
+# -- DEPENDENCY INJECTION
+# ============================================================
+
+def create_application(root, action=None, path=None):
+    model = GasparModel()
+    views = ViewManager(project_root=PROJECT_ROOT)
+
+    # Dependencies are injected into the GUI.
+    app = PythonLauncher(
+        root=root,
+        model=model,
+        views=views,
+        terminal_factory=IntegratedTerminal,
+        ipc_server_factory=IPCServer,
+        initial_action=action,
+        initial_path=path,
+    )
+
+    return app
+
+
+# ============================================================
+# -- MAIN
+# ============================================================
+
+def main():
+    args = parse_args()
+
+    action = None
+    path = None
+
+    if args.open_path is not None:
+        action = "open"
+        path = args.open_path
+
+    elif args.run_path is not None:
+        action = "run"
+        path = args.run_path
+
+    # Forward requests instead of opening a second window.
+    if action and forward_request(action, path):
+        return
+
+    root = tk.Tk()
+
+    create_application(
+        root=root,
+        action=action,
+        path=path,
+    )
+
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
+
+================================================================================

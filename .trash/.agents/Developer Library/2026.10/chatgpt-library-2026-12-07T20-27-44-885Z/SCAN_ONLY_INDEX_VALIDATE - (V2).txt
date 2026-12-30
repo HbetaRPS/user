@@ -1,0 +1,1052 @@
+Option Explicit
+
+'====================================================================
+' SCAN_ONLY v2
+'
+' ACTIVE CASE FILE INDEX
+'
+' - Column A = Caso ID
+' - Row 1, columns C+ = file-type/search headers
+' - Put X in a cell to request that search
+'
+' This module:
+'   * never opens file contents
+'   * never copies/renames/deletes files
+'   * never opens Explorer or Notepad
+'   * scans all selected roots ONCE per run
+'   * streams DIR output directly; no 1,000,000-file VBA array
+'   * maintains a persistent text index of files found for Caso IDs
+'   * re-validates every requested Caso ID on every run
+'   * marks previously indexed files MISSING if they are not seen
+'     during the current recursive scan
+'
+' Persistent index:
+'   %LOCALAPPDATA%\CasoFileScanner\CaseFileIndex.tsv
+'
+' Index format:
+'   CaseKey|NormalizedFile|FullPath|Extension|Status|FirstSeen|LastSeen|LastValidated
+'
+' Matching rules preserved from the original module:
+'   Normalize = uppercase and remove spaces, -, _, ., (, )
+'   Normal X = NormalizedFile contains NormBase + NormalizedHeader
+'   NUM X    = NormalizedFile contains NormBase and has a number 1..25
+'              after removing FDP-\d+
+'
+' IMPORTANT PERFORMANCE NOTE:
+'   The 1-minute/500-Caso target cannot be guaranteed by VBA if the
+'   selected OneDrive tree itself takes more than one minute to
+'   enumerate. This version removes the major VBA-side bottlenecks:
+'   no AllFiles() million-string array, no repeated full scan per row,
+'   no repeated filename normalization, no RegExp creation per file,
+'   and no file-content access.
+'====================================================================
+
+Private Const SO_INDEX_FOLDER As String = "CasoFileScanner"
+Private Const SO_INDEX_FILE As String = "CaseFileIndex.tsv"
+Private Const SO_ANCHOR_LEN As Long = 3
+
+Public Sub SCAN_ONLY_v2()
+
+    Dim ws As Worksheet
+    Dim LastRow As Long, LastCol As Long
+    Dim Data As Variant
+    Dim HeaderNorm() As String
+
+    Dim CaseID() As String
+    Dim NormBase() As String
+    Dim CaseKey() As String
+    Dim CaseCount As Long
+
+    Dim CaseRows() As Collection
+    Dim XCols() As Collection
+
+    Dim CaseMap As Object
+    Dim XSeen As Object
+    Dim GramFreq As Object
+    Dim AnchorMap As Object
+
+    Dim IndexRecords As Object
+    Dim FoundKeys As Object
+    Dim FoundCells() As Boolean
+    Dim NumLists() As String
+
+    Dim SearchFolders() As String
+    Dim NumFolders As Long
+    Dim CountInput As String
+    Dim fIdx As Long
+
+    Dim OldIndexPath As String
+    Dim NewIndexPath As String
+
+    Dim StartTime As Double
+    Dim OriginalCalc As XlCalculation
+    Dim OriginalStatusBar As Variant
+
+    Dim ScanFileCount As Long
+    Dim MatchedCaseFileCount As Long
+    Dim MissingRecordCount As Long
+    Dim RequestedCaseCount As Long
+
+    Dim r As Long, c As Long, idx As Long
+    Dim ThisCase As String
+    Dim ThisKey As String
+    Dim colKey As String
+
+    Dim anchor As String
+    Dim p As Long
+    Dim bucket As Collection
+
+    Dim rr As Variant
+    Dim cc As Variant
+    Dim numValue As String
+
+    Dim key As Variant
+    Dim parts() As String
+    Dim nowText As String
+
+    On Error GoTo CleanFail
+
+    Set ws = ActiveSheet
+
+    LastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+    LastCol = ws.Cells(1, ws.Columns.Count).End(xlToLeft).Column
+
+    If LastRow < 2 Then
+        MsgBox "No Caso IDs were found in column A.", vbInformation, "SCAN_ONLY v2"
+        Exit Sub
+    End If
+
+    If LastCol < 3 Then
+        MsgBox "No search columns were found from column C onward.", vbInformation, "SCAN_ONLY v2"
+        Exit Sub
+    End If
+
+    CountInput = InputBox( _
+        "How many OneDrive/search folders do you want to scan? (1-5)", _
+        "SCAN_ONLY v2", "1")
+
+    If Trim$(CountInput) = vbNullString Then
+        NumFolders = 1
+    ElseIf Not IsNumeric(CountInput) Then
+        NumFolders = 1
+    Else
+        NumFolders = CLng(Val(CountInput))
+        If NumFolders < 1 Then NumFolders = 1
+        If NumFolders > 5 Then NumFolders = 5
+    End If
+
+    ReDim SearchFolders(0 To NumFolders - 1)
+
+    For fIdx = 0 To NumFolders - 1
+
+        With Application.FileDialog(msoFileDialogFolderPicker)
+
+            .Title = "SELECT SEARCH FOLDER " & (fIdx + 1) & " OF " & NumFolders
+
+            If .Show <> -1 Then Exit Sub
+
+            SearchFolders(fIdx) = .SelectedItems(1)
+
+        End With
+
+    Next fIdx
+
+    OriginalCalc = Application.Calculation
+    OriginalStatusBar = Application.StatusBar
+    StartTime = Timer
+
+    Application.ScreenUpdating = False
+    Application.EnableEvents = False
+    Application.Calculation = xlCalculationManual
+    Application.StatusBar = "SCAN_ONLY v2: loading worksheet..."
+
+    Data = ws.Range(ws.Cells(1, 1), ws.Cells(LastRow, LastCol)).Value2
+
+    ReDim HeaderNorm(1 To LastCol)
+
+    For c = 1 To LastCol
+        HeaderNorm(c) = SO_NormalizeText(CStr(Data(1, c)))
+    Next c
+
+    Set CaseMap = CreateObject("Scripting.Dictionary")
+    CaseMap.CompareMode = vbTextCompare
+
+    Set XSeen = CreateObject("Scripting.Dictionary")
+    XSeen.CompareMode = vbBinaryCompare
+
+    ReDim CaseID(1 To LastRow)
+    ReDim NormBase(1 To LastRow)
+    ReDim CaseKey(1 To LastRow)
+    ReDim CaseRows(1 To LastRow)
+    ReDim XCols(1 To LastRow)
+
+    CaseCount = 0
+
+    For r = 2 To LastRow
+
+        ThisCase = Trim$(CStr(Data(r, 1)))
+
+        If Len(ThisCase) > 0 Then
+
+            ThisKey = SO_NormalizeText(ThisCase)
+
+            If Len(ThisKey) > 0 Then
+
+                If Not CaseMap.Exists(ThisKey) Then
+
+                    CaseCount = CaseCount + 1
+
+                    CaseMap.Add ThisKey, CaseCount
+
+                    CaseID(CaseCount) = ThisCase
+                    NormBase(CaseCount) = ThisKey
+                    CaseKey(CaseCount) = ThisKey
+
+                    Set CaseRows(CaseCount) = New Collection
+                    Set XCols(CaseCount) = New Collection
+
+                End If
+
+                idx = CLng(CaseMap(ThisKey))
+
+                CaseRows(idx).Add r
+
+                For c = 3 To LastCol
+
+                    If UCase$(Trim$(CStr(Data(r, c)))) = "X" Then
+
+                        colKey = CStr(idx) & "|" & CStr(c)
+
+                        If Not XSeen.Exists(colKey) Then
+                            XSeen.Add colKey, True
+                            XCols(idx).Add c
+                        End If
+
+                    End If
+
+                Next c
+
+            End If
+
+        End If
+
+    Next r
+
+    RequestedCaseCount = CaseCount
+
+    If CaseCount = 0 Then GoTo CleanExit
+
+    ReDim FoundCells(1 To CaseCount, 1 To LastCol)
+    ReDim NumLists(1 To CaseCount)
+
+    ' Build 3-character gram frequencies.
+    Set GramFreq = CreateObject("Scripting.Dictionary")
+    GramFreq.CompareMode = vbBinaryCompare
+
+    For idx = 1 To CaseCount
+
+        If Len(NormBase(idx)) >= SO_ANCHOR_LEN Then
+
+            Set XSeen = CreateObject("Scripting.Dictionary")
+            XSeen.CompareMode = vbBinaryCompare
+
+            For p = 1 To Len(NormBase(idx)) - SO_ANCHOR_LEN + 1
+
+                anchor = Mid$(NormBase(idx), p, SO_ANCHOR_LEN)
+
+                If Not XSeen.Exists(anchor) Then
+
+                    XSeen.Add anchor, True
+
+                    If GramFreq.Exists(anchor) Then
+                        GramFreq(anchor) = CLng(GramFreq(anchor)) + 1
+                    Else
+                        GramFreq.Add anchor, 1
+                    End If
+
+                End If
+
+            Next p
+
+        Else
+
+            anchor = NormBase(idx)
+
+            If GramFreq.Exists(anchor) Then
+                GramFreq(anchor) = CLng(GramFreq(anchor)) + 1
+            Else
+                GramFreq.Add anchor, 1
+            End If
+
+        End If
+
+    Next idx
+
+    ' Map the rarest safe anchor to each Caso ID.
+    Set AnchorMap = CreateObject("Scripting.Dictionary")
+    AnchorMap.CompareMode = vbBinaryCompare
+
+    Dim bestAnchor As String
+    Dim bestFreq As Long
+    Dim freq As Long
+
+    For idx = 1 To CaseCount
+
+        bestAnchor = vbNullString
+        bestFreq = 2147483647
+
+        If Len(NormBase(idx)) >= SO_ANCHOR_LEN Then
+
+            For p = 1 To Len(NormBase(idx)) - SO_ANCHOR_LEN + 1
+
+                anchor = Mid$(NormBase(idx), p, SO_ANCHOR_LEN)
+                freq = CLng(GramFreq(anchor))
+
+                If freq < bestFreq Then
+                    bestFreq = freq
+                    bestAnchor = anchor
+                End If
+
+            Next p
+
+        Else
+
+            bestAnchor = NormBase(idx)
+
+        End If
+
+        If Not AnchorMap.Exists(bestAnchor) Then
+            Set bucket = New Collection
+            AnchorMap.Add bestAnchor, bucket
+        End If
+
+        Set bucket = AnchorMap(bestAnchor)
+        bucket.Add idx
+
+    Next idx
+
+    OldIndexPath = SO_GetIndexPath()
+
+    Set IndexRecords = CreateObject("Scripting.Dictionary")
+    IndexRecords.CompareMode = vbTextCompare
+
+    Set FoundKeys = CreateObject("Scripting.Dictionary")
+    FoundKeys.CompareMode = vbTextCompare
+
+    Application.StatusBar = "SCAN_ONLY v2: loading active case index..."
+
+    SO_LoadRequestedIndex OldIndexPath, CaseMap, IndexRecords
+
+    ws.Range(ws.Cells(2, 3), ws.Cells(LastRow, LastCol)).Interior.Pattern = xlNone
+
+    ' ONE recursive traversal for ALL requested Caso IDs.
+    For fIdx = 0 To NumFolders - 1
+
+        Application.StatusBar = _
+            "SCAN_ONLY v2: scanning folder " & _
+            (fIdx + 1) & " of " & NumFolders & "..."
+
+        SO_ScanFolderStreaming _
+            SearchFolders(fIdx), _
+            AnchorMap, _
+            CaseCount, _
+            NormBase, _
+            CaseKey, _
+            XCols, _
+            HeaderNorm, _
+            IndexRecords, _
+            FoundKeys, _
+            FoundCells, _
+            NumLists, _
+            ScanFileCount, _
+            MatchedCaseFileCount
+
+    Next fIdx
+
+    ' Anything previously indexed but not observed now is MISSING.
+    Application.StatusBar = "SCAN_ONLY v2: validating active index..."
+
+    nowText = SO_NowText()
+
+    For Each key In IndexRecords.Keys
+
+        parts = Split(CStr(IndexRecords(key)), "|")
+
+        If UBound(parts) >= 7 Then
+
+            If FoundKeys.Exists(CStr(key)) Then
+
+                parts(4) = "FOUND"
+                parts(7) = nowText
+
+            Else
+
+                parts(4) = "MISSING"
+                parts(7) = nowText
+                MissingRecordCount = MissingRecordCount + 1
+
+            End If
+
+            IndexRecords(key) = SO_JoinPipe(parts)
+
+        End If
+
+    Next key
+
+    ' Replace the requested Caso records in one atomic rewrite.
+    Application.StatusBar = "SCAN_ONLY v2: saving active index..."
+
+    NewIndexPath = SO_CreateTempIndexPath()
+
+    SO_RewriteIndex _
+        OldIndexPath, _
+        NewIndexPath, _
+        CaseMap, _
+        IndexRecords
+
+    If Len(Dir$(OldIndexPath)) > 0 Then
+
+        On Error Resume Next
+        Kill OldIndexPath
+        On Error GoTo CleanFail
+
+    End If
+
+    Name NewIndexPath As OldIndexPath
+
+    ' Update worksheet.
+    Application.StatusBar = "SCAN_ONLY v2: updating Excel..."
+
+    For idx = 1 To CaseCount
+
+        For Each rr In CaseRows(idx)
+
+            For Each cc In XCols(idx)
+
+                c = CLng(cc)
+
+                If HeaderNorm(c) = "NUM" Then
+
+                    numValue = NumLists(idx)
+
+                    If Len(numValue) > 0 Then
+
+                        ws.Cells(CLng(rr), c).Value = numValue
+                        ws.Cells(CLng(rr), c).Interior.Color = RGB(146, 208, 80)
+
+                    Else
+
+                        ws.Cells(CLng(rr), c).Interior.Color = RGB(255, 0, 0)
+
+                    End If
+
+                Else
+
+                    If FoundCells(idx, c) Then
+                        ws.Cells(CLng(rr), c).Interior.Color = RGB(146, 208, 80)
+                    Else
+                        ws.Cells(CLng(rr), c).Interior.Color = RGB(255, 0, 0)
+                    End If
+
+                End If
+
+            Next cc
+
+        Next rr
+
+    Next idx
+
+CleanExit:
+
+    Application.StatusBar = OriginalStatusBar
+    Application.ScreenUpdating = True
+    Application.Calculation = OriginalCalc
+    Application.EnableEvents = True
+
+    MsgBox _
+        "SCAN_ONLY v2 completed in " & SO_ElapsedSeconds(StartTime) & " seconds." & vbCrLf & _
+        "Caso IDs searched: " & Format$(RequestedCaseCount, "#,##0") & vbCrLf & _
+        "Files examined: " & Format$(ScanFileCount, "#,##0") & vbCrLf & _
+        "Caso-file matches: " & Format$(MatchedCaseFileCount, "#,##0") & vbCrLf & _
+        "Previously indexed files now missing: " & Format$(MissingRecordCount, "#,##0") & vbCrLf & _
+        "Active index: " & OldIndexPath, _
+        vbInformation, _
+        "SCAN_ONLY v2"
+
+    Exit Sub
+
+CleanFail:
+
+    Application.StatusBar = OriginalStatusBar
+    Application.ScreenUpdating = True
+    Application.Calculation = OriginalCalc
+    Application.EnableEvents = True
+
+    On Error Resume Next
+
+    If Len(NewIndexPath) > 0 Then
+        If Len(Dir$(NewIndexPath)) > 0 Then Kill NewIndexPath
+    End If
+
+    On Error GoTo 0
+
+    MsgBox _
+        "SCAN_ONLY v2 error " & Err.Number & ": " & Err.Description, _
+        vbExclamation, _
+        "SCAN_ONLY v2"
+
+End Sub
+
+'====================================================================
+' STREAMING FILESYSTEM SCAN
+'====================================================================
+
+Private Sub SO_ScanFolderStreaming( _
+    ByVal FolderPath As String, _
+    ByVal AnchorMap As Object, _
+    ByVal CaseCount As Long, _
+    ByRef NormBase() As String, _
+    ByRef CaseKey() As String, _
+    ByRef XCols() As Collection, _
+    ByRef HeaderNorm() As String, _
+    ByVal IndexRecords As Object, _
+    ByVal FoundKeys As Object, _
+    ByRef FoundCells() As Boolean, _
+    ByRef NumLists() As String, _
+    ByRef ScanFileCount As Long, _
+    ByRef MatchedCaseFileCount As Long)
+
+    Dim WSh As Object
+    Dim ExecObj As Object
+    Dim cmd As String
+    Dim sLine As String
+
+    Dim fileOnly As String
+    Dim normFile As String
+    Dim ext As String
+
+    Dim anchor As String
+    Dim p As Long
+    Dim gramLen As Long
+
+    Dim bucket As Collection
+
+    Dim candidateStamp() As Long
+    Dim candidateList() As Long
+    Dim candidateCount As Long
+    Dim fileSerial As Long
+
+    Dim idx As Long
+    Dim candidate As Long
+    Dim c As Long
+    Dim colNum As Long
+
+    Dim Key As String
+    Dim RecordLine As String
+    Dim oldLine As String
+    Dim nowText As String
+
+    Dim Pattern As String
+    Dim NumFound As Long
+
+    Set WSh = CreateObject("WScript.Shell")
+
+    cmd = _
+        "cmd.exe /d /c dir " & _
+        Chr$(34) & FolderPath & Chr$(34) & _
+        " /b /s /a-d 2>nul"
+
+    Set ExecObj = WSh.Exec(cmd)
+
+    ReDim candidateStamp(1 To CaseCount)
+    ReDim candidateList(1 To CaseCount)
+
+    fileSerial = 0
+    nowText = SO_NowText()
+
+    Do While Not ExecObj.StdOut.AtEndOfStream
+
+        sLine = ExecObj.StdOut.ReadLine
+
+        If Len(sLine) > 0 Then
+
+            ScanFileCount = ScanFileCount + 1
+            fileSerial = fileSerial + 1
+            candidateCount = 0
+
+            fileOnly = SO_GetFileOnly(sLine)
+            ext = SO_GetExtension(fileOnly)
+
+            If SO_IsAllowedExtension(ext) Then
+
+                normFile = SO_NormalizeText(fileOnly)
+
+                ' Generate 1-, 2-, and 3-character grams.
+                For gramLen = 1 To SO_ANCHOR_LEN
+
+                    If Len(normFile) >= gramLen Then
+
+                        For p = 1 To Len(normFile) - gramLen + 1
+
+                            anchor = Mid$(normFile, p, gramLen)
+
+                            If AnchorMap.Exists(anchor) Then
+
+                                Set bucket = AnchorMap(anchor)
+
+                                For idx = 1 To bucket.Count
+
+                                    candidate = CLng(bucket(idx))
+
+                                    If candidateStamp(candidate) <> fileSerial Then
+
+                                        candidateStamp(candidate) = fileSerial
+                                        candidateCount = candidateCount + 1
+                                        candidateList(candidateCount) = candidate
+
+                                    End If
+
+                                Next idx
+
+                            End If
+
+                        Next p
+
+                    End If
+
+                Next gramLen
+
+                ' Full substring test preserves original behavior.
+                For p = 1 To candidateCount
+
+                    idx = candidateList(p)
+
+                    If InStr(1, normFile, NormBase(idx), vbBinaryCompare) > 0 Then
+
+                        MatchedCaseFileCount = MatchedCaseFileCount + 1
+
+                        Key = CaseKey(idx) & "|" & LCase$(sLine)
+
+                        If IndexRecords.Exists(Key) Then
+
+                            oldLine = CStr(IndexRecords(Key))
+
+                            RecordLine = _
+                                SO_UpdateFoundRecord(oldLine, nowText)
+
+                            IndexRecords(Key) = RecordLine
+
+                        Else
+
+                            RecordLine = _
+                                CaseKey(idx) & "|" & _
+                                normFile & "|" & _
+                                sLine & "|" & _
+                                ext & "|FOUND|" & _
+                                nowText & "|" & _
+                                nowText & "|" & _
+                                nowText
+
+                            IndexRecords.Add Key, RecordLine
+
+                        End If
+
+                        FoundKeys(Key) = True
+
+                        For c = 1 To XCols(idx).Count
+
+                            colNum = CLng(XCols(idx)(c))
+
+                            If HeaderNorm(colNum) = "NUM" Then
+
+                                NumFound = SO_ExtractNumber1To25(fileOnly)
+
+                                If NumFound >= 1 And NumFound <= 25 Then
+                                    SO_AddNumber NumLists(idx), NumFound
+                                End If
+
+                            Else
+
+                                Pattern = NormBase(idx) & HeaderNorm(colNum)
+
+                                If InStr(1, normFile, Pattern, vbBinaryCompare) > 0 Then
+                                    FoundCells(idx, colNum) = True
+                                End If
+
+                            End If
+
+                        Next c
+
+                    End If
+
+                Next p
+
+            End If
+
+            If (ScanFileCount Mod 10000) = 0 Then
+
+                Application.StatusBar = _
+                    "SCAN_ONLY v2: " & _
+                    Format$(ScanFileCount, "#,##0") & _
+                    " files examined..."
+
+                DoEvents
+
+            End If
+
+        End If
+
+    Loop
+
+End Sub
+
+'====================================================================
+' LOAD REQUESTED INDEX RECORDS
+'====================================================================
+
+Private Sub SO_LoadRequestedIndex( _
+    ByVal IndexPath As String, _
+    ByVal CaseMap As Object, _
+    ByVal IndexRecords As Object)
+
+    Dim F As Integer
+    Dim lineText As String
+    Dim parts() As String
+
+    Dim caseKey As String
+    Dim pathKey As String
+    Dim key As String
+
+    If Len(Dir$(IndexPath)) = 0 Then Exit Sub
+
+    F = FreeFile
+    Open IndexPath For Input As #F
+
+    If Not EOF(F) Then
+        Line Input #F, lineText
+    End If
+
+    Do While Not EOF(F)
+
+        Line Input #F, lineText
+
+        If Len(lineText) > 0 Then
+
+            parts = Split(lineText, "|")
+
+            If UBound(parts) >= 7 Then
+
+                caseKey = parts(0)
+
+                If CaseMap.Exists(caseKey) Then
+
+                    pathKey = LCase$(parts(2))
+                    key = caseKey & "|" & pathKey
+
+                    IndexRecords(key) = lineText
+
+                End If
+
+            End If
+
+        End If
+
+    Loop
+
+    Close #F
+
+End Sub
+
+'====================================================================
+' REWRITE PERSISTENT INDEX
+'====================================================================
+
+Private Sub SO_RewriteIndex( _
+    ByVal OldIndexPath As String, _
+    ByVal NewIndexPath As String, _
+    ByVal CaseMap As Object, _
+    ByVal IndexRecords As Object)
+
+    Dim FOld As Integer
+    Dim FNew As Integer
+
+    Dim lineText As String
+    Dim parts() As String
+    Dim caseKey As String
+    Dim key As Variant
+
+    FNew = FreeFile
+    Open NewIndexPath For Output As #FNew
+
+    Print #FNew, _
+        "CaseKey|NormalizedFile|FullPath|Extension|Status|FirstSeen|LastSeen|LastValidated"
+
+    If Len(Dir$(OldIndexPath)) > 0 Then
+
+        FOld = FreeFile
+        Open OldIndexPath For Input As #FOld
+
+        If Not EOF(FOld) Then
+            Line Input #FOld, lineText
+        End If
+
+        Do While Not EOF(FOld)
+
+            Line Input #FOld, lineText
+
+            If Len(lineText) > 0 Then
+
+                parts = Split(lineText, "|")
+
+                If UBound(parts) >= 7 Then
+
+                    caseKey = parts(0)
+
+                    If Not CaseMap.Exists(caseKey) Then
+                        Print #FNew, lineText
+                    End If
+
+                Else
+
+                    Print #FNew, lineText
+
+                End If
+
+            End If
+
+        Loop
+
+        Close #FOld
+
+    End If
+
+    For Each key In IndexRecords.Keys
+        Print #FNew, IndexRecords(key)
+    Next key
+
+    Close #FNew
+
+End Sub
+
+'====================================================================
+' TEXT / FILE HELPERS
+'====================================================================
+
+Private Function SO_NormalizeText(ByVal txt As String) As String
+
+    txt = UCase$(txt)
+    txt = Replace$(txt, " ", vbNullString)
+    txt = Replace$(txt, "-", vbNullString)
+    txt = Replace$(txt, "_", vbNullString)
+    txt = Replace$(txt, ".", vbNullString)
+    txt = Replace$(txt, "(", vbNullString)
+    txt = Replace$(txt, ")", vbNullString)
+
+    SO_NormalizeText = txt
+
+End Function
+
+Private Function SO_GetFileOnly(ByVal FullPath As String) As String
+
+    SO_GetFileOnly = Mid$(FullPath, InStrRev(FullPath, "\") + 1)
+
+End Function
+
+Private Function SO_GetExtension(ByVal FileName As String) As String
+
+    Dim p As Long
+
+    p = InStrRev(FileName, ".")
+
+    If p > 0 Then
+        SO_GetExtension = Mid$(FileName, p + 1)
+    Else
+        SO_GetExtension = vbNullString
+    End If
+
+End Function
+
+Private Function SO_IsAllowedExtension(ByVal Ext As String) As Boolean
+
+    Select Case LCase$(Ext)
+
+        Case "doc", "docx", "xls", "xlsx", "xlsm", "txt", "csv"
+            SO_IsAllowedExtension = False
+
+        Case Else
+            SO_IsAllowedExtension = True
+
+    End Select
+
+End Function
+
+'====================================================================
+' NUM EXTRACTION
+'====================================================================
+
+Private Function SO_ExtractNumber1To25(ByVal FileName As String) As Long
+
+    Static reFDP As Object
+    Static reNum As Object
+
+    Dim CleanName As String
+    Dim Matches As Object
+    Dim i As Long
+    Dim N As Long
+
+    If reFDP Is Nothing Then
+
+        Set reFDP = CreateObject("VBScript.RegExp")
+        reFDP.Global = True
+        reFDP.IgnoreCase = True
+        reFDP.Pattern = "FDP-\d+"
+
+        Set reNum = CreateObject("VBScript.RegExp")
+        reNum.Global = True
+        reNum.IgnoreCase = True
+        reNum.Pattern = "\d+"
+
+    End If
+
+    CleanName = UCase$(FileName)
+    CleanName = reFDP.Replace(CleanName, vbNullString)
+
+    If reNum.Test(CleanName) Then
+
+        Set Matches = reNum.Execute(CleanName)
+
+        For i = 0 To Matches.Count - 1
+
+            N = CLng(Matches(i).Value)
+
+            If N >= 1 And N <= 25 Then
+
+                SO_ExtractNumber1To25 = N
+                Exit Function
+
+            End If
+
+        Next i
+
+    End If
+
+    SO_ExtractNumber1To25 = 0
+
+End Function
+
+Private Sub SO_AddNumber(ByRef NumList As String, ByVal N As Long)
+
+    Dim token As String
+
+    token = CStr(N)
+
+    If InStr(1, "," & NumList & ",", "," & token & ",", vbBinaryCompare) = 0 Then
+
+        If Len(NumList) > 0 Then
+            NumList = NumList & ","
+        End If
+
+        NumList = NumList & token
+
+    End If
+
+End Sub
+
+'====================================================================
+' INDEX RECORD HELPERS
+'====================================================================
+
+Private Function SO_UpdateFoundRecord( _
+    ByVal ExistingLine As String, _
+    ByVal NowText As String) As String
+
+    Dim parts() As String
+
+    parts = Split(ExistingLine, "|")
+
+    If UBound(parts) >= 7 Then
+
+        parts(4) = "FOUND"
+        parts(7) = NowText
+
+        If Len(parts(6)) = 0 Then
+            parts(6) = NowText
+        End If
+
+        SO_UpdateFoundRecord = SO_JoinPipe(parts)
+
+    Else
+
+        SO_UpdateFoundRecord = ExistingLine
+
+    End If
+
+End Function
+
+Private Function SO_JoinPipe(ByRef parts() As String) As String
+
+    Dim i As Long
+    Dim result As String
+
+    For i = LBound(parts) To UBound(parts)
+
+        If i > LBound(parts) Then
+            result = result & "|"
+        End If
+
+        result = result & parts(i)
+
+    Next i
+
+    SO_JoinPipe = result
+
+End Function
+
+'====================================================================
+' INDEX PATHS
+'====================================================================
+
+Private Function SO_GetIndexPath() As String
+
+    Dim BaseFolder As String
+
+    BaseFolder = Environ$("LOCALAPPDATA") & "\" & SO_INDEX_FOLDER
+
+    If Len(Dir$(BaseFolder, vbDirectory)) = 0 Then
+        MkDir BaseFolder
+    End If
+
+    SO_GetIndexPath = BaseFolder & "\" & SO_INDEX_FILE
+
+End Function
+
+Private Function SO_CreateTempIndexPath() As String
+
+    Randomize
+
+    SO_CreateTempIndexPath = _
+        Environ$("TEMP") & "\CasoFileIndex_" & _
+        Format$(Now, "yyyymmdd_hhnnss") & "_" & _
+        Format$(CLng(Rnd() * 1000000), "000000") & ".tmp"
+
+End Function
+
+Private Function SO_NowText() As String
+
+    SO_NowText = Format$(Now, "yyyy-mm-dd hh:nn:ss")
+
+End Function
+
+Private Function SO_ElapsedSeconds(ByVal StartTime As Double) As String
+
+    Dim elapsed As Double
+
+    elapsed = Timer - StartTime
+
+    If elapsed < 0 Then
+        elapsed = elapsed + 86400#
+    End If
+
+    SO_ElapsedSeconds = Format$(elapsed, "0.0")
+
+End Function

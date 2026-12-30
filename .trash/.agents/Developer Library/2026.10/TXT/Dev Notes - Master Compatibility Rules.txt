@@ -1,0 +1,692 @@
+ESTÁNDAR DE COMPATIBILIDAD — C-ROOT MASTER LAUNCHER
+
+Estas son las instrucciones que deben seguirse cada vez que se fabrique o modifique un programa destinado a ser ejecutado por MASTER.
+
+1. REGLA PRINCIPAL
+
+Todo programa compatible con MASTER debe comportarse como un programa Python normal cuando se ejecuta directamente, pero además debe ser capaz de comunicarse con MASTER mientras está ejecutándose.
+
+El programa debe:
+
+Ejecutarse desde el WORKING PATH seleccionado por MASTER.
+Trabajar sobre la carpeta actual (Path.cwd()).
+Aceptar --dry-run.
+Reportar progreso cuando sea posible.
+Reportar explícitamente cuándo terminó.
+No requerir que MASTER conozca la lógica interna del programa.
+No modificar MASTER para acomodar la lógica particular de cada programa.
+
+MASTER controla el entorno.
+El programa controla su propia lógica.
+
+2. WORKING PATH — REGLA OBLIGATORIA
+
+MASTER ejecuta el programa con:
+
+cwd = WORKING_PATH
+
+Por lo tanto, el programa debe asumir que:
+
+Path.cwd()
+
+es la carpeta que el usuario seleccionó como carpeta de trabajo.
+
+CORRECTO
+from pathlib import Path
+
+folder = Path.cwd()
+INCORRECTO
+
+No utilizar una carpeta fija como:
+
+folder = Path(r"C:\Users\Hamilton\Documents\...")
+
+ni hacer:
+
+os.chdir(...)
+
+para cambiar la carpeta de trabajo de MASTER.
+
+3. NO HACER CD INTERNAMENTE
+
+Un programa compatible no debe cambiar el working directory global.
+
+Evitar:
+
+os.chdir(folder)
+
+La carpeta de trabajo ya fue seleccionada por MASTER.
+
+Si necesita trabajar con otra ubicación, debe utilizar rutas explícitas:
+
+output_file = folder / "resultado.xlsx"
+4. ARCHIVOS DE CONFIGURACIÓN FIJOS
+
+Es aceptable que un programa tenga recursos permanentes en _fixed_points, .databanks, etc.
+
+Por ejemplo:
+
+MASTER_XLSX = Path(
+    r"C:\Users\Hamilton Betancourt\_C-ROOT ARCHIVE\_fixed_points\System Reference\Case Filing Numbers.xlsx"
+)
+
+Eso no viola la regla del WORKING PATH porque ese archivo es un recurso del sistema, no la carpeta que el programa está procesando.
+
+La regla es:
+
+Input/output operacional = WORKING PATH.
+Recursos permanentes del sistema = rutas de configuración/fixed points.
+
+5. --dry-run ES OBLIGATORIO
+
+Todo programa compatible con MASTER debe reconocer:
+
+--dry-run
+
+MASTER utilizará esta opción cuando el usuario seleccione D.
+
+El programa debe interpretar:
+
+--dry-run
+
+como:
+
+"Haz todo el análisis y determina qué harías, pero no ejecutes las acciones destructivas."
+
+Ejemplo
+import sys
+
+DRY_RUN = "--dry-run" in sys.argv
+
+Después:
+
+if DRY_RUN:
+    print(f"DRY RUN - WOULD RENAME: {old_name} -> {new_name}")
+else:
+    old_path.rename(new_path)
+6. QUÉ DEBE BLOQUEAR --dry-run
+
+Dependiendo del programa, --dry-run debe evitar acciones como:
+
+renombrar archivos
+borrar archivos
+mover archivos
+sobrescribir archivos
+modificar PDFs
+modificar documentos
+modificar datos originales
+crear archivos que sean parte de la acción destructiva
+
+Pero sí puede analizar.
+
+Por ejemplo:
+
+PDF 1 → MATCH → WOULD RENAME
+PDF 2 → NO MATCH
+PDF 3 → MATCH → WOULD RENAME
+
+Esto permite probar el programa desde MASTER antes de permitir cambios reales.
+
+7. PROGRESO — PROTOCOLO MASTER
+
+MASTER debe poder reconocer progreso independientemente de cómo el programa lo muestre al usuario.
+
+La forma oficial recomendada para programas nuevos es:
+
+MASTER_PROGRESS: 0
+MASTER_PROGRESS: 1
+MASTER_PROGRESS: 25
+MASTER_PROGRESS: 50
+MASTER_PROGRESS: 100
+
+El número representa porcentaje:
+
+0–100
+Función estándar recomendada
+
+Todos los scripts nuevos pueden utilizar:
+
+def report_progress(percent):
+    percent = max(0, min(100, int(percent)))
+    print(f"MASTER_PROGRESS: {percent}", flush=True)
+
+Y luego:
+
+report_progress(0)
+
+al comenzar.
+
+Después:
+
+report_progress(25)
+report_progress(50)
+report_progress(75)
+
+y finalmente:
+
+report_progress(100)
+8. MEJOR: PROGRESO BASADO EN ELEMENTOS
+
+Cuando sea posible, es preferible calcular el porcentaje automáticamente.
+
+Por ejemplo, si se procesan 500 PDFs:
+
+total = len(pdf_files)
+
+for i, pdf in enumerate(pdf_files, start=1):
+    process_pdf(pdf)
+
+    percent = int(i / total * 100)
+    report_progress(percent)
+
+Así MASTER puede mostrar:
+
+████████████████░░░░░░░░ 68%
+
+aunque el programa internamente tenga una lógica completamente diferente.
+
+9. PROGRAMAS QUE NO PUEDEN REPORTAR PROGRESO
+
+No todos los programas pueden saber exactamente cuánto falta.
+
+Por ejemplo:
+
+esperando Excel
+analizando base de datos
+OCR complejo
+búsqueda en millones de registros
+
+En esos casos NO inventar porcentajes falsos.
+
+Simplemente el programa puede no emitir MASTER_PROGRESS.
+
+MASTER entonces mostrará su Activity Bar.
+
+Ejemplo conceptual:
+
+Activity: ░░░░░░░░░░░
+Activity: ██░░░░░░░░░
+Activity: ████░░░░░░░
+Activity: ██████░░░░░
+
+Esto significa:
+
+El programa sigue trabajando, pero no conoce su porcentaje real.
+
+10. NUNCA REPORTAR PROGRESO FALSO
+
+No hacer esto:
+
+report_progress(50)
+
+simplemente porque el programa lleva "más o menos la mitad del tiempo".
+
+El progreso debe representar algo real:
+
+archivos procesados
+registros procesados
+páginas procesadas
+etapas completadas
+elementos encontrados
+
+Si no se puede calcular de manera razonable:
+
+no reportar porcentaje.
+
+MASTER manejará la Activity Bar.
+
+11. FIN DEL PROGRAMA — OBLIGATORIO
+
+Cuando el programa termina correctamente debe enviar:
+
+MASTER_STATUS: COMPLETE
+
+Preferiblemente acompañado de:
+
+MASTER_PROGRESS: 100
+
+Por ejemplo:
+
+print("MASTER_PROGRESS: 100", flush=True)
+print("MASTER_STATUS: COMPLETE", flush=True)
+
+Esto es importante porque MASTER puede entonces saber:
+
+"El programa terminó realmente."
+
+No tiene que esperar a que desaparezca la actividad para adivinarlo.
+
+12. ORDEN RECOMENDADO DE TERMINACIÓN
+
+La estructura recomendada es:
+
+print("MASTER_PROGRESS: 100", flush=True)
+print("MASTER_STATUS: COMPLETE", flush=True)
+
+Después:
+
+print()
+print("TERMINADO")
+
+Así MASTER recibe primero las señales de control y después el resumen humano.
+
+13. flush=True ES IMPORTANTE
+
+Siempre que se envíe información destinada a MASTER:
+
+print(..., flush=True)
+
+No depender de buffering.
+
+Correcto
+print("MASTER_PROGRESS: 50", flush=True)
+Menos seguro
+print("MASTER_PROGRESS: 50")
+
+MASTER necesita recibir la información mientras el programa está trabajando, no varios segundos después.
+
+14. RESULTADOS HUMANOS SIGUEN SIENDO NECESARIOS
+
+La comunicación con MASTER no sustituye los resultados normales del programa.
+
+Un programa debe continuar mostrando información útil:
+
+Procesando: archivo 125 de 500
+MASTER_PROGRESS: 25
+
+o:
+
+Encontrados: 421
+No encontrados: 79
+Renombrados: 398
+
+MASTER puede mostrar/transportar esa salida mientras controla el progreso.
+
+15. COMPATIBILIDAD CON CTRL+C
+
+MASTER permite:
+
+CTRL+C
+
+para detener el programa que está ejecutándose.
+
+El programa debe evitar capturar Ctrl+C y quedarse funcionando.
+
+Si necesita manejarlo, debe hacerlo de forma limpia:
+
+try:
+    main()
+except KeyboardInterrupt:
+    print("\nProceso cancelado por el usuario.", flush=True)
+    raise
+
+No debe convertir un Ctrl+C en una finalización falsa como:
+
+MASTER_STATUS: COMPLETE
+
+porque el proceso no terminó correctamente.
+
+16. NO CREAR UN SEGUNDO LAUNCHER
+
+Los programas no deben intentar controlar MASTER.
+
+No hacer:
+
+subprocess.Popen(["master.py"])
+
+ni intentar:
+
+os.system("master.py")
+
+MASTER es quien controla al programa.
+
+La relación debe ser:
+
+MASTER
+   │
+   ├── Programa A
+   ├── Programa B
+   ├── Programa C
+   └── Programa D
+
+No:
+
+MASTER
+   │
+   └── Programa
+          │
+          └── MASTER
+17. NO ESPERAR INPUT DE MASTER
+
+Mientras el programa está ejecutándose, el teclado pertenece al programa.
+
+Por ejemplo, si el programa legítimamente necesita:
+
+input("Seleccione una opción: ")
+
+MASTER no debe interferir.
+
+El programa debe comportarse como si se hubiera ejecutado directamente desde PowerShell.
+
+Esto es especialmente importante para programas interactivos.
+
+18. NO IMPLEMENTAR COMANDOS DE MASTER
+
+El programa no debe implementar:
+
+L
+R
+U
+D
+B
+Q
+LS
+PWD
+
+Esos comandos pertenecen exclusivamente a MASTER.
+
+El programa solamente debe recibir sus propios argumentos, como:
+
+--dry-run
+
+y cualquier argumento específico que necesite.
+
+19. NUNCA ASUMIR QUE MASTER ESTÁ EN LA CARPETA ACTUAL
+
+El programa no debe buscar:
+
+Path.cwd() / "master.py"
+
+MASTER puede estar en otra carpeta.
+
+El programa solamente debe preocuparse por:
+
+Path.cwd()
+
+para la carpeta operacional.
+
+20. NOMBRE DE ARCHIVOS
+
+Los programas deben respetar los archivos que ya fueron procesados.
+
+Cuando la lógica del programa lo permita:
+
+Si un archivo ya cumple el formato final, no volver a modificarlo.
+
+Por ejemplo, un renamer debe detectar archivos ya renombrados antes de intentar renombrarlos nuevamente.
+
+Esto es especialmente importante porque MASTER puede ejecutar el mismo programa varias veces.
+
+21. NO SOBRESCRIBIR AUTOMÁTICAMENTE
+
+Un programa que crea/mueve/renombra archivos debe comprobar primero si el destino ya existe.
+
+Nunca hacer automáticamente:
+
+destination.unlink()
+source.rename(destination)
+
+sin autorización explícita de la lógica del programa.
+
+Preferiblemente:
+
+if destination.exists():
+    # resolver conflicto
+
+según las reglas específicas del programa.
+
+22. MASTER NO DEBE CONOCER LA LÓGICA DEL PROGRAMA
+
+Esta es una de las reglas más importantes.
+
+MASTER solamente necesita saber:
+
+¿Está corriendo?
+¿Está reportando progreso?
+¿Terminó?
+¿Terminó con error?
+¿El usuario lo detuvo?
+
+MASTER no debe saber:
+
+cómo hace OCR
+cómo encuentra matches
+cómo renombra
+cómo genera Excel
+cómo procesa PDFs
+cómo interpreta nombres
+
+Eso pertenece exclusivamente al programa.
+
+23. ESTRUCTURA RECOMENDADA
+
+Un programa nuevo debería tener aproximadamente esta arquitectura:
+
+import sys
+from pathlib import Path
+
+
+DRY_RUN = "--dry-run" in sys.argv
+
+
+def report_progress(percent):
+    percent = max(0, min(100, int(percent)))
+    print(f"MASTER_PROGRESS: {percent}", flush=True)
+
+
+def main():
+
+    folder = Path.cwd()
+
+    # --------------------------------
+    # 1. DISCOVER
+    # --------------------------------
+
+    files = list(folder.glob("*.pdf"))
+
+    report_progress(0)
+
+    total = len(files)
+
+    if total == 0:
+        print("No files found.", flush=True)
+        report_progress(100)
+        print("MASTER_STATUS: COMPLETE", flush=True)
+        return
+
+    # --------------------------------
+    # 2. PROCESS
+    # --------------------------------
+
+    for index, file in enumerate(files, start=1):
+
+        # lógica propia del programa
+        process_file(file, dry_run=DRY_RUN)
+
+        percent = int(index / total * 100)
+        report_progress(percent)
+
+    # --------------------------------
+    # 3. FINISH
+    # --------------------------------
+
+    report_progress(100)
+    print("MASTER_STATUS: COMPLETE", flush=True)
+
+    print()
+    print("TERMINADO", flush=True)
+
+
+def process_file(file, dry_run=False):
+
+    # lógica específica
+    pass
+
+
+if __name__ == "__main__":
+
+    try:
+        main()
+
+    except KeyboardInterrupt:
+        print("\nPROCESO CANCELADO POR EL USUARIO.", flush=True)
+        raise
+
+    except Exception as exc:
+        print(f"\nERROR: {exc}", flush=True)
+        raise
+
+Esto es una plantilla de compatibilidad, no una plantilla que obligue a todos los programas a tener esa lógica.
+
+24. REGLAS PARA EXCEPCIONES
+
+Si ocurre un error real:
+
+except Exception as exc:
+    print(f"ERROR: {exc}", flush=True)
+    raise
+
+No hacer:
+
+except Exception:
+    print("MASTER_STATUS: COMPLETE")
+
+Eso engañaría a MASTER.
+
+25. SI EL PROGRAMA TIENE VARIAS ETAPAS
+
+Puede reportar progreso por etapas.
+
+Por ejemplo:
+
+MASTER_PROGRESS: 10
+
+→ leyendo archivos
+
+MASTER_PROGRESS: 30
+
+→ OCR
+
+MASTER_PROGRESS: 70
+
+→ matching
+
+MASTER_PROGRESS: 90
+
+→ Excel
+
+MASTER_PROGRESS: 100
+MASTER_STATUS: COMPLETE
+
+No es necesario que todos los programas calculen exactamente el mismo tipo de progreso.
+
+26. EL PROGRAMA PUEDE REPORTAR SU PROPIO FORMATO
+
+MASTER ya tiene tolerancia para formatos como:
+
+MASTER_PROGRESS: 42
+42%
+Progress: 42%
+Processing: 42%
+42 / 100
+42 of 100
+Processed 420 of 1000
+
+Sin embargo, para programas nuevos, el formato oficial recomendado debe ser:
+
+MASTER_PROGRESS: XX
+
+porque elimina ambigüedad.
+
+27. REGLA PARA PROGRAMAS EXISTENTES
+
+Cuando se adapte un programa viejo a MASTER:
+
+NO hacer
+
+Reescribir su lógica completa solamente para añadir compatibilidad.
+
+Hacer
+
+Agregar una pequeña capa de compatibilidad:
+
++ --dry-run
++ MASTER_PROGRESS
++ MASTER_STATUS
++ flush=True
+
+y conservar:
+
+OCR
+matching
+Excel
+renaming
+file discovery
+business logic
+
+exactamente como estaban, salvo que el usuario haya solicitado cambiar esa lógica.
+
+28. CHECKLIST OBLIGATORIO ANTES DE INSTALAR UN SCRIPT EN MASTER
+
+Antes de poner un programa en _active_code, comprobar:
+
+Entorno
+ Usa Path.cwd()
+ No hace cd innecesario
+ No depende de una carpeta fija para el trabajo operacional
+MASTER
+ Acepta --dry-run
+ No modifica archivos en dry-run
+ Reporta progreso real cuando puede
+ Usa flush=True
+ Reporta MASTER_STATUS: COMPLETE
+ Reporta MASTER_PROGRESS: 100 al terminar correctamente
+Seguridad
+ No sobrescribe archivos accidentalmente
+ No vuelve a procesar archivos que ya cumplen las condiciones de "ya procesado"
+ Ctrl+C puede detener el proceso
+ Un error no se reporta como COMPLETE
+Independencia
+ No conoce los comandos internos de MASTER
+ No intenta lanzar MASTER
+ No modifica MASTER
+ No depende de que MASTER esté en Path.cwd()
+Funcionamiento directo
+ Funciona desde PowerShell directamente
+ Funciona desde MASTER
+ Funciona con --dry-run
+ Funciona desde cualquier WORKING PATH válido
+29. ESTÁNDAR OFICIAL EN UNA SOLA FRASE
+
+Si quieres una regla corta para pegar al principio de cada nuevo proyecto:
+
+"Este programa debe ejecutarse como programa Python independiente, utilizar Path.cwd() como WORKING PATH, aceptar --dry-run, reportar progreso mediante MASTER_PROGRESS: 0–100 cuando exista un progreso medible, emitir MASTER_STATUS: COMPLETE al finalizar correctamente, usar flush=True para las señales destinadas a MASTER, no cambiar el working directory, no controlar MASTER y no modificar su lógica interna."
+
+30. LO MÁS IMPORTANTE PARA NUESTRO SISTEMA
+
+Yo establecería estas 4 señales como protocolo oficial de C-ROOT MASTER:
+
+MASTER_PROGRESS: 0
+MASTER_PROGRESS: 37
+MASTER_PROGRESS: 82
+MASTER_PROGRESS: 100
+
+MASTER_STATUS: COMPLETE
+
+Con eso MASTER puede manejar todos los programas futuros de la misma manera, independientemente de si el programa es:
+
+OCR
+PDF
+Excel
+renombrador
+buscador
+databank
+OneDrive
+procesamiento de documentos
+otro programa completamente diferente.
+
+Y si un programa no puede calcular progreso, no se fuerza: MASTER usa su Activity Bar hasta que reciba:
+
+MASTER_STATUS: COMPLETE
+
+Ese sería el estándar que usaría de ahora en adelante para cualquier script nuevo que hagamos para tu MASTER.

@@ -1,0 +1,31 @@
+Traceback (most recent call last):
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\super notas\generador_notas_resultados_actualizado.pyw", line 3238, in main
+    NotesGeneratorApp(root)
+    ~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\super notas\generador_notas_resultados_actualizado.pyw", line 1413, in __init__
+    self._build_ui()
+    ~~~~~~~~~~~~~~^^
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\super notas\generador_notas_resultados_actualizado.pyw", line 1672, in _build_ui
+    self._build_generate_tab()
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\super notas\generador_notas_resultados_actualizado.pyw", line 1915, in _build_generate_tab
+    self.generate_button = self._button(
+                           ~~~~~~~~~~~~^
+        tab,
+        ^^^^
+    ...<3 lines>...
+        font=(FONT_FAMILY, 13, "bold"),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\super notas\generador_notas_resultados_actualizado.pyw", line 1534, in _button
+    return ctk.CTkButton(
+           ~~~~~~~~~~~~~^
+        parent,
+        ^^^^^^^
+    ...<11 lines>...
+        **kwargs,
+        ^^^^^^^^^
+    )
+    ^
+TypeError: customtkinter.windows.widgets.ctk_button.CTkButton() got multiple values for keyword argument 'height'

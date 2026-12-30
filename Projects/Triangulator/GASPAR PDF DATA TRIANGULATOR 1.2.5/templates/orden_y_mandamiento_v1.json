@@ -1,0 +1,1181 @@
+{
+  "name": "ORDEN Y MANDAMIENTO — V1",
+  "format_name": "ORDEN Y MANDAMIENTO",
+  "version": 6,
+  "source_script": "legacy_reference/OCR_orden_y_mandamiento_basico_V8_3_2_BANCA_FRASE.py",
+  "output_contract": {
+    "format": "xlsx",
+    "worksheet": "Resultados",
+    "comparison_worksheet_label": "NATIVE FORMAT",
+    "max_cell_characters": 500,
+    "styles": {
+      "header_fill": "1F4E78",
+      "header_font": "FFFFFF",
+      "not_detected_fill": "FCE4D6",
+      "detected_fill": "E2F0D9",
+      "freeze_panes": "A2",
+      "auto_filter": true,
+      "max_column_width": 42
+    },
+    "columns": [
+      "Disponible",
+      "NUMERO SUPERIOR 1",
+      "NUMERO SUPERIOR 2",
+      "NUMERO CONTROL",
+      "DIAS",
+      "TIPO DOCUMENTO",
+      "CASO CIVIL",
+      "DEMANDADO",
+      "MUNICIPIO",
+      "PATRONO",
+      "CRIM",
+      "BANCA",
+      "CONGELACION",
+      "HACIENDA",
+      "AAA",
+      "LUMA",
+      "TRABAJO",
+      "DTOP",
+      "Filename",
+      "Estado",
+      "Intentos OCR",
+      "Diagnóstico"
+    ],
+    "column_metadata": {
+      "Disponible": {
+        "position": 1,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": true
+      },
+      "NUMERO SUPERIOR 1": {
+        "position": 2,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": true
+      },
+      "NUMERO SUPERIOR 2": {
+        "position": 3,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": true
+      },
+      "NUMERO CONTROL": {
+        "position": 4,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": true
+      },
+      "DIAS": {
+        "position": 5,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": true
+      },
+      "TIPO DOCUMENTO": {
+        "position": 6,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": true
+      },
+      "CASO CIVIL": {
+        "position": 7,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": true
+      },
+      "DEMANDADO": {
+        "position": 8,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": true
+      },
+      "MUNICIPIO": {
+        "position": 9,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": true
+      },
+      "PATRONO": {
+        "position": 10,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": false
+      },
+      "CRIM": {
+        "position": 11,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": false
+      },
+      "BANCA": {
+        "position": 12,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": false
+      },
+      "CONGELACION": {
+        "position": 13,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": false
+      },
+      "HACIENDA": {
+        "position": 14,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": false
+      },
+      "AAA": {
+        "position": 15,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": false
+      },
+      "LUMA": {
+        "position": 16,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": false
+      },
+      "TRABAJO": {
+        "position": 17,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": false
+      },
+      "DTOP": {
+        "position": 18,
+        "type": "string",
+        "source": "extraction",
+        "allow_empty": false
+      },
+      "Filename": {
+        "position": 19,
+        "type": "string",
+        "source": "metadata",
+        "allow_empty": false,
+        "default": "PDF_BASENAME"
+      },
+      "Estado": {
+        "position": 20,
+        "type": "string",
+        "source": "diagnostic",
+        "allow_empty": true,
+        "default": ""
+      },
+      "Intentos OCR": {
+        "position": 21,
+        "type": "integer",
+        "source": "diagnostic",
+        "allow_empty": true,
+        "default": 0
+      },
+      "Diagnóstico": {
+        "position": 22,
+        "type": "string",
+        "source": "diagnostic",
+        "allow_empty": true,
+        "default": ""
+      }
+    },
+    "legacy_source": {
+      "file": "legacy_reference/OCR_orden_y_mandamiento_basico_V8_3_2_BANCA_FRASE.py",
+      "master_columns": "MASTER_HEADERS",
+      "accepted_columns": "EXCEL_HEADERS",
+      "worksheet": "Resultados",
+      "mandatory_no_detection": "NO DETECTADO",
+      "mandatory_fields": [
+        "PATRONO",
+        "CRIM",
+        "BANCA",
+        "CONGELACION",
+        "HACIENDA",
+        "AAA",
+        "LUMA",
+        "TRABAJO",
+        "DTOP"
+      ],
+      "accepted_columns_list": [
+        "Disponible",
+        "NUMERO SUPERIOR 1",
+        "NUMERO SUPERIOR 2",
+        "NUMERO CONTROL",
+        "DIAS",
+        "TIPO DOCUMENTO",
+        "CASO CIVIL",
+        "DEMANDADO",
+        "MUNICIPIO",
+        "PATRONO",
+        "CRIM",
+        "BANCA",
+        "CONGELACION",
+        "HACIENDA",
+        "AAA",
+        "LUMA",
+        "TRABAJO",
+        "DTOP",
+        "Filename"
+      ],
+      "master_filename": "OCR_PDF_MAESTRO - {root}.xlsx",
+      "accepted_filename": "OCR_PDF_ACEPTADOS_YYYYMMDD_HHMMSS - {root}.xlsx",
+      "failure_filename": "OCR_PDF_FALLOS_YYYYMMDD_HHMMSS - {root}.xlsx",
+      "failure_csv_suffix": ".csv"
+    }
+  },
+  "field_metadata": {
+    "orden_mandamiento.disponible": {
+      "extraction_type": "CONDITION",
+      "priority": 100,
+      "validation_pattern": "^(SI|NO)$",
+      "migration_status": "MIGRATED",
+      "validation_status": "VALIDATED",
+      "provenance": "V8.3.2 process_pdf: case number plus validate_tribunal"
+    },
+    "orden_mandamiento.numero_superior_1": {
+      "extraction_type": "HEADER_NUMBER",
+      "priority": 100,
+      "validation_pattern": "^\\d{5,12}$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_superior_numbers: first independent header candidate"
+    },
+    "orden_mandamiento.numero_superior_2": {
+      "extraction_type": "HEADER_NUMBER",
+      "priority": 90,
+      "validation_pattern": "^\\d{5,12}$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_superior_numbers: second unique header candidate"
+    },
+    "orden_mandamiento.numero_control": {
+      "extraction_type": "ORDERED_REGEX",
+      "priority": 100,
+      "validation_pattern": "^[A-Z0-9-]{5,25}$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_control_number"
+    },
+    "orden_mandamiento.dias": {
+      "extraction_type": "ORDERED_REGEX",
+      "priority": 100,
+      "validation_pattern": "^\\d{1,3}$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_days"
+    },
+    "orden_mandamiento.tipo_documento": {
+      "extraction_type": "PRIORITIZED_TITLE",
+      "priority": 100,
+      "validation_pattern": "^(RESOLUCION|MANDAMIENTO|ORDEN)$",
+      "migration_status": "MIGRATED",
+      "validation_status": "VALIDATED",
+      "provenance": "V8.3.2 extract_document_type"
+    },
+    "orden_mandamiento.caso_civil": {
+      "extraction_type": "LABELED_AND_FRAGMENTED_CASE",
+      "priority": 100,
+      "validation_pattern": "^[A-Z]{1,8}-?\\d{4}-?\\d{2,8}$",
+      "migration_status": "MIGRATED",
+      "validation_status": "VALIDATED",
+      "provenance": "V8.3.2 extract_civil_case and CASE_PATTERNS"
+    },
+    "orden_mandamiento.demandado": {
+      "extraction_type": "CONTEXTUAL_NEAR_LABEL",
+      "priority": 100,
+      "validation_pattern": "^(?=.{1,100}$)(?!.*\\d)(?=.*[A-ZÁÉÍÓÚÜÑ]{2,}).+$",
+      "migration_status": "MIGRATED",
+      "validation_status": "VALIDATED",
+      "provenance": "V8.3.2 extract_debtor and _clean_defendant_candidate"
+    },
+    "orden_mandamiento.municipio": {
+      "extraction_type": "ORDERED_LEXICON",
+      "priority": 100,
+      "validation_pattern": "^[A-ZÁÉÍÓÚÜÑ ]+$",
+      "migration_status": "MIGRATED",
+      "validation_status": "VALIDATED",
+      "provenance": "V8.3.2 extract_municipality and PUERTO_RICO_MUNICIPALITIES"
+    },
+    "orden_mandamiento.patrono": {
+      "extraction_type": "ORDERED_ENTITY",
+      "priority": 100,
+      "validation_pattern": "^SI$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_ordered_entities[PATRONO]"
+    },
+    "orden_mandamiento.crim": {
+      "extraction_type": "ORDERED_ENTITY",
+      "priority": 100,
+      "validation_pattern": "^SI$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_ordered_entities[CRIM]"
+    },
+    "orden_mandamiento.banca": {
+      "extraction_type": "ORDERED_ENTITY",
+      "priority": 100,
+      "validation_pattern": "^SI$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_ordered_entities[BANCA]"
+    },
+    "orden_mandamiento.congelacion": {
+      "extraction_type": "CONTEXTUAL_SEGMENT_AND_FIELD_FALLBACK",
+      "priority": 100,
+      "validation_pattern": "^\\d{1,3}$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_ordered_entities[CONGELACION] and DIAS fallback"
+    },
+    "orden_mandamiento.hacienda": {
+      "extraction_type": "ORDERED_ENTITY",
+      "priority": 100,
+      "validation_pattern": "^SI$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_ordered_entities[HACIENDA]"
+    },
+    "orden_mandamiento.aaa": {
+      "extraction_type": "ORDERED_ENTITY",
+      "priority": 100,
+      "validation_pattern": "^SI$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_ordered_entities[AAA]"
+    },
+    "orden_mandamiento.luma": {
+      "extraction_type": "ORDERED_ENTITY",
+      "priority": 100,
+      "validation_pattern": "^SI$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_ordered_entities[LUMA]"
+    },
+    "orden_mandamiento.trabajo": {
+      "extraction_type": "ORDERED_ENTITY",
+      "priority": 100,
+      "validation_pattern": "^SI$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_ordered_entities[TRABAJO]"
+    },
+    "orden_mandamiento.dtop": {
+      "extraction_type": "ORDERED_ENTITY",
+      "priority": 100,
+      "validation_pattern": "^SI$",
+      "migration_status": "MIGRATED",
+      "validation_status": "PENDING",
+      "provenance": "V8.3.2 extract_ordered_entities[DTOP]"
+    }
+  },
+  "ocr_config": {
+    "languages": "spa+eng",
+    "dpi": 250,
+    "psms": [
+      6,
+      4,
+      11,
+      3
+    ],
+    "native_threshold": 35,
+    "head_pages": 3,
+    "full_page_recovery": false,
+    "minimum_ocr_characters": 35,
+    "fallback_until_minimum": true,
+    "defer_ocr_until_recovery": true,
+    "preprocessing": "V8.3.2",
+    "recovery_plan": {
+      "required_fields": [
+        "CASO CIVIL",
+        "TIPO DOCUMENTO"
+      ],
+      "entity_fields": [
+        "PATRONO",
+        "CRIM",
+        "BANCA",
+        "CONGELACION",
+        "HACIENDA",
+        "AAA",
+        "LUMA",
+        "TRABAJO",
+        "DTOP"
+      ],
+      "case_type_page_limit": 2,
+      "case_type_psms": [
+        6,
+        4,
+        11,
+        3
+      ],
+      "entity_full_scan_psm": 6,
+      "entity_page_limit": 3,
+      "entity_alternative_psms": [
+        4,
+        11,
+        3
+      ]
+    }
+  },
+  "fields": [
+    {
+      "name": "Disponible",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [
+          "CASO CIVIL"
+        ],
+        "steps": [
+          {
+            "kind": "condition",
+            "when": {
+              "all": [
+                {
+                  "field": "CASO CIVIL",
+                  "nonempty": true
+                },
+                {
+                  "regex": "TRIBUNAL DE (?:PRIMERA INSTANCIA|APELACIONES)|TRIBUNAL SUPREMO"
+                }
+              ]
+            },
+            "value": "SI"
+          }
+        ],
+        "default": "NO"
+      },
+      "field_id": "orden_mandamiento.disponible",
+      "output": {
+        "enabled": true,
+        "position": 1,
+        "type": "string",
+        "source": "extraction",
+        "required": true,
+        "allow_empty": true,
+        "default": "NO",
+        "not_detected": "NO"
+      }
+    },
+    {
+      "name": "NUMERO SUPERIOR 1",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [
+          "CASO CIVIL"
+        ],
+        "steps": [
+          {
+            "kind": "header_numbers",
+            "index": 0,
+            "header_lines": 35,
+            "search_lines": 8,
+            "candidate_lines": 8,
+            "pattern": "\\d{5,12}",
+            "stop": [
+              "ESTADO LIBRE ASOCIADO",
+              "TRIBUNAL DE PRIMERA INSTANCIA",
+              "TRIBUNAL DE APELACIONES",
+              "TRIBUNAL SUPREMO",
+              "CENTRO JUDICIAL",
+              "SALA SUPERIOR",
+              "SALA MUNICIPAL"
+            ],
+            "exclude_field": "CASO CIVIL"
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.numero_superior_1",
+      "output": {
+        "enabled": true,
+        "position": 2,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": true,
+        "default": ""
+      }
+    },
+    {
+      "name": "NUMERO SUPERIOR 2",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [
+          "CASO CIVIL"
+        ],
+        "steps": [
+          {
+            "kind": "header_numbers",
+            "index": 1,
+            "header_lines": 35,
+            "search_lines": 8,
+            "pattern": "\\d{5,12}",
+            "stop": [
+              "ESTADO LIBRE ASOCIADO",
+              "TRIBUNAL DE PRIMERA INSTANCIA",
+              "TRIBUNAL DE APELACIONES",
+              "TRIBUNAL SUPREMO",
+              "CENTRO JUDICIAL",
+              "SALA SUPERIOR",
+              "SALA MUNICIPAL"
+            ],
+            "exclude_field": "CASO CIVIL"
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.numero_superior_2",
+      "output": {
+        "enabled": true,
+        "position": 3,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": true,
+        "default": ""
+      }
+    },
+    {
+      "name": "NUMERO CONTROL",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "regex",
+            "patterns": [
+              "(?:NUMERO\\s+DE\\s+CONTROL|NUM\\.\\s*CONTROL|CONTROL\\s+NUM)\\s*[:#.-]?\\s*([A-Z0-9-]{5,25})",
+              "\\bCONTROL\\s*[:#]\\s*([A-Z0-9-]{5,25})"
+            ],
+            "group": 1
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.numero_control",
+      "output": {
+        "enabled": true,
+        "position": 4,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": true,
+        "default": ""
+      }
+    },
+    {
+      "name": "DIAS",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "regex",
+            "patterns": [
+              "\\b(\\d{1,3})\\s+DIAS?\\b",
+              "\\bPLAZO\\s+(?:DE\\s+)?(\\d{1,3})\\s+DIAS?\\b",
+              "\\bDENTRO\\s+DE\\s+(\\d{1,3})\\s+DIAS?\\b",
+              "\\b(?:POR|DURANTE)\\s+(?:LOS?\\s+)?(?:PROXIMOS?\\s+)?(\\d{1,3})\\s+DIAS?\\b"
+            ],
+            "group": 1
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.dias",
+      "output": {
+        "enabled": true,
+        "position": 5,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": true,
+        "default": ""
+      }
+    },
+    {
+      "name": "TIPO DOCUMENTO",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "regex",
+            "patterns": [
+              "\\bRESOLUCION\\s+(?:Y|&)\\s+ORD\\w*\\b"
+            ],
+            "value": "RESOLUCION",
+            "lines": 100
+          },
+          {
+            "kind": "regex",
+            "patterns": [
+              "^[\\W_]*MANDAMIENTO[\\W_]*$"
+            ],
+            "value": "MANDAMIENTO",
+            "lines": 100
+          },
+          {
+            "kind": "regex",
+            "patterns": [
+              "^[\\W_]*ORDEN[\\W_]*$"
+            ],
+            "value": "ORDEN",
+            "lines": 100
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.tipo_documento",
+      "output": {
+        "enabled": true,
+        "position": 6,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": true,
+        "default": ""
+      }
+    },
+    {
+      "name": "CASO CIVIL",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "ocr_config": {
+          "languages": "spa+eng",
+          "dpi": 250,
+          "psms": [
+            6,
+            4,
+            11,
+            3
+          ],
+          "native_threshold": 35,
+          "head_pages": 3,
+          "full_page_recovery": true
+        },
+        "steps": [
+          {
+            "kind": "fragmented_case",
+            "prefix_patterns": [
+              "(?:CIVIL\\s+NUM|CASO\\s+NUM|NUMERO\\s+DE\\s+CASO)\\s*[:#.-]?\\s*([A-Z]{1,8}\\s*\\d{4}\\s*[-–]?\\s*\\d{1,2})",
+              "\\b([A-Z]{2,8}\\s*\\d{4}\\s*[-–]?\\s*\\d{1,2})\\b"
+            ],
+            "prefix_group": 1,
+            "complete_patterns": [
+              "(?:CIVIL\\s+NUM|CASO\\s+NUM|NUMERO\\s+DE\\s+CASO)\\s*[:#.-]?\\s*([A-Z]{1,8}\\s*\\d{4}\\s*[-–]?\\s*\\d{3,8})",
+              "\\b([A-Z]{2,8}\\s*\\d{4}\\s*[-–]?\\s*\\d{3,8})\\b"
+            ],
+            "group": 1
+          },
+          {
+            "kind": "regex",
+            "patterns": [
+              "(?:CIVIL\\s+NUM|CASO\\s+NUM|NUMERO\\s+DE\\s+CASO)\\s*[:#.-]?\\s*([A-Z]{1,8}\\s*\\d{4}\\s*[-–]?\\s*\\d{3,8})",
+              "(?:CIVIL\\s+NUM|CASO\\s+NUM|NUMERO\\s+DE\\s+CASO)\\s*[:#.-]?\\s*([A-Z]{1,8}\\s*[-–]\\s*\\d{4}\\s*[-–]\\s*\\d{2,8})",
+              "\\b([A-Z]{2,8}\\s*\\d{4}\\s*[-–]?\\s*\\d{3,8})\\b",
+              "\\b([A-Z]{2,8}\\s*[-–]\\s*\\d{4}\\s*[-–]\\s*\\d{2,8})\\b"
+            ],
+            "group": 1,
+            "transform": "COMPACT"
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.caso_civil",
+      "output": {
+        "enabled": true,
+        "position": 7,
+        "type": "string",
+        "source": "extraction",
+        "required": true,
+        "allow_empty": true,
+        "default": ""
+      }
+    },
+    {
+      "name": "DEMANDADO",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "near_label",
+            "label": "\\b(?:PARTE\\s+DEMANDAD[AO]|DEMANDAD[AO])\\b",
+            "fallback": "^VS\\.?$|^V\\.?$",
+            "before": 5,
+            "after": 3,
+            "fallback_after": 4,
+            "strip_suffix": "\\b(?:VS\\.?|V\\.?)\\s*$",
+            "cut": "\\b(?:SOBRE|PARTE\\s+DEMANDAD[AO]|DEMANDAD[AO]|PARTE\\s+DEMANDANTE)\\b",
+            "excluded": [
+              "ESTADO LIBRE ASOCIADO",
+              "TRIBUNAL DE PRIMERA INSTANCIA",
+              "TRIBUNAL DE APELACIONES",
+              "TRIBUNAL SUPREMO",
+              "CENTRO JUDICIAL",
+              "SALA SUPERIOR",
+              "SALA MUNICIPAL",
+              "CIVIL NUM",
+              "CIVIL NUMERO",
+              "CASO CIVIL",
+              "NUMERO DE CASO",
+              "MIDLAND CREDIT MANAGEMENT",
+              "MIDLAND FUNDING",
+              "COBRO DE DINERO",
+              "PARTE DEMANDANTE",
+              "RESOLUCION Y ORDEN",
+              "ORDEN",
+              "MANDAMIENTO"
+            ],
+            "pattern": "(?=.{1,100}$)(?!.*\\d)(?=.*[A-ZÁÉÍÓÚÜÑ]{2,}).+",
+            "min_words": 2,
+            "max_words": 8,
+            "transform": "SOURCE_CLEAN"
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.demandado",
+      "output": {
+        "enabled": true,
+        "position": 8,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": true,
+        "default": ""
+      }
+    },
+    {
+      "name": "MUNICIPIO",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "lexicon",
+            "values": [
+              "ADJUNTAS",
+              "AGUADA",
+              "AGUADILLA",
+              "AGUAS BUENAS",
+              "AIBONITO",
+              "ANASCO",
+              "ARECIBO",
+              "ARROYO",
+              "BARCELONETA",
+              "BARRANQUITAS",
+              "BAYAMON",
+              "CABO ROJO",
+              "CAGUAS",
+              "CAMUY",
+              "CANOVANAS",
+              "CAROLINA",
+              "CATANO",
+              "CAYEY",
+              "CEIBA",
+              "CIALES",
+              "CIDRA",
+              "COAMO",
+              "COMERIO",
+              "COROZAL",
+              "CULEBRA",
+              "DORADO",
+              "FAJARDO",
+              "FLORIDA",
+              "GUANICA",
+              "GUAYAMA",
+              "GUAYANILLA",
+              "GUAYNABO",
+              "GURABO",
+              "HATILLO",
+              "HORMIGUEROS",
+              "HUMACAO",
+              "ISABELA",
+              "JAYUYA",
+              "JUANA DIAZ",
+              "JUNCOS",
+              "LAJAS",
+              "LARES",
+              "LAS MARIAS",
+              "LAS PIEDRAS",
+              "LOIZA",
+              "LUQUILLO",
+              "MANATI",
+              "MARICAO",
+              "MAUNABO",
+              "MAYAGUEZ",
+              "MOCA",
+              "MOROVIS",
+              "NAGUABO",
+              "NARANJITO",
+              "OROCOVIS",
+              "PATILLAS",
+              "PENUELAS",
+              "PONCE",
+              "QUEBRADILLAS",
+              "RINCON",
+              "RIO GRANDE",
+              "SABANA GRANDE",
+              "SALINAS",
+              "SAN GERMAN",
+              "SAN JUAN",
+              "SAN LORENZO",
+              "SAN SEBASTIAN",
+              "SANTA ISABEL",
+              "TOA ALTA",
+              "TOA BAJA",
+              "TRUJILLO ALTO",
+              "UTUADO",
+              "VEGA ALTA",
+              "VEGA BAJA",
+              "VIEQUES",
+              "VILLALBA",
+              "YABUCOA",
+              "YAUCO"
+            ],
+            "marker": "SALA|CENTRO JUDICIAL|TRIBUNAL",
+            "lines": 40,
+            "fallback_lines": 25,
+            "transform": "TITLE"
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.municipio",
+      "output": {
+        "enabled": true,
+        "position": 9,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": true,
+        "default": ""
+      }
+    },
+    {
+      "name": "PATRONO",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "regex",
+            "patterns": [
+              "\\bUNA\\s+CUARTA\\s+PARTE\\s+DE\\s+CUALQUIER\\s+INGRESO\\b",
+              "\\bSE\\s+ORDENA\\s+(?:AL|A\\s+LOS?)\\s+(?:PATRONO|EMPLEADOR)(?:S)?\\b",
+              "\\bRETENCION(?:ES)?\\s+(?:DE|AL)\\s+(?:SALARIO|SUELDO|INGRESO)\\b"
+            ],
+            "value": "SI",
+            "flatten": true
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.patrono",
+      "output": {
+        "enabled": true,
+        "position": 10,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": false,
+        "default": "",
+        "not_detected": "NO DETECTADO",
+        "positive_value": "SI"
+      }
+    },
+    {
+      "name": "CRIM",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "regex",
+            "patterns": [
+              "\\bSE\\s+ORDENA\\s+A\\s+LAS?\\s+OFICINAS\\s+DE\\s+CENTRO\\s+DE\\s+RECAUDACIONES\\s+DE\\s+INGRESOS\\s+MUNICIPALES\\b",
+              "\\bCENTRO\\s+DE\\s+RECAUDACIONES\\s+DE\\s+INGRESOS\\s+MUNICIPALES\\b",
+              "\\bCRIM\\b",
+              "\\bCENTRO\\s+DE\\s+RECAUDACION(?:ES)?\\s+DE\\s+INGRESOS\\s+MUNICIPALES\\b"
+            ],
+            "value": "SI",
+            "flatten": true
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.crim",
+      "output": {
+        "enabled": true,
+        "position": 11,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": false,
+        "default": "",
+        "not_detected": "NO DETECTADO",
+        "positive_value": "SI"
+      }
+    },
+    {
+      "name": "BANCA",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "regex",
+            "patterns": [
+              "\\bSE\\s+ORDENA\\s*,?\\s*(?:ADEMAS\\s*,?\\s*)?A\\s+LAS?\\s+INSTITUCIONES\\s+BANCARIAS\\b",
+              "\\bSE\\s+ORDENA\\s+ADEMAS\\s+A\\s+LA\\s+ENTIDAD\\s+BANCARIA\\b",
+              "\\bINSTITUCIONES\\s+BANCARIAS\\s+Y/?O\\s+COOPERATIVAS\\b",
+              "\\b(?:BANCOS?|COOPERATIVAS)\\s+(?:Y/?O\\s+)?(?:OTRAS?\\s+)?INSTITUCIONES\\s+FINANCIERAS\\b",
+              "\\bENTIDADES?\\s+FINANCIERAS\\b"
+            ],
+            "value": "SI",
+            "flatten": true
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.banca",
+      "output": {
+        "enabled": true,
+        "position": 12,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": false,
+        "default": "",
+        "not_detected": "NO DETECTADO",
+        "positive_value": "SI"
+      }
+    },
+    {
+      "name": "CONGELACION",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [
+          "BANCA",
+          "DIAS"
+        ],
+        "steps": [
+          {
+            "kind": "segment_regex",
+            "start": [
+              "\\bSE\\s+ORDENA\\s*,?\\s*(?:ADEMAS\\s*,?\\s*)?A\\s+LAS?\\s+INSTITUCIONES\\s+BANCARIAS\\b",
+              "\\bINSTITUCIONES\\s+BANCARIAS\\s+Y/?O\\s+COOPERATIVAS\\b"
+            ],
+            "stop": "\\bSE\\s+ORDENA\\b",
+            "skip": 12,
+            "max_chars": 1800,
+            "patterns": [
+              "\\b(?:DURANTE\\s+LOS?\\s+PROXIMOS?\\s+)?(?:[A-Z]+\\s+){0,3}(\\d{1,3})\\s+DIAS?\\b"
+            ],
+            "group": 1,
+            "word_values": {
+              "CINCO": 5,
+              "DIEZ": 10,
+              "QUINCE": 15,
+              "VEINTE": 20,
+              "TREINTA": 30,
+              "CUARENTA": 40,
+              "CINCUENTA": 50,
+              "SESENTA": 60,
+              "SETENTA": 70,
+              "OCHENTA": 80,
+              "NOVENTA": 90,
+              "CIEN": 100,
+              "CIENTO VEINTE": 120
+            }
+          },
+          {
+            "kind": "field",
+            "field": "DIAS",
+            "when": {
+              "field": "BANCA",
+              "equals": "SI"
+            }
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.congelacion",
+      "output": {
+        "enabled": true,
+        "position": 13,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": false,
+        "default": "",
+        "not_detected": "NO DETECTADO"
+      }
+    },
+    {
+      "name": "HACIENDA",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "regex",
+            "patterns": [
+              "\\bSE\\s+ORDENA\\s+AL\\s+DEPARTAMENTO\\s+DE\\s+HACIENDA\\b",
+              "\\bDEPARTAMENTO\\s+DE\\s+HACIENDA\\b"
+            ],
+            "value": "SI",
+            "flatten": true
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.hacienda",
+      "output": {
+        "enabled": true,
+        "position": 14,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": false,
+        "default": "",
+        "not_detected": "NO DETECTADO",
+        "positive_value": "SI"
+      }
+    },
+    {
+      "name": "AAA",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "regex",
+            "patterns": [
+              "\\bSE\\s+ORDENA\\s+A\\s+LA\\s+AUTORIDAD\\s+DE\\s+ACUEDUCTOS\\s+Y\\s+ALCANTARILLADOS\\b",
+              "\\bAUTORIDAD\\s+DE\\s+ACUEDUCTOS\\s+Y\\s+ALCANTARILLADOS\\b"
+            ],
+            "value": "SI",
+            "flatten": true
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.aaa",
+      "output": {
+        "enabled": true,
+        "position": 15,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": false,
+        "default": "",
+        "not_detected": "NO DETECTADO",
+        "positive_value": "SI"
+      }
+    },
+    {
+      "name": "LUMA",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "regex",
+            "patterns": [
+              "\\bLUMA\\s*(?:ENERGY)?\\b",
+              "\\bAUTORIDAD\\s+DE\\s+ENERGIA\\s+ELECTRICA\\b",
+              "\\bAEE\\b"
+            ],
+            "value": "SI",
+            "flatten": true
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.luma",
+      "output": {
+        "enabled": true,
+        "position": 16,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": false,
+        "default": "",
+        "not_detected": "NO DETECTADO",
+        "positive_value": "SI"
+      }
+    },
+    {
+      "name": "TRABAJO",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "regex",
+            "patterns": [
+              "\\bSE\\s+ORDENA\\s+AL\\s+DEPARTAMENTO\\s+(?:DEL?\\s+)?TRABAJO\\s+Y\\s+RECURSOS\\s+HUMANOS?\\b",
+              "\\bDEPARTAMENTO\\s+(?:DEL?\\s+)?TRABAJO\\s+Y\\s+RECURSOS\\s+HUMANOS?\\b"
+            ],
+            "value": "SI",
+            "flatten": true
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.trabajo",
+      "output": {
+        "enabled": true,
+        "position": 17,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": false,
+        "default": "",
+        "not_detected": "NO DETECTADO",
+        "positive_value": "SI"
+      }
+    },
+    {
+      "name": "DTOP",
+      "config": {
+        "normalization": "FOLD_UPPER",
+        "depends_on": [],
+        "steps": [
+          {
+            "kind": "regex",
+            "patterns": [
+              "\\bSE\\s+ORDENA\\s+AL\\s+DEPARTAMENTO\\s+DE\\s+TRANSPORTACION\\s+Y\\s+OBRAS\\s+PUBLICAS\\b",
+              "\\bDEPARTAMENTO\\s+DE\\s+TRANSPORTACION\\s+Y\\s+OBRAS\\s+PUBLICAS\\b",
+              "\\bTRANSPORTACION\\s+Y\\s+OBRAS\\s+PUBLICAS\\b"
+            ],
+            "value": "SI",
+            "flatten": true
+          }
+        ],
+        "default": ""
+      },
+      "field_id": "orden_mandamiento.dtop",
+      "output": {
+        "enabled": true,
+        "position": 18,
+        "type": "string",
+        "source": "extraction",
+        "required": false,
+        "allow_empty": false,
+        "default": "",
+        "not_detected": "NO DETECTADO",
+        "positive_value": "SI"
+      }
+    }
+  ],
+  "schema_version": "1.0.0",
+  "format_id": "orden_y_mandamiento_v1",
+  "description": "Formato declarativo NATIVE para ordenes y mandamientos, migrado desde V8.3.2.",
+  "status": "ACTIVE",
+  "document_type": "ORDEN Y MANDAMIENTO"
+}

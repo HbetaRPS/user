@@ -1,0 +1,329 @@
+============================================================
+GASPAR DISCOVERY - REDUCED REPORT
+SOURCE: gaspar_discovery_generando\discovery_report.json
+============================================================
+
+[GLOBAL METADATA]
+generated: "2026-12-04T09:33:57.408723"
+python: "3.13.15 (tags/v3.13.15:4061bc4, Aug  5 2026, 13:05:39) [MSC v.1944 64 bit (AMD64)]"
+processes: [{"pid":13216,"name":"ChatGPT.exe","ppid":11652,"path":"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe"},{"pid":14020,"name":"ChatGPT.exe","ppid":13216,"path":"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe"},{"pid":2024,"name":"ChatGPT.exe","ppid":14020,"path":"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe"},{"pid":21748,"name":"ChatGPT.exe","ppid":13216,"path":"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe"},{"pid":2668,"name":"ChatGPT.exe","ppid":13216,"path":"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe"},{"pid":21584,"name":"ChatGPT.exe","ppid":13216,"path":"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe"},{"pid":22176,"name":"ChatGPT.exe","ppid":13216,"path":"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe"},{"pid":4480,"name":"ChatGPT.exe","ppid":13216,"path":"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe"},{"pid":21436,"name":"ChatGPT.exe","ppid":13216,"path":"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe"},{"pid":17280,"name":"ChatGPT.exe","ppid":13216,"path":"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe"},{"pid":22064,"name":"ChatGPT.exe","ppid":13216,"path":"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe"},{"pid":20800,"name":"ChatGPT.exe","ppid":13216,"path":"C:\\Program Files\\WindowsApps\\OpenAI.Cod...
+windows: [{"hwnd":265454,"pid":13216,"title":"ChatGPT","class":"Chrome_WidgetWin_1","visible":true,"minimized":false,"maximized":false,"rect":[-956,0,0,1080],"size":[956,1080]},{"hwnd":593066,"pid":13216,"title":"ChatGPT","class":"Chrome_WidgetWin_1","visible":true,"minimized":false,"maximized":true,"rect":[-1920,0,0,1032],"size":[1920,1032]},{"hwnd":984060,"pid":13216,"title":"","class":"Chrome_WidgetWin_0","visible":false,"minimized":false,"maximized":false,"rect":[0,0,0,0],"size":[0,0]},{"hwnd":199894,"pid":21748,"title":"","class":"Chrome_WidgetWin_0","visible":false,"minimized":false,"maximized":false,"rect":[0,0,0,0],"size":[0,0]},{"hwnd":200014,"pid":21748,"title":"","class":"Chrome_WidgetWin_0","visible":false,"minimized":false,"maximized":false,"rect":[0,0,0,0],"size":[0,0]},{"hwnd":331018,"pid":13216,"title":"","class":"OwlElectron_NotifyIconHostWindow","visible":false,"minimized":false,"maximized":false,"rect":[0,0,0,0],"size":[0,0]},{"hwnd":592338,"pid":13216,"title":"","class":"Base_PowerMessageWindow","visible":false,"minimized":false,"maximized":false,"rect":[0,0,0,0],"size":[0,0]},{"hwnd":593068,"pid":13216,"title":"","class":"Chrome_WidgetWin_0","visible":false,"minimized":false,"maximized":false,"rect":[52,52,1492,805],"size":[1440,753]},{"hwnd":854458,"pid":2024,"title":"","class":"crashpad_SessionEndWatcher","visible":false,"minimized":false,"maximized":false,"rect":[0,0,136,39],"size":[136,39]},{"hwnd":1576280,"pid":14020,"title":"","class":"crashpad_SessionEndWatcher","visible":false,"minimized":false,"maximized":false,"rect":[0,0,136,39],"size":[136,39]},{"hwnd":526784,"pid":13216,"title":"MSCTFIME UI","class":"MSCTFIME UI","visible":false,"minimized":false,"maximized":false,"rect":[0,0,0,0],"size":[0,0]},{"hwnd":265470,"pid":13216,"title":"Default IME","c...
+foreground_hwnd_before: 2362048
+activation: null
+uia_error: null
+uia_truncated: false
+uia_nodes_with_hidden_children_at_depth_limit: 0
+uia_node_count: 1358
+candidates: {"composer":[8,337,539,831,1323],"send_button":[],"stop_button":[],"busy_indicator":[304,1177,1251,1273,1274],"text_readable":[307,322,323,325,327,331,338,339,340,342,343,355,364,368,370,374,376,393,395,411,413,422,424,426,427],"conversation_area":[]}
+
+[RELEVANT UIA NODES]
+TOTAL MATCHES: 1358
+
+SCORE: 57
+ARRAY: $.uia_nodes
+POSITION: 1160
+NODE: {"depth":15,"control_type":"DataItem","name":"stop_button y busy_indicator salieron vacíos, porque no había nada generándose.","automation_id":"","class_name":"TableCell-WcsygL","rect":[-683,1166,-406,1233],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 55
+ARRAY: $.uia_nodes
+POSITION: 1170
+NODE: {"depth":13,"control_type":"ListItem","name":"Aparece un texto \"Response complete\" dentro de una región StatusBar oculta, en los nodos 638 y 640. Podría servir como señal de fin de respuesta, pero hoy no pasa de hipótesis: queda por ver si aparece y desaparece durante una generación.","automation_id":"","class_name":"ListItem-ncLgmg","rect":[-866,1460,-406,1553],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 55
+ARRAY: $.uia_nodes
+POSITION: 1218
+NODE: {"depth":13,"control_type":"ListItem","name":"StatusBar: los nodos 638 y 640 presentan el texto Response complete. Es una hipótesis interesante para detectar finalización.","automation_id":"","class_name":"Item-EWTmaR","rect":[-1095,1461,-390,1509],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 48
+ARRAY: $.uia_nodes
+POSITION: 923
+NODE: {"depth":15,"control_type":"ListItem","name":"Botón SEND MESSAGE.","automation_id":"","class_name":"","rect":[-1087,-3124,-406,-3100],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 48
+ARRAY: $.uia_nodes
+POSITION: 924
+NODE: {"depth":16,"control_type":"Text","name":"Botón SEND MESSAGE.","automation_id":"","class_name":"","rect":[-1087,-3123,-943,-3103],"patterns":{"Value":false,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 48
+ARRAY: $.uia_nodes
+POSITION: 1144
+NODE: {"depth":15,"control_type":"DataItem","name":"Nodo 315: tipo Edit, nombre \"Ask ChatGPT\", clase ProseMirror. Expone Value y Text, y los nodos de texto hijos mostraron mi borrador. Escribir sigue sin probarse.","automation_id":"","class_name":"TableCell-WcsygL SingleChildTableCell-Sv7jTC","rect":[-683,704,-406,814],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 48
+ARRAY: $.uia_nodes
+POSITION: 1323
+NODE: {"depth":15,"control_type":"Edit","name":"Ask ChatGPT","automation_id":"","class_name":"ProseMirror","rect":[-1086,976,-551,1012],"patterns":{"Value":true,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 48
+ARRAY: $.uia_nodes
+POSITION: 1326
+NODE: {"depth":16,"control_type":"Button","name":"Select ChatGPT model","automation_id":"radix-_r_c9o_","class_name":"no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex gap-1.5 border-0 rounded-full text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active h-(--spacing-token-button-composer) py-0 ps-3 pe-3.5 text-base leading-relaxed min-w-0 [&&]:ps-4 [&&]:pe-3","rect":[-547,980,-466,1008],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 46
+ARRAY: $.uia_nodes
+POSITION: 320
+NODE: {"depth":12,"control_type":"Button","name":"Edit message","automation_id":"","class_name":"no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full electron:rounded-md text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active electron:p-1 button-icon flex items-center justify-center p-0.5 [contain-intrinsic-size:var(--icon-size,16px)] [@container_style(--actions-opacity:0)]:[content-visibility:hidden] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0","rect":[-421,-13602,-394,-13575],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 46
+ARRAY: $.uia_nodes
+POSITION: 1189
+NODE: {"depth":12,"control_type":"Button","name":"Edit message","automation_id":"","class_name":"no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full electron:rounded-md text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active electron:p-1 button-icon flex items-center justify-center p-0.5 [contain-intrinsic-size:var(--icon-size,16px)] [@container_style(--actions-opacity:0)]:[content-visibility:hidden] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0","rect":[-421,848,-394,874],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 45
+ARRAY: $.uia_nodes
+POSITION: 295
+NODE: {"depth":12,"control_type":"Button","name":"Dismiss upgrade reminder","automation_id":"","class_name":"no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active h-token-button-composer-sm px-1.5 py-0 text-sm leading-[18px] aspect-square shrink-0 items-center justify-center !px-0","rect":[-151,53,-123,81],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 45
+ARRAY: $.uia_nodes
+POSITION: 337
+NODE: {"depth":13,"control_type":"Edit","name":"Start writing","automation_id":"","class_name":"ProseMirror content-xaiQhS leading-relaxed","rect":[-1111,-13090,-406,-10109],"patterns":{"Value":true,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 45
+ARRAY: $.uia_nodes
+POSITION: 539
+NODE: {"depth":13,"control_type":"Edit","name":"Start writing","automation_id":"","class_name":"ProseMirror content-xaiQhS leading-relaxed","rect":[-1111,-9864,-406,-5010],"patterns":{"Value":true,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 45
+ARRAY: $.uia_nodes
+POSITION: 831
+NODE: {"depth":13,"control_type":"Edit","name":"Start writing","automation_id":"","class_name":"ProseMirror content-xaiQhS leading-relaxed","rect":[-1111,-4766,-406,-282],"patterns":{"Value":true,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 45
+ARRAY: $.uia_nodes
+POSITION: 1148
+NODE: {"depth":15,"control_type":"DataItem","name":"Nodo 624: Button \"Send\", visible y habilitado, con solo LegacyIAccessible. No tiene Invoke. Se probaría con DoDefaultAction o con Enter.","automation_id":"","class_name":"TableCell-WcsygL","rect":[-683,813,-406,925],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 45
+ARRAY: $.uia_nodes
+POSITION: 1317
+NODE: {"depth":12,"control_type":"Button","name":"Scroll to bottom","automation_id":"","class_name":"group/scroll-to-bottom cursor-interaction absolute z-30 flex h-8 translate-x-1/2 items-center justify-center rounded-full text-secondary transition-[width,opacity] duration-120 ease-out motion-reduce:transition-none end-1/2 print:hidden w-8 opacity-100 bottom-[calc(100%+6*var(--spacing)+max(var(--thread-composer-overlay-height,0px),var(--thread-composer-floating-controls-height,0px)))]","rect":[-775,916,-742,948],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 45
+ARRAY: $.uia_nodes
+POSITION: 1322
+NODE: {"depth":15,"control_type":"Button","name":"Add files and more","automation_id":"","class_name":"no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active h-token-button-composer px-(--padding-button-composer-inline,calc(var(--spacing)*2)) py-0 text-(length:--text-button-composer,var(--text-sm)) leading-(--line-height-button-composer,18px) aspect-square shrink-0 items-center justify-center !px-0","rect":[-1119,980,-1090,1008],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 45
+ARRAY: $.uia_nodes
+POSITION: 1327
+NODE: {"depth":15,"control_type":"Button","name":"Dictate","automation_id":"","class_name":"no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active h-token-button-composer px-(--padding-button-composer-inline,calc(var(--spacing)*2)) py-0 text-(length:--text-button-composer,var(--text-sm)) leading-(--line-height-button-composer,18px) aspect-square shrink-0 items-center justify-center !px-0 relative after:absolute after:inset-0 after:-end-1 after:-m-px","rect":[-463,980,-434,1008],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 45
+ARRAY: $.uia_nodes
+POSITION: 1328
+NODE: {"depth":15,"control_type":"Button","name":"Start Voice","automation_id":"","class_name":"cursor-interaction size-token-button-composer flex shrink-0 items-center justify-center rounded-full focus-visible:outline-2 bg-composer-primary p-0.5 focus-visible:outline-background-composer-primary relative after:absolute after:inset-0 after:-start-1","rect":[-427,980,-398,1008],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 43
+ARRAY: $.uia_nodes
+POSITION: 1182
+NODE: {"depth":12,"control_type":"Text","name":". Comparándolos podré ver qué botón o indicador aparece al generar (por ejemplo, un botón de detener en lugar de \"Send\"), cuál desaparece al terminar, y cómo se marcan los turnos de ChatGPT.","automation_id":"","class_name":"","rect":[-890,1867,-405,1956],"patterns":{"Value":false,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 43
+ARRAY: $.uia_nodes
+POSITION: 1221
+NODE: {"depth":14,"control_type":"Text","name":"Response complete","automation_id":"","class_name":"","rect":[-781,1465,-659,1481],"patterns":{"Value":false,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 43
+ARRAY: $.uia_nodes
+POSITION: 1341
+NODE: {"depth":10,"control_type":"Text","name":"Response complete","automation_id":"","class_name":"","rect":[-1921,1032,-1783,1053],"patterns":{"Value":false,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 43
+ARRAY: $.uia_nodes
+POSITION: 1343
+NODE: {"depth":10,"control_type":"Text","name":"Response complete","automation_id":"","class_name":"","rect":[-1921,1032,-1783,1053],"patterns":{"Value":false,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 43
+ARRAY: $.uia_nodes
+POSITION: 1345
+NODE: {"depth":10,"control_type":"Text","name":"Response complete","automation_id":"","class_name":"","rect":[-1921,1032,-1783,1053],"patterns":{"Value":false,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 41
+ARRAY: $.uia_nodes
+POSITION: 318
+NODE: {"depth":12,"control_type":"Button","name":"Copy message","automation_id":"","class_name":"no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full electron:rounded-md text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active electron:p-1 button-icon flex items-center justify-center p-0.5 [contain-intrinsic-size:var(--icon-size,16px)] [@container_style(--actions-opacity:0)]:[content-visibility:hidden] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0","rect":[-477,-13602,-450,-13575],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 41
+ARRAY: $.uia_nodes
+POSITION: 1185
+NODE: {"depth":12,"control_type":"Button","name":"Show more","automation_id":"","class_name":"no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-none text-user-message not-disabled:not-aria-disabled:hover:bg-transparent data-[state=open]:bg-transparent border-transparent border-0 p-0 mt-1.5 self-start text-size-chat","rect":[-890,813,-801,834],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 41
+ARRAY: $.uia_nodes
+POSITION: 1187
+NODE: {"depth":12,"control_type":"Button","name":"Copy message","automation_id":"","class_name":"no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full electron:rounded-md text-tertiary not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover data-[state=open]:bg-secondary-ghost-hover border-transparent [[data-control-group]_&]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active electron:p-1 button-icon flex items-center justify-center p-0.5 [contain-intrinsic-size:var(--icon-size,16px)] [@container_style(--actions-opacity:0)]:[content-visibility:hidden] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0","rect":[-477,848,-450,874],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 67
+NODE: {"depth":17,"control_type":"StatusBar","name":"","automation_id":"","class_name":"sr-only","rect":[-1861,-451,-1860,-450],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 301
+NODE: {"depth":11,"control_type":"Group","name":"Conversation","automation_id":"","class_name":"scrollContainer-fG6qEo thread-scroll-container peer/transcript overflow-x-hidden overflow-y-auto contain-pane-overscroll overscroll-y-contain browser:overscroll-y-auto [scroll-padding-bottom:var(--thread-scroll-padding-bottom,0px)] outline-none group-has-[[data-composer-expanded]]/thread-scroll-layout:overflow-y-hidden h-full electron:[scrollbar-gutter:stable_both-edges] [&:has([data-thread-scroll-footer='true']:focus-within)]:[scroll-padding-bottom:0px] flex flex-col pt-(--thread-content-top-inset) [--thread-sticky-header-top:calc(var(--spacing)*8)] browser:[--thread-sticky-header-top:var(--thread-content-top-inset,0px)]","rect":[-1517,90,0,1032],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 302
+NODE: {"depth":12,"control_type":"StatusBar","name":"","automation_id":"","class_name":"flex items-center text-sm text-secondary","rect":[-771,-20584,-746,-20560],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 305
+NODE: {"depth":12,"control_type":"Text","name":"You said:","automation_id":"","class_name":"sr-only m-0 select-none print:not-sr-only print:mt-4 print:mb-2 print:text-xs print:leading-normal print:font-bold print:group-data-[print-formatting]/conversation-print:mt-6 print:group-data-[print-formatting]/conversation-print:font-normal print:group-data-[print-formatting]/conversation-print:text-secondary","rect":[-1127,-13932,-1125,-13931],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 653
+NODE: {"depth":15,"control_type":"ListItem","name":"busy_timeout.","automation_id":"","class_name":"","rect":[-1087,-7907,-406,-7883],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 654
+NODE: {"depth":16,"control_type":"Text","name":"busy_timeout.","automation_id":"","class_name":"","rect":[-1087,-7906,-1000,-7886],"patterns":{"Value":false,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1119
+NODE: {"depth":12,"control_type":"Text","name":"You said:","automation_id":"","class_name":"sr-only m-0 select-none print:not-sr-only print:mt-4 print:mb-2 print:text-xs print:leading-normal print:font-bold print:group-data-[print-formatting]/conversation-print:mt-6 print:group-data-[print-formatting]/conversation-print:font-normal print:group-data-[print-formatting]/conversation-print:text-secondary","rect":[-1127,338,-1125,339],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1152
+NODE: {"depth":15,"control_type":"DataItem","name":"Los mensajes salen como nodos de texto. El marcador de turno del usuario (\"You said:\") apareció en la corrida anterior. Esta vez la ventana mostraba un chat vacío (\"Ready when you are.\"), así que no vi turnos de respuesta.","automation_id":"","class_name":"TableCell-WcsygL SingleChildTableCell-Sv7jTC","rect":[-683,925,-406,1058],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1213
+NODE: {"depth":13,"control_type":"ListItem","name":"Nodo 624: el botón Send no dispone de Invoke. Debemos investigar DoDefaultAction y Enter.","automation_id":"","class_name":"Item-EWTmaR","rect":[-1095,1437,-390,1462],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1215
+NODE: {"depth":14,"control_type":"Text","name":" el botón Send no dispone de Invoke. Debemos investigar ","automation_id":"","class_name":"","rect":[-1028,1438,-667,1458],"patterns":{"Value":false,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1219
+NODE: {"depth":14,"control_type":"Text","name":"StatusBar:","automation_id":"","class_name":"","rect":[-1095,1462,-1030,1482],"patterns":{"Value":false,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1313
+NODE: {"depth":12,"control_type":"StatusBar","name":"","automation_id":"","class_name":"flex flex-col items-center gap-3 text-center","rect":[-1127,2842,-390,2928],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1324
+NODE: {"depth":16,"control_type":"Text","name":"\n","automation_id":"","class_name":"ProseMirror-trailingBreak","rect":[0,0,0,0],"patterns":{"Value":false,"Text":true,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1329
+NODE: {"depth":15,"control_type":"StatusBar","name":"","automation_id":"","class_name":"sr-only","rect":[-1128,971,-1126,972],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1330
+NODE: {"depth":10,"control_type":"StatusBar","name":"","automation_id":"DndLiveRegion-16","class_name":"","rect":[-1921,-1,-1920,0],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1332
+NODE: {"depth":9,"control_type":"StatusBar","name":"","automation_id":"DndLiveRegion-0","class_name":"","rect":[-1921,-1,-1920,0],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1333
+NODE: {"depth":9,"control_type":"StatusBar","name":"","automation_id":"DndLiveRegion-1","class_name":"","rect":[-1921,-1,-1920,0],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1334
+NODE: {"depth":9,"control_type":"StatusBar","name":"","automation_id":"","class_name":"sr-only select-none","rect":[-1921,1031,-1920,1032],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1335
+NODE: {"depth":9,"control_type":"StatusBar","name":"","automation_id":"","class_name":"sr-only select-none","rect":[-1921,1031,-1920,1032],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1336
+NODE: {"depth":9,"control_type":"StatusBar","name":"","automation_id":"","class_name":"sr-only select-none","rect":[-1921,1031,-1920,1032],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1337
+NODE: {"depth":9,"control_type":"StatusBar","name":"","automation_id":"","class_name":"sr-only select-none","rect":[-1921,1031,-1920,1032],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1338
+NODE: {"depth":9,"control_type":"StatusBar","name":"","automation_id":"","class_name":"sr-only select-none","rect":[-1921,1031,-1920,1032],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1340
+NODE: {"depth":9,"control_type":"StatusBar","name":"","automation_id":"","class_name":"sr-only select-none","rect":[-1921,1031,-1920,1032],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nodes
+POSITION: 1342
+NODE: {"depth":9,"control_type":"StatusBar","name":"","automation_id":"","class_name":"sr-only select-none","rect":[-1921,1031,-1920,1032],"patterns":{"Value":false,"Text":false,"Invoke":false,"Toggle":false,"Scroll":0.0,"LegacyIAccessible":true},"is_password":false}
+
+
+SCORE: 40
+ARRAY: $.uia_nod

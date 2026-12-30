@@ -1,0 +1,619 @@
+# TECHNICAL CONTRACT ARCHITECT
+# PLAYWRIGHT PDF DOWNLOAD ENGINE
+## CONTRACT ID: GASPAR-PLAYWRIGHT-PDF-001
+
+**SOURCE PROGRAM:** excel-link-attachment-downloader.py  
+**SOURCE VERSION:** 2.3.1  
+**PROJECT:** GASPAR OS  
+**ENGINE:** Playwright Python Sync API  
+**BROWSER:** Google Chrome Visible / Chromium Fallback  
+**DOCUMENT TYPE:** Functional and Technical Contract
+
+---
+
+# 1. PURPOSE
+
+The system shall navigate to a supplied HTTP/HTTPS URL, identify PDF documents presented directly or through embedded document viewers, interact with available download controls, capture original PDF files, validate their integrity, and save the resulting documents to a designated output directory.
+
+The system shall support:
+
+- Direct PDF links.
+- HTML pages containing PDF viewers.
+- Adobe Acrobat embedded viewers.
+- PDF.js viewers.
+- Nested accessible frames.
+- Multiple independent PDF viewers on one page.
+- SUMAC notification viewers.
+- UNIRED portals.
+- Other web-based PDF document viewers.
+- Automatic and user-assisted download recovery.
+
+The system MUST prioritize obtaining the original PDF document.
+
+The system MUST NOT silently replace the original PDF with a browser-generated Print-to-PDF document.
+
+# 2. PLAYWRIGHT BROWSER INITIALIZATION
+
+## 2.1 Browser Engine
+
+The system MUST use Playwright's synchronous Python API:
+
+- sync_playwright()
+- chromium.launch_persistent_context()
+
+## 2.2 Browser Requirements
+
+Primary browser configuration:
+
+- channel: chrome
+- headless: false
+- accept_downloads: true
+- downloads_path: selected output directory
+- persistent user profile.
+- no_viewport: true.
+- maximized browser window.
+- popup blocking disabled.
+
+If Google Chrome initialization fails, the system MUST attempt Playwright Chromium using a separate persistent profile.
+
+## 2.3 Browser Lifecycle
+
+One persistent browser context MUST remain alive while processing multiple URLs.
+
+A new browser page MUST be created for each URL.
+
+After completing an individual URL:
+
+- Close its page.
+- Preserve the browser context.
+- Preserve the persistent browser session.
+- Continue with the next URL.
+
+At the end of processing:
+
+- Close the browser context.
+- Stop the Playwright instance.
+
+The system MUST NOT create independent Chrome sessions for each document.
+
+# 3. BROWSER EVENT MONITORING
+
+The system MUST subscribe to browser-level events:
+
+- page
+- request
+- response
+- requestfailed
+
+Every newly created page MUST receive the following listeners:
+
+- download
+- console
+- framenavigated
+
+The system MUST record:
+
+- Request method.
+- Request URL.
+- Response URL.
+- HTTP status code.
+- Resource type.
+- Failed requests.
+- Browser download events.
+- Console diagnostics.
+- Frame navigation events.
+
+Sensitive query parameter values MUST be redacted in diagnostic logs.
+
+Original URLs MUST remain available internally for navigation.
+
+# 4. PAGE NAVIGATION CONTRACT
+
+For every supplied URL:
+
+1. Create a new page.
+2. Attach browser event listeners.
+3. Install page interaction diagnostics.
+4. Navigate using page.goto().
+5. Use wait_until="domcontentloaded".
+6. Use a maximum navigation timeout of 45 seconds.
+7. Treat navigation timeout as a warning, not an automatic terminal failure.
+8. Attempt networkidle with a maximum wait of 6 seconds.
+9. Allow a 1.5-second page settling interval.
+10. Capture an initial screenshot.
+
+The system MUST continue inspecting the page after a navigation timeout whenever the page remains accessible.
+
+# 5. PDF VIEWER DISCOVERY
+
+## 5.1 Supported Viewer Elements
+
+The system MUST inspect:
+
+- iframe
+- embed
+- object
+
+Selector:
+
+iframe, embed, object
+
+Discovery MUST occur inside every accessible page frame.
+
+## 5.2 Candidate Inspection
+
+For each candidate, collect:
+
+- Element type.
+- Source URL.
+- Title.
+- Accessible name.
+- Element ID.
+- Nearby contextual heading.
+- Bounding box.
+- Visibility.
+- Associated content frame.
+- Host frame.
+
+## 5.3 Viewer Eligibility
+
+A candidate MUST:
+
+- Be visible.
+- Have a valid bounding box.
+- Have a minimum width of 120 pixels.
+- Have a minimum height of 120 pixels.
+
+## 5.4 Viewer Deduplication
+
+The system MUST reject:
+
+- Internal frames belonging to another recognizable PDF viewer.
+- Containers that merely hold multiple independent viewers.
+- Internal viewer frames.
+- Duplicate sources.
+- Overlapping duplicate elements.
+
+Overlap duplication threshold: 85%.
+
+## 5.5 Stable Discovery
+
+Viewer discovery MUST be repeated up to three times.
+
+Discovery attempts MUST be separated by one second.
+
+If two consecutive passes produce the same ordered viewer identities, discovery may finish early.
+
+## 5.6 Viewer Ordering
+
+Independent viewers MUST be processed in visual reading order:
+
+1. Top to bottom.
+2. Left to right.
+3. Horizontal row tolerance: 40 pixels.
+
+## 5.7 Viewer Diagnostics
+
+Every discovered candidate MUST be classified as KEPT or DROPPED.
+
+The system MUST record the reason for rejection.
+
+# 6. DOWNLOAD CONTROL DISCOVERY
+
+## 6.1 Supported HTML Controls
+
+The system MUST inspect:
+
+- button
+- a
+- [role='button']
+- input[type='button']
+- input[type='submit']
+
+## 6.2 Download Identification
+
+The system MUST identify controls using their accessible or visible labels.
+
+Recognized download terminology:
+
+- download
+- descargar
+- descarga
+- save
+- guardar
+- download pdf
+- descargar pdf
+
+Control labels MUST be evaluated using:
+
+1. aria-label
+2. title
+3. innerText
+4. textContent
+5. value
+
+## 6.3 Frame Inspection
+
+For the standard download flow, the system MUST search the main page and every accessible frame.
+
+For multi-viewer processing, the system MUST restrict discovery to:
+
+- The current viewer's frame subtree.
+- The smallest associated host-page container containing that viewer.
+
+The system MUST NOT indiscriminately use controls belonging to another independent viewer.
+
+## 6.4 Control Interaction
+
+The system MUST attempt automatic interaction with identified download controls.
+
+Maximum automatic click timeout: 2 seconds.
+
+The click MUST use no_wait_after=True.
+
+After each click, the system MUST wait for the configured download capture interval and inspect available capture results.
+
+Failed interactions MUST be recorded without automatically terminating the entire URL operation.
+
+# 7. ORIGINAL PDF CAPTURE
+
+The system MUST implement two independent PDF acquisition mechanisms.
+
+## 7.1 METHOD A — PLAYWRIGHT DOWNLOAD EVENT
+
+The system MUST capture the actual Playwright download event.
+
+It MUST:
+
+1. Receive the download object.
+2. Read suggested_filename.
+3. Create the temporary directory if necessary.
+4. Remove an existing temporary file.
+5. Call download.save_as(temp_path).
+6. Validate the resulting PDF.
+7. Reject and delete invalid downloads.
+8. Register valid temporary files.
+9. Record the capture result.
+
+A browser download event MUST NOT automatically be considered a successful PDF acquisition.
+
+Successful acquisition requires PDF validation.
+
+## 7.2 METHOD B — ORIGINAL NETWORK RESPONSE
+
+The system MUST inspect captured Playwright responses.
+
+A candidate response MUST satisfy at least one of these conditions:
+
+- Content-Type identifies PDF.
+- Response URL ends in .pdf, excluding query parameters.
+
+The system MUST:
+
+1. Retrieve response.body().
+2. Validate the PDF bytes.
+3. Write the original bytes to a temporary PDF file.
+4. Validate the resulting file again.
+5. Register the temporary file.
+6. Record the captured response URL and byte count.
+
+The original response body MUST be preserved.
+
+The system MUST NOT use HTML content as a substitute for a PDF.
+
+## 7.3 CAPTURE PRIORITY
+
+The standard flow MUST:
+
+1. Check already captured valid browser downloads.
+2. Inspect available PDF network responses.
+3. Attempt automatic download controls.
+4. Check for a valid capture after interaction.
+5. Enter manual recovery only if automatic acquisition failed.
+
+# 8. PDF VALIDATION CONTRACT
+
+A captured document MUST pass all applicable checks.
+
+## 8.1 File Validation
+
+- File exists.
+- File is a regular file.
+- File size is at least 8 bytes.
+- First five bytes equal %PDF-.
+
+## 8.2 Structural Validation
+
+PyMuPDF MUST successfully open the PDF.
+
+The document MUST:
+
+- Not be encrypted.
+- Contain at least one page.
+
+The same validation MUST be applied to captured network bytes.
+
+Invalid files MUST NOT be saved as successful downloads.
+
+# 9. MANUAL RECOVERY — STANDARD VIEWER FLOW
+
+When automatic acquisition fails:
+
+1. Keep Chrome open.
+2. Keep the current page open.
+3. Enable the manual controls.
+4. Inform the user that automatic acquisition failed.
+5. Permit interaction with the viewer's own download button.
+6. Monitor download events and PDF responses.
+7. Poll at 200-millisecond intervals.
+8. Allow the user to select NEXT LINK or FINISH DIAGNOSTIC.
+
+The standard manual recovery window is event-driven and ends when:
+
+- NEXT LINK is selected.
+- FINISH DIAGNOSTIC is selected.
+- STOP is requested.
+- The page is closed.
+
+A successful capture MUST terminate the current URL operation immediately.
+
+# 10. SUMAC MULTI-VIEWER CONTRACT
+
+## 10.1 Activation
+
+Multi-viewer processing MUST only activate for:
+
+- SUMAC_NOTIFICATION_LOWERCASE
+- SUMAC_NOTIFICATION_CAMELCASE
+
+The multi-viewer minimum is two independent viewers.
+
+If fewer than two viewers are discovered, the original standard flow MUST be used.
+
+## 10.2 Independent Viewer Processing
+
+Every independent viewer MUST have:
+
+- Its own processing state.
+- Its own temporary PDF path.
+- Its own capture lifecycle.
+- Its own status.
+- Its own diagnostic events.
+- Its own output result.
+
+A successful viewer MUST be finalized immediately.
+
+The system MUST NOT wait for the remaining viewers after successful capture of the current viewer.
+
+## 10.3 Viewer Highlighting
+
+The active viewer MUST be visually highlighted with a four-pixel outline.
+
+The system MUST scroll the active viewer into view.
+
+The original outline MUST be restored after processing.
+
+## 10.4 PHASE A — AUTOMATIC
+
+Maximum duration: 30 seconds.
+
+During this phase:
+
+- Inspect only controls belonging to the current viewer.
+- Search every two seconds.
+- Attempt each identified control only once.
+- Use the download capture mechanism.
+- Monitor the viewer's owned PDF network responses.
+- Poll for capture every 200 milliseconds during capture waits.
+
+A valid capture MUST immediately complete the viewer.
+
+## 10.5 PHASE B — MANUAL
+
+Manual recovery MUST only begin after the full automatic phase fails.
+
+Maximum duration: 60 seconds.
+
+During this phase:
+
+- Keep the browser visible.
+- Keep the current viewer highlighted.
+- Enable manual recovery controls.
+- Allow the user to operate the viewer's download control.
+- Continue monitoring valid PDF captures.
+
+A valid capture MUST immediately complete the viewer.
+
+If no valid PDF is obtained within 60 seconds, mark:
+
+SKIPPED_TIMEOUT
+
+## 10.6 USER INTERRUPTS
+
+The following controls MUST be supported:
+
+- SKIP VIEWER: skip only the active viewer.
+- NEXT LINK: abandon remaining viewers of the current notification and continue to the next URL.
+- STOP: stop processing.
+- FINISH DIAGNOSTIC: terminate the diagnostic operation.
+
+SKIP VIEWER MUST NOT skip other independent viewers.
+
+## 10.7 DUPLICATE DETECTION
+
+Calculate SHA-256 for each successfully captured PDF.
+
+If two viewers produce identical PDF hashes:
+
+- Preserve the first successful capture.
+- Do not save the duplicate a second time.
+- Mark the subsequent viewer SKIPPED_DUPLICATE.
+
+## 10.8 ISOLATION
+
+Temporary files, download events and viewer state MUST NOT leak into the next viewer.
+
+A failed viewer MUST NOT invalidate successfully captured PDFs from other viewers.
+
+# 11. NETWORK RESPONSE OWNERSHIP
+
+For multi-viewer processing, a PDF response MUST belong to the active viewer.
+
+Ownership MUST be established through:
+
+- The request frame belonging to the viewer's frame subtree; or
+- The response URL matching a URL owned by the viewer.
+
+A response already consumed or rejected MUST NOT be reused by another viewer.
+
+A response MUST NOT be assigned to a different viewer merely because it contains valid PDF bytes.
+
+# 12. OUTPUT AND TEMPORARY FILES
+
+## 12.1 Temporary Storage
+
+Temporary files MUST be placed under:
+
+_gaspar_temp
+
+The system MUST use distinct temporary names for independent viewers.
+
+Temporary files MUST be removed after finalization or rejection.
+
+## 12.2 Final Filename
+
+Standard output:
+
+TIMESTAMP_SUBJECT_CASO_ID_CASO_CIVIL.pdf
+
+Multi-viewer output:
+
+TIMESTAMP_SUBJECT_CASO_ID_CASO_CIVIL_V<n>.pdf
+
+Missing optional fields MUST NOT prevent processing.
+
+The system MUST avoid overwriting existing files by generating a unique alternative filename.
+
+## 12.3 PDF Metadata
+
+The Archivo field MUST be treated exclusively as PDF tracing metadata.
+
+When present:
+
+- Write Archivo to PDF Subject.
+- Append GASPAR_TRACE: Archivo to PDF Keywords.
+- Preserve existing keywords.
+- Preserve the source PDF's other metadata where supported.
+
+Archivo MUST NEVER be interpreted as a destination path.
+
+## 12.4 PDF Appearance
+
+The system MUST preserve the original PDF document appearance.
+
+It MUST NOT substitute Print-to-PDF output for an original PDF.
+
+# 13. DIAGNOSTICS AND AUDITABILITY
+
+The system MUST produce separate logs for:
+
+1. Download results.
+2. Browser network activity.
+3. Page interaction activity.
+4. Technical exceptions.
+5. Viewer screenshots.
+
+Every diagnostic filename MUST identify the script and version.
+
+Every download outcome MUST identify:
+
+- Timestamp.
+- Excel row.
+- Original URL, redacted in logs.
+- URL classification.
+- Result status.
+- Saved filename.
+- Suggested filename.
+- Details.
+
+Multi-viewer processing MUST record an individual outcome for each viewer.
+
+Screenshots MUST be captured at relevant processing milestones.
+
+# 14. FAILURE ISOLATION
+
+The system MUST distinguish:
+
+- Invalid download.
+- Failed browser click.
+- Navigation warning.
+- Missing PDF response.
+- PDF validation failure.
+- Viewer timeout.
+- User skip.
+- Duplicate PDF.
+- Capture error.
+- Save error.
+- Browser page closure.
+
+A failure in one viewer MUST NOT destroy successful captures from other viewers.
+
+Partial successful multi-viewer results MUST be retained and saved even if a later viewer or browser operation fails.
+
+# 15. PROCESSING COMPLETION
+
+A standard URL is successful only when a valid PDF has been captured and finalized.
+
+A multi-viewer URL MUST classify every detected viewer independently.
+
+The system MUST report:
+
+- Total valid URL rows.
+- Processed rows.
+- Successfully downloaded PDFs.
+- Skipped rows.
+- Skipped viewers.
+- Errors.
+- Output directory.
+
+The original Excel workbook MUST NOT be modified.
+
+# 16. EXPLICIT PROHIBITIONS
+
+The system MUST NOT:
+
+- Silently generate PDFs through Print-to-PDF.
+- Accept HTML pages as valid PDFs.
+- Accept encrypted PDFs under the existing validation rules.
+- Treat a download event as sufficient proof of a valid PDF.
+- Assign one viewer's network response to another viewer.
+- Save identical viewer documents more than once.
+- Let a failed viewer invalidate previous successful viewers.
+- Interpret Archivo as a download destination.
+- Close the persistent browser context after every URL.
+
+# 17. SOURCE IMPLEMENTATION REFERENCES
+
+Primary implementation components:
+
+- BrowserEngine.start()
+- BrowserEngine._attach_page()
+- BrowserEngine._on_request()
+- BrowserEngine._on_response()
+- BrowserEngine._on_download()
+- BrowserEngine._capture_pdf_response()
+- BrowserEngine._find_buttons()
+- BrowserEngine._attempt_button_group()
+- BrowserEngine._discover_viewers()
+- BrowserEngine._discover_viewers_stable()
+- BrowserEngine._find_viewer_controls()
+- BrowserEngine._capture_viewer_response()
+- BrowserEngine._viewer_auto_phase()
+- BrowserEngine._viewer_manual_phase()
+- BrowserEngine._process_one_viewer()
+- BrowserEngine._process_viewers()
+- BrowserEngine._try_multi_viewer()
+- BrowserEngine.download_pdf()
+- ExcelPDFDownloader._save_viewer_results()
+
+END OF CONTRACT

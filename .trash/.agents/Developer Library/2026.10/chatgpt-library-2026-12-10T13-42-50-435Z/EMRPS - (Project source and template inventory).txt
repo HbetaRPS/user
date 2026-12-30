@@ -1,0 +1,248 @@
+Windows PowerShell
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+PS C:\Users\Hamilton Betancourt> Set-Location "C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS"
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS>
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-ChildItem .\src\emrps -File
+
+
+    Directory: C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS\src\emrps
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----        10/20/2026   1:51 PM          71826 app.py
+-a----        10/20/2026   1:45 PM          15170 core.py
+-a----        10/20/2026  11:55 AM              0 __init__.py
+-a----        10/20/2026  11:56 AM            729 __main__.py
+
+
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-ChildItem .\data\templates -File
+
+
+    Directory: C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS\data\templates
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----        10/20/2026  11:28 AM           9116 Cooperativas - Modelo.emrps
+-a----        10/20/2026   1:11 PM           5715 Default.emrps
+
+
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-ChildItem .\src\emrps -Recurse -File -Filter *.py |
+>>     Select-String -Pattern 'Default\.emrps|Template\.load|template_path|settings_path'
+
+src\emrps\app.py:192:        self.template_path: Path | None = None
+src\emrps\app.py:204:        self.settings_path = APP_DATA_DIR / "user_settings.json"
+src\emrps\app.py:859:            self.template = Template.load(Path(name))
+src\emrps\app.py:863:        self.template_path = Path(name)
+src\emrps\app.py:867:        self.template_status.set(f"Loaded: {self.template_path}")
+src\emrps\app.py:871:        self.template_path = None
+src\emrps\app.py:880:        destination = self.template_path
+src\emrps\app.py:893:        self.template_path = destination
+src\emrps\app.py:894:        self.template_status.set(f"Saved: {self.template_path}")
+src\emrps\app.py:1100:            saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
+src\emrps\app.py:1108:            self.settings_path.write_text(json.dumps(self.preferences, ensure_ascii=False,
+indent=2), encoding="utf-8")
+src\emrps\app.py:1394:        return self.template_path.stem if self.template_path else "Unsaved template"
+
+
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-Content .\src\emrps\app.py | Select-Object -Skip 170 -First 65
+        text, tags = parts[0]
+        parts[0] = (text.lstrip("\n"), tags)
+    while parts and not parts[-1][0].strip("\n"):
+        parts.pop()
+    if parts:
+        text, tags = parts[-1]
+        parts[-1] = (text.rstrip("\n"), tags)
+    return [(text, tags) for text, tags in parts if text]
+
+
+class App(tk.Tk):
+    def __init__(self) -> None:
+        super().__init__()
+        self.title("EMRPS Email Sender")
+        if APP_ICON_PATH.is_file():
+            try:
+                self.iconbitmap(default=str(APP_ICON_PATH))
+            except tk.TclError:
+                pass
+        self.geometry("1050x850")
+        self.minsize(850, 650)
+        self.template_path: Path | None = None
+        self.template = Template("", "")
+        self._body_html_cache = ""
+        self._active_body_editor = "visual"
+        self._visual_body_dirty = False
+        self.workbook_path: Path | None = None
+        self.data = None
+        self.attachments: list[Path] = []
+        self.outlook_folders: dict[str, object] = {}
+        self.messages = []
+        self.preview_index = 0
+        self.preview_signature = None
+        self.settings_path = APP_DATA_DIR / "user_settings.json"
+        self.preferences = {"last_account": "", "outlook_folder_by_account": {}, "recent_outlook_folders": {}}
+        self._load_preferences()
+        for data_dir in (TEMPLATE_DIR, APP_DATA_DIR / "workbooks", APP_DATA_DIR / "logs"):
+            data_dir.mkdir(parents=True, exist_ok=True)
+        self._build()
+        self.after(250, lambda: self.load_accounts(quiet=True, full_folder_scan=False))
+
+    def _build(self) -> None:
+        root = ttk.Frame(self, padding=12)
+        root.pack(fill="both", expand=True)
+        root.columnconfigure(0, weight=1)
+
+        self.main_tabs = ttk.Notebook(root)
+        self.main_tabs.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
+        root.rowconfigure(0, weight=1)
+        self.setup_tab = ttk.Frame(self.main_tabs, padding=4)
+        self.template_tab = ttk.Frame(self.main_tabs, padding=4)
+        self.full_preview_tab = ttk.Frame(self.main_tabs, padding=4)
+        self.main_tabs.add(self.setup_tab, text="Workbook & template")
+        self.main_tabs.add(self.template_tab, text="Full-size Template editor")
+        self.main_tabs.add(self.full_preview_tab, text="Full-size preview")
+        self.setup_tab.columnconfigure(0, weight=1)
+        self.template_tab.columnconfigure(0, weight=1)
+        self.template_tab.rowconfigure(0, weight=1)
+        self.full_preview_tab.columnconfigure(0, weight=1)
+        self.full_preview_tab.rowconfigure(0, weight=1)
+
+        self.subject = tk.StringVar()
+        self.categories = tk.StringVar()
+        self.template_status = tk.StringVar(value="No template selected")
+        template_frame = ttk.LabelFrame(self.setup_tab, text="2. Email template", padding=8)
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-Content .\src\emrps\app.py | Select-Object -Skip 830 -First 85
+        # tag names here makes later names appear as literal text in the widget.
+        widget.insert(index, text, self._configure_format_tags(widget, tags))
+
+    def _toggle_html_preview(self) -> None:
+        self._render_html_tab()
+
+    def _render_html_tab(self) -> None:
+        if not hasattr(self, "html_source"):
+            return
+        if self.html_preview_mode.get():
+            source = self.html_source.get("1.0", "end-1c")
+            parts = parse_body_html(source)
+            self.html_preview.configure(state="normal")
+            self.html_preview.delete("1.0", "end")
+            for chunk, tags in parts:
+                self._insert_formatted_text(self.html_preview, "end", chunk, tags)
+            self.html_preview.configure(state="disabled")
+            self.html_source.pack_forget()
+            self.html_preview.pack(fill="both", expand=True)
+        else:
+            self.html_preview.pack_forget()
+            self.html_source.pack(fill="both", expand=True)
+
+    def open_template(self) -> None:
+        name = filedialog.askopenfilename(title="Open EMRPS template", initialdir=TEMPLATE_DIR, filetypes=[("EMRPS templates", "*.emrps"), ("All files", "*.*")])
+        if not name:
+            return
+        try:
+            self.template = Template.load(Path(name))
+        except Exception as exc:
+            messagebox.showerror("Cannot open template", str(exc))
+            return
+        self.template_path = Path(name)
+        self.subject.set(self.template.subject)
+        self.categories.set(self.template.categories)
+        self._set_body_html(self.template.html_body)
+        self.template_status.set(f"Loaded: {self.template_path}")
+        self.refresh_data()
+
+    def new_template(self) -> None:
+        self.template_path = None
+        self.template = Template("", "")
+        self.subject.set("")
+        self.categories.set("")
+        self._set_body_html("")
+        self.template_status.set("New template â€” save as a .emrps file when ready")
+        self.refresh_data()
+
+    def save_template(self, save_as: bool = False) -> None:
+        destination = self.template_path
+        if save_as or destination is None:
+            initial_dir = str(destination.parent if destination is not None else TEMPLATE_DIR)
+            name = filedialog.asksaveasfilename(title="Save EMRPS template", initialdir=initial_dir, defaultextension=".emrps", filetypes=[("EMRPS templates", "*.emrps")])
+            if not name:
+                return
+            destination = Path(name)
+        self.template = Template(self.subject.get(), self._current_body_html(), self.categories.get())
+        try:
+            self.template.save(destination)
+        except Exception as exc:
+            messagebox.showerror("Cannot save template", str(exc))
+            return
+        self.template_path = destination
+        self.template_status.set(f"Saved: {self.template_path}")
+        self.refresh_data()
+
+    def select_workbook(self) -> None:
+        name = filedialog.askopenfilename(title="Select mail merge workbook", filetypes=[("Excel workbooks", "*.xlsx *.xlsm"), ("All files", "*.*")])
+        if not name:
+            return
+        try:
+            import openpyxl
+            book = openpyxl.load_workbook(name, read_only=True, data_only=True)
+            sheets = list(book.sheetnames)
+            book.close()
+        except Exception as exc:
+            messagebox.showerror("Cannot read workbook", str(exc))
+            return
+        self.workbook_path = Path(name)
+        self.workbook_label.set(str(self.workbook_path))
+        self.sheet_box["values"] = sheets
+        self.preview_sheet_box["values"] = sheets
+        self.sheet_name.set(sheets[0] if sheets else "")
+        self.refresh_data()
+
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS> Get-Content .\src\emrps\app.py | Select-Object -Skip 1080 -First 45
+            self.subject.get(),
+            self.categories.get(),
+            self._current_body_html(),
+            str(self.workbook_path or ""),
+            self.sheet_name.get(),
+            self.recipient_mode.get(),
+            self.start_number.get(),
+            self.end_number.get(),
+            tuple(str(path) for path in self.attachments),
+            workbook_stamp,
+        )
+
+    def navigate(self, offset: int) -> None:
+        if self.messages:
+            self.preview_index = (self.preview_index + offset) % len(self.messages)
+            self.show_preview()
+
+    def _load_preferences(self) -> None:
+        try:
+            saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
+            if isinstance(saved, dict):
+                self.preferences.update(saved)
+        except (OSError, ValueError):
+            pass
+
+    def _save_preferences(self) -> None:
+        try:
+            self.settings_path.write_text(json.dumps(self.preferences, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError:
+            pass
+
+    def _on_account_selected(self, _event=None) -> None:
+        account = self.account_name.get()
+        if not account:
+            return
+        self.preferences["last_account"] = account
+        folder_preferences = self.preferences.setdefault("outlook_folder_by_account", {})
+        preferred = folder_preferences.get(account, "") if isinstance(folder_preferences, dict) else ""
+        available = list(self.outlook_folder_box["values"])
+        if preferred not in available:
+            preferred = next((name for name in available if name.casefold().endswith("\\sent items")), "")
+        self.outlook_folder_name.set(preferred)
+        if isinstance(folder_preferences, dict) and preferred:
+            folder_preferences[account] = preferred
+        self._save_preferences()
+PS C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagship\EMRPS>

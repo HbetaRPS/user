@@ -1,0 +1,435 @@
+d. This lets the user freely edit the text, and validation only runs when they click/tab out of the field. If the field is empty on blur, it reverts with a Notice. This pattern applies to any Obsidian Setting text input where you need deferred validation.
+
+Related:
+[[Name Editing in Settings Tab]]
+[[FuzzySuggestModal onClose fires before onChooseItem]]
+
+================================================================================
+
+FILE: memory\Nested .obsidian folders need glob pattern in gitignore.md
+
+================================================================================
+---
+note_id: 20260215-1714-b48f7ab8
+type: lesson
+status: active
+tags:
+- git
+- gitignore
+- obsidian
+- gotcha
+scope: project
+created_at: '2026-02-15T17:14:25.428676+00:00'
+created_by: ai-agent
+---
+
+The .gitignore pattern .obsidian/ only matches at the repo root. If a subfolder (like memory/) gets symlinked into an Obsidian vault, Obsidian writes .obsidian/ config files inside it (workspace.json, app.json, etc.). These show up as tracked changes. Fix: use **/.obsidian/ to match at any depth. Also need to run git rm -r --cached memory/.obsidian/ to untrack already-committed files. Discovered when memory/ was symlinked into /Users/dev/memory vault for live testing.
+
+Related:
+[[Memory folder is committed to repo]]
+[[Symlink Safety Loop Prevention]]
+[[On-Load Validation of Symlinks]]
+
+================================================================================
+
+FILE: memory\Node.js fs Module Availability in Obsidian Desktop.md
+
+================================================================================
+---
+note_id: 20260215-0124-7cfc00a0
+type: fact
+status: active
+tags:
+- obsidian
+- node-fs
+- desktop-only
+- platform
+scope: project
+created_at: '2026-02-15T01:24:55.984100+00:00'
+created_by: ai-agent
+---
+
+Obsidian desktop runs on Electron, which means Node.js APIs are available. We use the fs module directly for symlink operations: symlinkSync, unlinkSync, existsSync, lstatSync, readlinkSync. We access it via require('fs') or import. This is the entire reason the plugin is desktop-only — mobile Obsidian runs on native iOS/Android without Node.js. The manifest.json flag isDesktopOnly: true enforces this at the Obsidian level so the plugin won't even appear on mobile. The path module is also available and needed for path resolution and normalization.
+
+Related:
+[[Why Desktop Only Mobile Cannot Symlink]]
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+[[Symlink vs Directory Detection with lstatSync]]
+
+================================================================================
+
+FILE: memory\Obsidian community plugin release requirements.md
+
+================================================================================
+---
+note_id: 20260215-1714-568308ea
+type: fact
+status: active
+tags:
+- obsidian
+- release
+- community-plugin
+- open-source
+scope: project
+created_at: '2026-02-15T17:14:20.729852+00:00'
+created_by: ai-agent
+---
+
+To release an Obsidian community plugin: (1) repo needs README.md, LICENSE, manifest.json, versions.json, (2) create a GitHub Release with tag matching the version, attaching main.js, manifest.json, and styles.css as assets, (3) submit a PR to obsidianmd/obsidian-releases adding an entry to community-plugins.json with id, name, author, description, and repo fields. The repo URL in community-plugins.json is permanent — it should be the final org/repo name. Obsidian team reviews for: working plugin, no malicious code, proper manifest, README exists, LICENSE exists, no bundled node_modules. Review takes days to weeks. Future version updates only need a new GitHub Release with bumped versions in manifest.json, package.json, and versions.json — no PR needed. Full guide at docs/public-release/release-guide.md.
+
+Related:
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+[[Nested .obsidian folders need glob pattern in gitignore]]
+
+================================================================================
+
+FILE: memory\Obsidian community review bot rescans automatically after push.md
+
+================================================================================
+---
+note_id: 20260219-2033-200add4b
+type: fact
+status: active
+tags:
+- obsidian
+- community-plugin
+- review
+- workflow
+scope: project
+created_at: '2026-02-19T20:33:15.095122+00:00'
+created_by: ai-agent
+---
+
+After the initial community plugin submission PR on obsidianmd/obsidian-releases, the review bot scans the plugin repo and emails required/optional issues. To resubmit: push fixes to the plugin repo's default branch — the bot rescans within 6 hours automatically. Do NOT open a new PR on obsidian-releases. Do NOT rebase the submission PR (the reviewer handles that after approval). If you think a required issue is incorrect, comment /skip with a reason on the PR. The bot runs eslint-plugin-obsidianmd with the recommended config — exact parity with local npx eslint src/ using our eslint.config.mjs.
+
+Related:
+[[Obsidian community plugin release requirements]]
+[[Community review fixes — run lint baseline before editing code]]
+[[eslint-plugin-obsidianmd Official Obsidian Community Plugin ESLint Rules]]
+
+================================================================================
+
+FILE: memory\Obsidian ESLint require() and Electron access for desktop-only plugins.md
+
+================================================================================
+---
+note_id: 20260219-1906-cd29ef26
+type: fact
+status: implemented
+tags:
+- obsidian
+- eslint
+- electron
+- require
+- desktop-only
+- summary
+scope: project
+created_at: '2026-02-19T19:06:17.660406+00:00'
+created_by: ai-agent
+---
+
+## Summary
+For Obsidian desktop-only plugins, Node.js module imports are allowed if `manifest.isDesktopOnly` is true, but bare `require()` calls are always an error. Use ES module imports like `import fs from 'fs'` and `import { remote } from '@electron/remote'` to access Electron APIs and Node.js modules, avoiding `require()`.
+
+---
+
+The eslint-plugin-obsidianmd recommended config handles Node.js/Electron access through two layered rules:
+
+## 1. import/no-nodejs-modules (conditional)
+In /tmp/package/dist/lib/index.js line 163:
+  'import/no-nodejs-modules': manifest && manifest.isDesktopOnly ? 'off' : 'error'
+
+This means:
+- If manifest.json has isDesktopOnly: true -> Node.js module imports (fs, path, child_process, etc.) are ALLOWED
+- If isDesktopOnly is false or missing -> Node.js module imports are ERRORS
+
+## 2. @typescript-eslint/no-require-imports (inherited from recommendedTypeChecked)
+This rule bans bare require() calls like: const fs = require('fs')
+It is NOT overridden by the Obsidian eslint config, so it applies regardless of isDesktopOnly.
+The approved pattern is ES module imports: import fs from 'fs' or import { readFileSync } from 'fs'
+
+## Accessing Electron APIs
+For Electron access (e.g., remote.dialog for native file pickers):
+- Set isDesktopOnly: true in manifest.json (this disables import/no-nodejs-modules)
+- Use ES module import syntax, not require()
+- The @typescript-eslint/no-require-imports rule means you should NOT do: const { remote } = require('electron')
+- Instead use: import { remote } from '@electron/remote' (or similar ES import)
+- Note: Obsidian uses @electron/remote since the old remote module was deprecated
+
+## Our plugin (obsidian-symlink-plugin)
+We use require('fs') and require('path') — this will trigger both rules unless we either:
+1. Refactor to ES imports (preferred)
+2. Or configure allow exceptions
+
+Since we already have isDesktopOnly: true, the import/no-nodejs-modules rule would be off. But no-require-imports would still flag require() calls.
+
+Related:
+[[eslint-plugin-obsidianmd Official Obsidian Community Plugin ESLint Rules]]
+[[Node.js fs Module Availability in Obsidian Desktop]]
+
+================================================================================
+
+FILE: memory\Obsidian ESLint sentence-case rule exact API calls inspected.md
+
+================================================================================
+---
+note_id: 20260219-1905-485a3872
+type: fact
+status: active
+tags:
+- obsidian
+- eslint
+- sentence-case
+- ui
+- summary
+scope: project
+created_at: '2026-02-19T19:05:59.066914+00:00'
+created_by: ai-agent
+---
+
+## Summary
+The `obsidianmd/ui/sentence-case` ESLint rule inspects specific Obsidian API calls and DOM patterns, like `setName(text)` and `new Notice('text')`, for sentence case compliance. It preserves brand names, acronyms, and camelCase in loose mode, while skipping inline code and file paths.
+
+---
+
+The ui/sentence-case rule in eslint-plugin-obsidianmd inspects these specific Obsidian API calls and DOM patterns for sentence case compliance:
+
+## METHOD_STRING_ARG_POS map (method name -> argument index)
+- setName(text) — arg 0
+- setDesc(text) — arg 0
+- setButtonText(text) — arg 0
+- setTooltip(text) — arg 0
+- setPlaceholder(text) — arg 0
+- setText(text) — arg 0
+- setTitle(text) — arg 0
+- addRibbonIcon(icon, tooltip, callback) — arg 1 (tooltip)
+- addOption(value, label) — arg 1 (label, for DropdownComponent)
+
+## Other patterns checked
+- new Notice('text') — first argument
+- addCommand({ name: 'text' }) — the name property in the command object
+- createEl(tag, { text: '...', title: '...' }) — text and title in options object
+- createEl options attr object: aria-label, aria-description, title, placeholder
+- setAttribute('aria-label', 'text') — value of text-bearing attributes
+- Direct assignments: el.textContent = '...', el.innerText = '...', el.title = '...'
+- getDisplayText() method implementations — return string values
+
+## What it enforces
+First letter of each sentence uppercase, all other words lowercase, EXCEPT:
+- Brands preserved as-is (Obsidian, iOS, macOS, GitHub, npm, LaTeX, etc — ~58 defaults)
+- Acronyms stay uppercase (API, URL, JSON, HTML, CSS, ID, UI, OK, etc — ~70 defaults)
+- camelCase/PascalCase tokens preserved in loose mode (default)
+- Skips: inline code with backticks, HTML tags, template placeholders, file paths, keyboard shortcuts, version numbers, ALL_CAPS identifiers
+
+## Config in recommended
+'obsidianmd/ui/sentence-case': ['error', { enforceCamelCaseLower: true }]
+
+Source: /tmp/package/dist/lib/rules/ui/sentenceCase.js (lines 98-108 for METHOD_STRING_ARG_POS)
+
+Related:
+[[eslint-plugin-obsidianmd Official Obsidian Community Plugin ESLint Rules]]
+[[Obsidian ESLint require() and Electron access for desktop-only plugins]]
+
+================================================================================
+
+FILE: memory\Obsidian Notice API for User Feedback.md
+
+================================================================================
+---
+note_id: 20260215-0126-389f9ce0
+type: fact
+status: active
+tags:
+- obsidian
+- notice
+- ux
+- feedback
+scope: project
+created_at: '2026-02-15T01:26:56.113746+00:00'
+created_by: ai-agent
+---
+
+new Notice('message') shows a temporary toast notification in Obsidian. It auto-dismisses after a few seconds. We use this throughout the plugin for feedback: symlink created, symlink toggled, error messages, validation failures. Notices are non-blocking — they don't interrupt the user's workflow. For errors, prefix with clear language: 'Symlink Manager: Source folder not found'. For success, keep it brief: 'Symlink created: memory → vault/projects'. The Notice constructor accepts an optional duration parameter in milliseconds for controlling how long it displays.
+
+Related:
+[[Obsidian Symlink Plugin — Project Overview]]
+[[On-Load Validation of Symlinks]]
+[[Symlink Safety Loop Prevention]]
+
+================================================================================
+
+FILE: memory\Obsidian Notice messages should not include plugin name prefix.md
+
+================================================================================
+---
+note_id: 20260219-2022-13e1c8f2
+type: lesson
+status: active
+tags:
+- obsidian
+- notice
+- eslint
+- sentence-case
+scope: project
+created_at: '2026-02-19T20:22:33.277523+00:00'
+created_by: ai-agent
+---
+
+The obsidianmd/ui/sentence-case ESLint rule flags capitalized words mid-string in Notice messages. 'Symlink Manager: Some message' fails because 'Manager' is capitalized. More importantly, the prefix is redundant — Obsidian's notification system doesn't need it since there's sufficient context. Strip the prefix from ALL Notices (both plain strings and template literals) for consistency, even though the linter only flags plain strings. Template literals with ${} are skipped by the rule, but leaving mixed prefixed/unprefixed notices creates inconsistent UX and future lint issues if a template literal is converted to a plain string.
+
+Related:
+[[Obsidian Notice API for User Feedback]]
+[[Obsidian ESLint sentence-case rule exact API calls inspected]]
+[[Bulk Toggle Notice Accuracy]]
+
+================================================================================
+
+FILE: memory\Obsidian Plugin Lifecycle and Symlink Implications.md
+
+================================================================================
+---
+note_id: 20260215-0124-5a470511
+type: decision
+status: implemented
+tags:
+- obsidian
+- plugin-lifecycle
+- architecture
+scope: project
+created_at: '2026-02-15T01:24:51.012754+00:00'
+created_by: ai-agent
+---
+
+Obsidian plugins have two critical lifecycle hooks: onload() and onunload(). onload() fires when the plugin activates — this is where we register commands, add the settings tab, add the ribbon icon, and run startup validation (checking if all managed symlinks are still intact on disk). onunload() fires when the plugin is disabled or Obsidian closes — we should NOT auto-remove symlinks here because the user may want them to persist even when the plugin is off. The symlinks are filesystem state managed by the plugin, not owned by it. The plugin is a manager, not the thing itself. This means toggling the plugin off in Obsidian settings should not nuke all the user's symlinks.
+
+Related:
+[[On-Load Validation of Symlinks]]
+[[Command Registration and Routing]]
+[[Ribbon Icon for Quick Access]]
+
+================================================================================
+
+FILE: memory\Obsidian PluginSettingTab Pattern.md
+
+================================================================================
+---
+note_id: 20260215-0125-afc6dfb6
+type: fact
+status: active
+tags:
+- obsidian
+- settings-tab
+- ui
+- architecture
+scope: project
+created_at: '2026-02-15T01:25:59.235217+00:00'
+created_by: ai-agent
+---
+
+The settings tab is the management dashboard for all symlinks. It extends PluginSettingTab and implements display(), which is called every time the user opens the settings tab. display() clears the container (containerEl.empty()) and re-renders everything — there's no persistent DOM state. Each symlink entry becomes a Setting with: name field (text input for renaming), description showing source → vault path, a toggle for active state, and a delete button via addExtraButton. The 'Add new symlink' button at the top or bottom triggers the create flow (folder picker modal). Since display() rebuilds from scratch, any mutation to the data model just needs to call display() again to refresh.
+
+Related:
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+[[Obsidian Symlink Plugin — Project Overview]]
+[[data.json Persistence via Obsidian API]]
+
+================================================================================
+
+FILE: memory\Obsidian Symlink Plugin — Project Overview.md
+
+================================================================================
+---
+note_id: 20260214-2312-d956cb9a
+type: fact
+status: active
+tags:
+- obsidian
+- symlink
+- project-overview
+scope: project
+created_at: '2026-02-14T23:12:38.485009+00:00'
+created_by: ai-agent
+---
+
+An Obsidian community plugin that manages folder symlinks with CRUD operations from within Obsidian. Desktop only (requires Node.js fs module). Tech stack: TypeScript, esbuild, standard Obsidian plugin APIs. Key insight: symlinking a project's memory/ folder into the global vault expands the graph view like 'adding a second half of its brain.'
+
+Related:
+[[Symlink Plugin Build Phases]]
+
+================================================================================
+
+FILE: memory\ObsidianReviewBot triggers on releases not just commits.md
+
+================================================================================
+---
+note_id: 20260220-2332-7f570737
+type: lesson
+status: active
+tags:
+- obsidian
+- community-plugin
+- review
+- release
+scope: project
+created_at: '2026-02-20T23:32:34.539471+00:00'
+created_by: ai-agent
+---
+
+The ObsidianReviewBot that scans community plugin submissions does NOT rescan just from pushing commits to the plugin repo's default branch, despite its message saying 'once you have pushed some changes to your repository the bot will rescan within 6 hours.' After pushing ESLint fixes to main on Feb 19 and waiting 4+ days with no rescan, creating a new GitHub Release (1.0.2) was the fix. The bot's scan links point to the specific commit tagged in the latest release (e.g., 1140e41 for 1.0.1), confirming it keys off release tags. Workflow: fix code → bump version in manifest.json, package.json, versions.json → npm run build → create GitHub Release with main.js, manifest.json, styles.css attached → bot rescans within 6 hours.
+
+================================================================================
+
+FILE: memory\On-Load Validation of Symlinks.md
+
+================================================================================
+---
+note_id: 20260215-0125-2ebbe89c
+type: decision
+status: implemented
+tags:
+- validation
+- startup
+- symlink
+- resilience
+scope: project
+created_at: '2026-02-15T01:25:38.887034+00:00'
+created_by: ai-agent
+---
+
+When the plugin loads (onload), it should validate every SymlinkEntry marked as active=true. Two checks per entry: (1) does the symlink still exist at the vault path? (fs.existsSync + lstatSync.isSymbolicLink), and (2) does the source folder still exist? If the symlink is gone but source exists, silently recreate it (the user may have manually deleted it or another tool removed it). If the source folder is gone, mark the entry as active=false and show a Notice warning the user. Don't delete the entry — the source might come back (external drive reconnected, etc). This validation runs once at startup, not on a timer.
+
+Related:
+[[Symlink Safety Overwrite Protection]]
+[[Handling Deleted Source Folders Gracefully]]
+[[Obsidian Plugin Lifecycle and Symlink Implications]]
+
+================================================================================
+
+FILE: memory\Phase 1 Source Code Structure.md
+
+================================================================================
+---
+note_id: 20260215-0135-9c078e9b
+type: fact
+status: active
+tags:
+- source-code
+- architecture
+- phase-1
+scope: project
+created_at: '2026-02-15T01:35:46.228319+00:00'
+created_by: ai-agent
+---
+
+src/types.ts — SymlinkEntry, PluginSettings interfaces, DEFAULT_SETTINGS. src/symlink-manager.ts — pure fs CRUD logic: validateCreate, createSymlink, removeSymlink, toggleSymlink, validateEntry. No Obsidian imports. Takes vaultBasePath as param. src/main.ts — SymlinkManagerPlugin extends Plugin. onload loads settings and validates existing symlinks. onunload is intentionally empty (symlinks persist). Public API: addSymlink, removeSymlinkEntry, toggleSymlinkEntry, toggleAll — these are the methods the settings tab, commands, and modals will call in Phases 2+3. All user feedback goes through new Notice(). The removeSymlink function in symlink-manager.ts checks isSymbolicLink() before unlinkSync — it will refuse to remove a real directory.
+
+Related:
+[[Obsidian Symlink Plugin — Project Overview]]
+[[Vault Root Path Access]]
+[[Core Engine Module Separation]]
+
+================================================================================
+
+FILE: memory\Phase 2 createSymlinkFromPicker needs vault folder picker.md
+
+=========

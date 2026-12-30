@@ -1,0 +1,31 @@
+Traceback (most recent call last):
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\NEW\generador_notas_resultados_actualizado_v1.16.0.py", line 4393, in _generation_worker
+    result = self.service.execute(
+        input_path,
+        templates,
+        selected_group_ids=selected_group_ids,
+    )
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\NEW\generador_notas_resultados_actualizado_v1.16.0.py", line 1876, in execute
+    notes, skipped = build_notes(
+                     ~~~~~~~~~~~^
+        source_frame,
+        ^^^^^^^^^^^^^
+    ...<4 lines>...
+        use_group_rules=use_group_rules,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\NEW\generador_notas_resultados_actualizado_v1.16.0.py", line 1463, in build_notes
+    validate_configuration(
+    ~~~~~~~~~~~~~~~~~~~~~~^
+        source_frame, case_template, list(validation_templates.values())
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Hamilton Betancourt\Documents\Database\System\Public Release\2026\Coop Notas\NEW\generador_notas_resultados_actualizado_v1.16.0.py", line 1316, in validate_configuration
+    raise ValueError(
+    ...<5 lines>...
+    )
+ValueError: Faltan encabezados en el Excel:
+{BALANCE AHORROS}
+{CONGELACION DE FONDOS}

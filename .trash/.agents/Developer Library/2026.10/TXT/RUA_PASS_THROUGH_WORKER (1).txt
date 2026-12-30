@@ -1,0 +1,71 @@
+"""RUA pass-through worker: type the next URL in Chromium's address bar."""
+
+import asyncio
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+
+
+async def advance_after_read(page):
+    """WAIT 3s -> Ctrl+L/type URL/Enter -> WAIT 3s -> Refresh -> return."""
+    try:
+        import pyautogui
+    except ImportError as exc:
+        raise RuntimeError(
+            "Falta pyautogui. Instálalo en el mismo Python del probe: "
+            "python -m pip install pyautogui"
+        ) from exc
+
+    current_url = page.url
+    parts = urlsplit(current_url)
+    if (
+        parts.hostname != "tribunalelectronico.poderjudicial.pr"
+        or not parts.path.endswith("/dirabogados/Search.aspx")
+    ):
+        raise ValueError(f"URL RUA no válida: {current_url}")
+
+    params = parse_qsl(parts.query, keep_blank_values=True)
+    values = [value for key, value in params if key == "i"]
+    current_number = int(values[-1]) if values and values[-1].isdigit() else 1
+    next_number = current_number + 1
+
+    updated_params = []
+    replaced = False
+    for key, value in params:
+        if key == "i":
+            if not replaced:
+                updated_params.append((key, str(next_number)))
+                replaced = True
+        else:
+            updated_params.append((key, value))
+    if not replaced:
+        updated_params.append(("i", str(next_number)))
+
+    next_url = urlunsplit((
+        parts.scheme, parts.netloc, parts.path, urlencode(updated_params), parts.fragment
+    ))
+
+    print("RUA WORKER: WAIT 1/2 — 3 segundos.", flush=True)
+    await asyncio.sleep(3)
+
+    # Playwright cannot type into browser chrome. pyautogui sends real OS-level keys.
+    print("RUA WORKER: DOMAIN WRITE — Ctrl+L, escribir URL y Enter.", flush=True)
+    await page.bring_to_front()
+    await asyncio.sleep(0.5)
+    pyautogui.hotkey("ctrl", "l")
+    pyautogui.write(next_url, interval=0.005)
+    pyautogui.press("enter")
+
+    # Wait for the browser to finish navigating before issuing Refresh.
+    try:
+        await page.wait_for_load_state("domcontentloaded", timeout=120000)
+    except Exception:
+        # Some sites may already be at DOMContentLoaded by the time we wait.
+        pass
+    print(f"RUA WORKER: ENTER enviado; URL observada={page.url}", flush=True)
+
+    print("RUA WORKER: WAIT 2/2 — 3 segundos.", flush=True)
+    await asyncio.sleep(3)
+
+    print("RUA WORKER: REFRESH.", flush=True)
+    await page.reload(wait_until="domcontentloaded", timeout=120000)
+    print(f"RUA WORKER: REFRESH complete; URL={page.url}. CLOSE worker call.", flush=True)
+    return page.url

@@ -1,0 +1,358 @@
+---
+title: "Essentials for Open WebUI"
+source: "https://docs.openwebui.com/getting-started/essentials"
+author:
+published:
+created: 2026-11-09
+description: "Configure tools, task models, document retrieval, web search, and other everyday workflows after your first Open WebUI installation."
+tags:
+  - "clippings"
+---
+You have installed Open WebUI, connected a provider, and had your first conversation. This page covers the key things that turn a basic chat UI into a setup that works well day-to-day. None of them are required, but most users end up reaching for all of them within the first week.
+
+Work through in order, or jump to the section you need:
+
+> [!-success] -success
+> Deploying for a team?
+> 
+> If you are setting up Open WebUI for multiple users, also read the [**Scaling Open WebUI**](https://docs.openwebui.com/getting-started/advanced-topics/scaling) guide. It covers infrastructure decisions (PostgreSQL, Redis, external vector databases, shared storage) that are separate from the feature-level essentials on this page. The two guides are additive: work through the essentials here for day-to-day usage, and the scaling guide for multi-user infrastructure.
+
+---
+
+## Plugins
+
+Open WebUI ships with a lot out of the box, but its real power is that it is designed to be extended. Many of the advanced capabilities people show in demos (auto-translation, token/cost tracking, custom post-processing, niche provider integrations) are **plugins** built on top of the platform. Understanding the plugin landscape is the single biggest unlock for a new user.
+
+There are two plugin families: **Tools** and **Functions**.
+
+**Tools** give the model abilities it can call during a response:
+
+| Source | What it does | Examples |
+| --- | --- | --- |
+| **Built-in** | System tools that ship with Open WebUI. Enable in the admin panel, no install needed. | Web Search, Code Interpreter, Image Generation, Memory, Notes, Knowledge retrieval |
+| **Custom** |  |  |
+| ↳ Tool | Code you write yourself or install from the [community site](https://openwebui.com/). Manage in **Workspace > Tools**. | Langfuse / OpenLit observability, Home Assistant, arXiv / PubMed lookups, Wolfram Alpha, Jira / Linear, SQL queries |
+| ↳ Tool server | External services connected via **MCP** or **OpenAPI**. Configure in **Settings > Admin > Integrations**. | Your own microservices, third-party APIs, existing MCP servers |
+
+**Functions** run at the platform level and modify how Open WebUI itself behaves. There are three types:
+
+| Type | What it does | Examples |
+| --- | --- | --- |
+| **Pipes** | Add a new "model" to the model picker, backed by custom code | Model-routing (cheap vs. expensive based on prompt), multi-step agent loops, custom LLM backends |
+| **Filters** | Modify every request and/or response as it passes through, automatically on every chat turn | Context trimming, PII scrubbing, token / cost counting, Langfuse tracing, response reformatting |
+| **Actions** | Add a button under each message that runs custom code when the user clicks it | "Regenerate follow-ups", "Translate reply", "Pin message", "Save to Knowledge" |
+
+### Installing plugins
+
+Both Tools and Functions are browsed and installed from the [**Open WebUI Community site**](https://openwebui.com/), a one-click catalog of thousands of community-built plugins. Pick one, click "Get", paste it into the admin panel, enable it, and configure its **valves** (the plugin's settings). You can also write your own from scratch in the admin panel.
+
+New to the catalog? The [**Community Plugins**](https://docs.openwebui.com/features/extensibility/community) guide is the beginner's map: how to find a plugin by what you want to do, and how to import it safely. One rule to internalize now: a plugin being featured or popular is **not** a security or quality review, and plugins run real code on your server, so read the source before you import.
+
+> [!-secondary] -secondary
+> Before you build, browse
+> 
+> Whenever you think "it would be nice if Open WebUI did X," it almost certainly already does via a plugin. There are thousands of plugins already written, and the one you need is usually already there. Even if nothing matches exactly, the closest hit is usually only about 20 lines off from what you want and you can fork it from the admin panel.
+
+Reference reading:
+
+- [Plugin overview](https://docs.openwebui.com/features/extensibility)
+- [Community Plugins](https://docs.openwebui.com/features/extensibility/community): browse and import safely
+- [Tools reference](https://docs.openwebui.com/features/extensibility/plugin/tools)
+- [Functions reference (Pipes/Filters/Actions)](https://docs.openwebui.com/features/extensibility/plugin/functions)
+- [MCP tool servers](https://docs.openwebui.com/features/extensibility/mcp)
+
+---
+
+## Tool Calling (Native vs Legacy)
+
+Almost everything else on this page (Web Search, Knowledge retrieval, Memory, Code Interpreter, Open Terminal) reaches the model as a **tool** it can call mid-answer. One instance-wide switch decides *how* the model calls those tools.
+
+**Native is now the default.** Every model that has not explicitly picked a mode uses **Native (Agentic) Mode**, which relies on the model's own built-in function-calling. This is what lets the model decide on its own when to search the web, look something up in a knowledge base or save a memory, instead of you toggling each tool by hand. It is faster, keeps the KV cache warm and is the only mode that unlocks the built-in system tools (Memory, Notes, Knowledge, Channels, Agentic Research).
+
+**Legacy is the opt-out.** The old prompt-injection approach (previously called "Default") is renamed **Legacy** and is unsupported. Any model that depended on the old behavior now runs Native unless you switch it back. If a model struggles with Native, the right fix is a better tool-calling model, not Legacy. You don't need a frontier model for this — GPT-5.6 Luna, Gemini 3.5 Flash-Lite, MiniMax M3, or Muse Glimmer 30B locally are all reliable and are a reasonable minimum.
+
+More detail, including how to switch one model or your whole instance to Legacy:
+
+- [Tool Calling Modes: Native vs. Legacy](https://docs.openwebui.com/features/extensibility/plugin/tools#tool-calling-modes-default-vs-native)
+- [How to switch all models to Legacy](https://docs.openwebui.com/features/extensibility/plugin/tools#enable-legacy-for-all-models)
+
+---
+
+## Prompt caching (KV cache)
+
+Providers cache the opening tokens of your request and charge less for the part they can reuse, so a conversation whose beginning never changes is cheaper and starts answering faster. OpenAI, Gemini and DeepSeek do this automatically; Anthropic caches only when the request asks it to, on every request. Several Open WebUI features rewrite the beginning of the request on each turn, which throws that cache away. The settings below stop them.
+
+### Recommended caching config
+
+Set these on the model in **Settings > Admin > Models**, click the pencil (**Edit**), then **Capabilities** and **Builtin Tools**:
+
+| Setting | Recommended value | Why |
+| --- | --- | --- |
+| **System prompt** | Fixed text that does not regenerate per turn | It is the largest block that can stay cached |
+| **Preload files** | **Off**, with **File Upload** left on | Stops file content being injected into every message, and this is the switch that hands the model the builtin file tools instead |
+| **Citations** | Optional: **Off**, with your citation rules written into the system prompt | With Native function calling citations keep the cache intact. Off makes the request smaller and removes the source pills under the reply |
+| **Builtin Tools** | On, with the categories you need enabled | Retrieval stays on demand, so results are appended at the end and the cached opening is untouched |
+| **Function calling** | **Native** | Builtin tools do not exist in Legacy mode |
+| **Memory** | Use Native function calling, where recalled memories arrive once per reply after your message, or set `ENABLE_MEMORY_SYSTEM_CONTEXT=false` and let the model fetch them with the memory tools | With Legacy, memories are appended to your message on every turn and shift as the conversation changes topic |
+
+Keep the tool list itself stable as well. Tool definitions sit next to the system prompt in the cached part, so switching categories or turning web search on mid-conversation invalidates the cache from that point. Voice mode needs no attention: its prompt is prepended once and stays constant for the session.
+
+More detail: [Prompt Caching (KV Cache) Optimization](https://docs.openwebui.com/features/chat-conversations/prompt-caching).
+
+---
+
+## Task models
+
+> [!-info] -info
+> Good to know
+> 
+> By default, background tasks (titles, tags, follow-ups) use your main chat model; autocomplete is off until an admin enables it and **Prompt Autocompletion** is turned on in Settings > Interface (by each user, or for everyone through the admin's Default Interface Settings). Setting a dedicated task model is the easiest way to improve speed and reduce unnecessary API costs.
+
+Every time Open WebUI needs a short piece of "thinking" for a UI feature (writing a chat **title** for the sidebar, generating **tags**, suggesting **follow-up messages**, powering the **autocomplete** in the prompt box) it calls a **Task Model**. By default that task model is whatever main model you are currently chatting with, which means:
+
+- Your expensive flagship model gets invoked every time you open a new chat just to write "Groceries list."
+- On a slow local model, every keystroke feels laggy because autocomplete is waiting on a 30B-parameter model.
+- A reasoning model (o1, r1, Claude with extended thinking) spends five seconds *thinking* before producing a three-word title.
+
+These run in the background, so they are easy to overlook. A dedicated task model is a small change that makes a noticeable difference.
+
+**Fix:** In **Settings > Admin > Interface**, set a dedicated Task Model. There are two fields, because the right choice depends on what your main chat model is:
+
+> [!-success] -success
+> Recommended task models
+> 
+> - **Task Model (External)**: Set to a fast, cheap, *non-reasoning* cloud model like `gpt-5.6-luna`, `gemini-3.5-flash-lite`, or `deepseek-v4-flash`.
+> - **Task Model (Local)**: Set to a small local model like `qwen3.5:2b` or `qwen3.5:0.8b`. Title and tag generation needs very little capability, don't spend a 27B model on it.
+> 
+> The main chat experience does not change. The background chores just stop dragging.
+
+Under the two pickers, **Task Model Parameters** sets what those background requests are allowed to spend. Most people never touch it, so leave it until something looks wrong: see [Task Models](https://docs.openwebui.com/features/administration/task-models#task-model-parameters).
+
+While you are in the Interface settings, you can also disable these chores entirely if you are on a low-spec machine or simply do not want them. Each one has both an **admin toggle** in the same page and an **environment variable**:
+
+| Chore | Admin toggle (Settings > Interface) | Env var |
+| --- | --- | --- |
+| Autocomplete *(fires on every keystroke)* | **Autocomplete Generation** | `ENABLE_AUTOCOMPLETE_GENERATION=False` |
+| Follow-up suggestions | **Follow-up Generation** | `ENABLE_FOLLOW_UP_GENERATION=False` |
+| Chat title generation | **Title Generation** | `ENABLE_TITLE_GENERATION=False` |
+| Tag generation | **Tags Generation** | `ENABLE_TAGS_GENERATION=False` |
+
+> [!-success] -success
+> Performance on weak hardware
+> 
+> Autocomplete is off by default. Once enabled, it is the single biggest "make it snappy" toggle on weak hardware. It fires on every keystroke, so a slow task model turns the whole prompt box into molasses. Disable it first if the UI feels sluggish.
+
+More detail: [Task Models](https://docs.openwebui.com/features/administration/task-models) and [Performance & RAM: Dedicated Task Models](https://docs.openwebui.com/troubleshooting/performance#1-dedicated-task-models).
+
+---
+
+## Context management
+
+After enough back-and-forth you will eventually see:
+
+> `The prompt is too long: 207601, model maximum context length: 202751`
+
+> [!-secondary] -secondary
+> This is not an Open WebUI bug
+> 
+> This error comes from your model provider, not from Open WebUI. Every time you send a message, the *entire* conversation (system prompt, all previous turns, attached files, tool call results, and your new message) is sent as the "prompt." When the sum exceeds the model's context window, the provider rejects the request.
+
+### The built-in answer: Context Compaction
+
+Open WebUI ships **Context Compaction** for exactly this. Once a chat's estimated context passes a token threshold, a model summarizes the older messages, and the conversation continues from that summary plus the most recent messages, so a long chat keeps going instead of hitting the wall. It runs server-side and changes only what is sent to the model on that turn. Your chat is still stored and displayed in full, and nothing is deleted. A **Context compacted** line marks the message where older messages were summarized, and clicking it shows the summary. While compaction runs, the chat shows **Compacting context** in that place, and an error there if it fails.
+
+It is **off by default**. An administrator turns it on in **Settings > Admin > Interface**, where the token threshold (default `80000`), the model that writes the summaries, the share of recent messages kept verbatim and an optional custom summary prompt are all configurable. Set the threshold below your model's real context window.
+
+Two things to know before you lean on it:
+
+- Crossing the threshold does not guarantee it ran. At the start of a turn the cut has to land on a user message, so a chat that is one enormous exchange with no earlier turns is sent uncompacted. That happens silently and is retried on the next turn, so compaction works as a relief valve with no hard ceiling. A long run of tool calls is the exception: compaction also runs between tool rounds and can cut there.
+- The token figure is an estimate wherever your provider did not report real usage, so read it as a gauge rather than an exact count.
+
+With it enabled, `/compact` in the chat input compacts the conversation right away instead of waiting for the threshold.
+
+### When you need a different policy
+
+Compaction is the summarize-and-replace strategy. For a hard cap on chat length, attachments dropped before dialogue, tool results trimmed first or a different window per model, install a **filter Function** instead. Open WebUI ships no blind trimmer, because tokenizers, context windows and the right policy all differ per model and per deployment.
+
+> [!-success] -success
+> Quick fix
+> 
+> Community filters for most common policies already exist and can be installed with one click. If none fits, the code is short enough to copy and adapt. See the full guide including a minimal "newest N turns" filter: [Troubleshooting: Context Window / Prompt Too Long](https://docs.openwebui.com/troubleshooting/context-window).
+
+More detail: [Context Compaction](https://docs.openwebui.com/troubleshooting/context-window#the-built-in-option-context-compaction) covers the checkpointing, the fallbacks when the summarizer fails, and the `context_usage` API for showing how close a chat is to compacting.
+
+---
+
+## Basic RAG
+
+**RAG** (Retrieval-Augmented Generation) is the feature that lets you say "Here's a 400-page PDF, answer my questions about it" without the model having to read the whole thing every turn. Open WebUI splits your documents into chunks, embeds them as vectors, stores them in a vector database, and at chat time retrieves just the relevant pieces to pass to the model.
+
+Two ways to use it, in order of simplicity:
+
+1. **One-off attachments.** Drag a file into any chat input and ask questions. The file is chunked and embedded just for that chat.
+2. **Knowledge bases.** For documents you want to reuse across many chats (company handbook, codebase, research library, user manual), go to **Workspace > Knowledge** and create a knowledge base. You can then attach the entire knowledge base to a chat (via the `#` shortcut in the input), or bind it to a model in **Workspace > Models** so that model always has it available.
+
+The defaults are reasonable for getting started. When you outgrow them, there are three knobs that matter most:
+
+- **Embedding engine.** The default (SentenceTransformers `all-MiniLM-L6-v2`) runs locally on CPU and consumes roughly 500 MB of RAM per replica. For any multi-user deployment, point at an external embeddings API (OpenAI, or Ollama with `nomic-embed-text`) via `RAG_EMBEDDING_ENGINE`.
+- **Content extraction engine.** The default uses `pypdf`, which leaks memory during heavy ingestion. For anything beyond casual use, switch to **Tika** or **Docling** via `CONTENT_EXTRACTION_ENGINE`, or point it at your own service with the [external engine](https://docs.openwebui.com/features/chat-conversations/rag/document-extraction/external) if you need per-file-type routing or custom logic.
+- **Vector database.** The default ChromaDB (local SQLite-backed; the `:slim` image defaults to PGVector instead) does not tolerate multi-replica deployments. At scale, switch to **PGVector**. It is the only vector database officially supported and maintained by the Open WebUI team. Milvus, Qdrant, and MariaDB Vector are also available as non-core integrations: they may break on upgrades, and fixes come from outside the core Open WebUI maintenance path. See the [env-configuration reference](https://docs.openwebui.com/reference/env-configuration#vector_db) for setup and the integration disclaimers on each provider.
+
+> [!-secondary] -secondary
+> When to worry about this
+> 
+> None of these matter for "a single user with a handful of PDFs." All of them start mattering the moment you have 100 documents or 10 concurrent users.
+
+### Recommended starting config
+
+If you just want RAG to work well out of the box, these settings are a solid general-purpose starting point. They are not fine-tuned for every use case, but they will produce noticeably better results than the defaults for most document types.
+
+Set these in **Settings > Admin > Documents**:
+
+| Setting | Default | Recommended value | Why |
+| --- | --- | --- | --- |
+| **Text Splitter** | `character` | `token` | Token-based splitting produces more consistent chunk sizes across document types |
+| **Markdown Header Text Splitter** | On | **On** | Respects document structure by splitting at headings, keeping sections coherent |
+| **Chunk Size** | `1024` | `2000` | Larger chunks preserve more surrounding context per retrieval hit |
+| **Chunk Overlap** | `100` | `200` | More overlap means less chance of cutting a key sentence in half |
+| **Top K** | `10` | `15` | Retrieves more candidate chunks, giving the model a wider pool of relevant context. If you are working with local models that have constrained context sizes, lower this to `5` to avoid filling the context window with retrieved chunks |
+| **Embedding Model** | `all-MiniLM-L6-v2` (local CPU) | External (OpenAI or Ollama) | The default works for a single user but consumes ~500 MB RAM per replica. For any multi-user setup, use an external embedding API instead |
+
+> [!-success] -success
+> Embedding model
+> 
+> The default SentenceTransformers model runs locally on CPU and is fine for a single user getting started. For anything beyond that, point at an external embeddings API: set `RAG_EMBEDDING_ENGINE=openai` with an OpenAI API key, or `RAG_EMBEDDING_ENGINE=ollama` with any Ollama embedding model (e.g., `nomic-embed-text`). This offloads the work and frees significant RAM.
+
+> [!-success] -success
+> Enhanced agentic RAG: enable kb\_exec
+> 
+> Native function calling is the default, so for a noticeably better knowledge-base experience set `ENABLE_KB_EXEC=True`. It gives the model a filesystem-style interface over your knowledge (`ls`, `tree`, `grep`, `cat`, read-by-line) that capable models chain more reliably than the individual search tools, so they find the right passage more often. It has no effect for models set to Legacy. See [Filesystem-style access](https://docs.openwebui.com/features/workspace/knowledge#filesystem-style-access-kb_exec).
+
+More detail:
+
+- [RAG overview](https://docs.openwebui.com/features/chat-conversations/rag/)
+- [Knowledge workspace](https://docs.openwebui.com/features/workspace/knowledge)
+- [Performance tuning for RAG](https://docs.openwebui.com/troubleshooting/performance#embedding-engine)
+- [Scaling: external vector database](https://docs.openwebui.com/getting-started/advanced-topics/scaling#step-4-switch-to-an-external-vector-database), required for multi-replica deployments
+- [Scaling: content extraction & embeddings](https://docs.openwebui.com/getting-started/advanced-topics/scaling#step-6-fix-content-extraction--embeddings), fixing memory leaks at scale
+
+---
+
+## Web Search
+
+Models only know what was in their training data. That data has a cutoff date and never includes anything private to your world (today's news, a library released last month, the current price of something). **Web Search** closes the gap: it lets the model run live searches and read the results mid-answer, so replies cite current sources instead of guessing from stale memory.
+
+It is a built-in tool, so there is nothing to install. The one decision is **which search provider to use**, and Open WebUI supports over twenty of them. They fall into two rough groups:
+
+- **Self-hosted, no API key.** Run your own search backend and keep every query in-house. [**SearXNG**](https://docs.openwebui.com/features/chat-conversations/web-search/providers/searxng) is the usual pick.
+- **Commercial APIs.** [**Tavily**](https://docs.openwebui.com/features/chat-conversations/web-search/providers/tavily), [**Brave**](https://docs.openwebui.com/features/chat-conversations/web-search/providers/brave), [**Exa AI**](https://docs.openwebui.com/features/chat-conversations/web-search/providers/exa), [**Perplexity Search**](https://docs.openwebui.com/features/chat-conversations/web-search/providers/perplexity_search), [**Firecrawl**](https://docs.openwebui.com/features/chat-conversations/web-search/providers/firecrawl) and others trade an API key (and usually a bill) for higher-quality, AI-tuned results.
+
+**Enable it:** go to **Settings > Admin > Web Search**, toggle **Enable Web Search**, then pick your provider and paste its key or config. In any chat, switch web search on for a message with the **+** button in the prompt field.
+
+> [!-success] -success
+> Native function calling does the rest
+> 
+> Native is the default tool-calling mode now. With web search switched on for the chat, the model decides on its own when a question needs the live web and runs the search as a tool. To have it on in every chat, check **Web Search** under **Default Features** in the model settings.
+
+More detail:
+
+- [**Web Search providers**](https://docs.openwebui.com/features/chat-conversations/web-search): the full list, with setup steps for each, so you can pick the one that fits
+- [Agentic / multi-step web search](https://docs.openwebui.com/features/chat-conversations/web-search/agentic-search)
+- [Save search results to a Knowledge base](https://docs.openwebui.com/features/chat-conversations/web-search/save-to-knowledge)
+- [Web Search troubleshooting](https://docs.openwebui.com/troubleshooting/web-search)
+
+---
+
+## Open Terminal
+
+If "run Python" is too restrictive and you want the model to actually work on your machine (clone repos, install packages, run test suites, spin up a local preview of a website, iterate on a data report against a real CSV), that is what [**Open Terminal**](https://docs.openwebui.com/features/open-terminal) is for. It connects a real shell (sandboxed in a Docker container by default, or bare-metal if you want) as a tool the model can call the same way it calls any other tool. In-chat file browser, live web previews, and skill definitions are included.
+
+> [!-success] -success
+> Try this
+> 
+> This is the biggest "aha" feature once you get past basic chat. It turns Open WebUI from a chat UI into a place where the model actually builds things for you. If Native Mode is on and you have given the model a capable terminal, ask it to build you a small app or run an analysis on a folder of files and watch it go.
+
+More detail:
+
+- [Open Terminal: give your AI a real computer](https://docs.openwebui.com/features/open-terminal)
+- [Use cases: software development, data reports, app builder, research assistant, and more](https://docs.openwebui.com/features/open-terminal/use-cases/advanced-workflows/)
+
+> [!-info] -info
+> info
+> 
+> [**Open WebUI Computer**](https://github.com/open-webui/computer) by the Open WebUI team is your entire computer in a browser tab: files, terminal, git, editor, and AI, accessible from any device. It connects to Open WebUI via its gateway API.
+
+---
+
+## Open WebUI Computer
+
+Open Terminal hands the chat model a quick toolbox to run a task for you inside Open WebUI. **[Open WebUI Computer](https://docs.openwebui.com/ecosystem/computer)** is a different thing entirely: a full-blown agentic cowork and coding app in its own right. It is a self-hosted workspace with a terminal, file browser, editor, git and a capable AI agent living in it, that you can reach from anywhere once you have set it up to be reachable.
+
+It is a **separate Open WebUI project**, but a first-class, fully integratable one. Open WebUI Computer's OpenAI-compatible gateway exposes each workspace as a model, so you plug an Open WebUI Computer workspace straight into Open WebUI as a connection and drive the whole agentic coding loop (branching and all) from your normal chat UI. The same workspaces are reachable from Telegram, Discord, Slack and other apps too, so a project follows you onto whatever device you happen to be on.
+
+> [!-success] -success
+> Use both, they do different jobs
+> 
+> Open Terminal is the model's scratchpad for one-off tasks inside an Open WebUI chat. Open WebUI Computer is a standing coding workspace you own and operate from anywhere, and you can run both at once: Open Terminal for quick in-chat jobs, a connected Open WebUI Computer workspace when you want a real project environment with the agent set up in it.
+
+More detail:
+
+- [Open WebUI Computer: your computer in a browser](https://docs.openwebui.com/ecosystem/computer)
+- [Connect an Open WebUI Computer workspace to Open WebUI](https://docs.openwebui.com/ecosystem/computer/automate/open-webui)
+
+---
+
+## What to do next
+
+You do not need all of the above at once. A reasonable order for a new install:
+
+1. Pick a good default model, have a few conversations, get a feel for the UI.
+2. Set a Task Model and decide which background chores you actually want enabled. This is the single biggest "feels better" change you can make, and it directly addresses hidden per-chat costs.
+3. Enable the built-in tools you want (web search, image generation, code execution, memory) and install one or two community Tools that match your work.
+4. Install a context filter the first time you see "prompt is too long."
+5. Set up a Knowledge base when you want to ask questions across multiple documents.
+6. Point the model at Open Terminal and let it actually build things for you.
+7. Revisit the RAG infrastructure section if you go beyond a single user.
+
+For a specific workflow:
+
+- [Ask questions about your documents](https://docs.openwebui.com/features/workspace/knowledge).
+- [Run without an internet connection](https://docs.openwebui.com/tutorials/maintenance/offline-mode).
+- [Share an instance with your team](https://docs.openwebui.com/getting-started/sharing).
+- [Connect local and cloud models](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider).
+- [Keep a knowledge base synchronized](https://docs.openwebui.com/ecosystem/knowledge-base-sync).
+
+Everything else (enterprise SSO, multi-replica HA, Redis scaling, observability) is in [Advanced Topics](https://docs.openwebui.com/getting-started/advanced-topics) and [Troubleshooting](https://docs.openwebui.com/troubleshooting) when and if you need it.
+
+---
+
+## Troubleshooting
+
+When something goes wrong, start here:
+
+| Having problems with... | Read this |
+| --- | --- |
+| Connection refused, 401 errors, CORS failures, WebSocket disconnects | [Connection Errors](https://docs.openwebui.com/troubleshooting/connection-error) |
+| "Prompt is too long" or context window exceeded | [Context Window / Prompt Too Long](https://docs.openwebui.com/troubleshooting/context-window) |
+| RAG not returning relevant results, uploads failing, knowledge base issues | [RAG Troubleshooting](https://docs.openwebui.com/troubleshooting/rag) |
+| Web search not working or returning poor results | [Web Search Troubleshooting](https://docs.openwebui.com/troubleshooting/web-search) |
+| Image generation errors or provider setup | [Image Generation Troubleshooting](https://docs.openwebui.com/troubleshooting/image-generation) |
+| Speech-to-text, text-to-speech, or audio playback | [Audio Troubleshooting](https://docs.openwebui.com/troubleshooting/audio) |
+| SSO, OAuth, or LDAP login issues | [SSO & OAuth Troubleshooting](https://docs.openwebui.com/troubleshooting/sso) |
+| High memory usage, slow responses, or worker crashes | [Performance & RAM](https://docs.openwebui.com/troubleshooting/performance) · [Scaling Guide](https://docs.openwebui.com/getting-started/advanced-topics/scaling) |
+| Login loops, config drift, or database locks in multi-replica setups | [Scaling & HA Troubleshooting](https://docs.openwebui.com/troubleshooting/multi-replica) · [Scaling Guide](https://docs.openwebui.com/getting-started/advanced-topics/scaling) |
+| Locked out of admin account | [Reset Admin Password](https://docs.openwebui.com/troubleshooting/password-reset) |
+| TLS certificate errors with custom/internal CAs | [Custom CA Store](https://docs.openwebui.com/troubleshooting/custom-ca) |
+| Alembic migration errors or manual schema fixes | [Database Migration](https://docs.openwebui.com/troubleshooting/manual-database-migration) |
+
+---
+
+## Questions?
+
+This page is the condensed version. The full docs go much deeper. If you did not find what you needed:
+
+- **[Search the docs](https://docs.openwebui.com/)**: use the search box at the top of any page. There is a lot more in here than this overview covers.
+- **[Ask on GitHub Discussions](https://github.com/open-webui/open-webui/discussions)**: best for open-ended questions, feature discussions, and "how would I do X?" threads. Searchable and visible to future users who hit the same thing.
+- **[Ask on Discord](https://discord.gg/5rJgQTnV4s)**: the most active community. Try the `#questions` channel; there is also an experimental bot there with full docs and issue context that can answer most questions in a few seconds.
+- **[Ask on Reddit](https://www.reddit.com/r/OpenWebUI/)**: good for broader discussion, deployment stories, and community showcases.
+- **[Report a bug](https://github.com/open-webui/open-webui/issues)**: only after you have confirmed it is a bug (reproducible, latest version, template filled in). "It doesn't work" issues get closed; "here's the exact repro, here are the logs" issues get fixed.

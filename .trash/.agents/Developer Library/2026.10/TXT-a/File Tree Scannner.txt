@@ -1,0 +1,87 @@
+$Root = (Get-Location).Path
+$OutputFile = Join-Path $Root "system_tree.md"
+
+$IgnoredNames = @(
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".idea",
+    ".vscode",
+    "node_modules"
+)
+
+$IgnoredExtensions = @(
+    ".pyc",
+    ".pyo"
+)
+
+function Write-Tree {
+    param (
+        [string]$Path,
+        [string]$Prefix = ""
+    )
+
+    $items = Get-ChildItem -LiteralPath $Path -Force -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.Name -notin $IgnoredNames -and
+            $_.Extension -notin $IgnoredExtensions
+        } |
+        Sort-Object @{Expression = {$_.PSIsContainer}; Descending = $true},
+                    @{Expression = {$_.Name.ToLower()}; Ascending = $true}
+
+    for ($i = 0; $i -lt $items.Count; $i++) {
+
+        $item = $items[$i]
+        $isLast = ($i -eq $items.Count - 1)
+
+        if ($isLast) {
+            $Branch = "└── "
+            $NextPrefix = "$Prefix    "
+        }
+        else {
+            $Branch = "├── "
+            $NextPrefix = "$Prefix│   "
+        }
+
+        if ($item.PSIsContainer) {
+
+            "$Prefix$Branch$($item.Name)/"
+
+            Write-Tree `
+                -Path $item.FullName `
+                -Prefix $NextPrefix
+        }
+        else {
+
+            "$Prefix$Branch$($item.Name)"
+        }
+    }
+}
+
+$Timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss zzz"
+
+$Tree = @()
+$Tree += "# File Tree"
+$Tree += ""
+$Tree += "**Root:** ``$Root``  "
+$Tree += "**Generated:** ``$Timestamp``"
+$Tree += ""
+$Tree += '```text'
+$Tree += "$(Split-Path $Root -Leaf)/"
+$Tree += Write-Tree -Path $Root
+$Tree += '```'
+$Tree += ""
+
+$Tree | Set-Content -LiteralPath $OutputFile -Encoding UTF8
+
+Write-Host ""
+Write-Host "FILE TREE SCANNER"
+Write-Host "================="
+Write-Host "Root:   $Root"
+Write-Host "Output: $OutputFile"
+Write-Host ""
+Write-Host "DONE"

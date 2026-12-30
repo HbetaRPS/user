@@ -1,0 +1,651 @@
+
+)
+
+context_menu.add_command(
+    label="Copy Entire Grid",
+    command=copy_all
+)
+
+context_menu.add_command(
+    label="Paste",
+    command=paste_grid
+)
+
+context_menu.add_separator()
+
+context_menu.add_command(
+    label="Clear Selected Rows",
+    command=clear_selected_rows
+)
+
+context_menu.add_command(
+    label="Clear Grid",
+    command=clear_grid
+)
+
+
+def show_context_menu(event):
+
+    try:
+        event.widget.focus_set()
+        context_menu.tk_popup(event.x_root, event.y_root)
+    finally:
+        context_menu.grab_release()
+
+
+# =============================================================================
+# -- CASE ID NORMALIZATION
+# =============================================================================
+
+def cell_key(value):
+    """Return (normalized_key, is_integral_numeric_cell)."""
+    value_type = type(value)
+
+    if value is None or value_type is bool:
+        return None, False
+
+    # Fast paths for the common Excel value types.
+    if value_type is str:
+        key = value.strip()
+        return (key or None), False
+
+    if value_type is int:
+        return str(value), True
+
+    if value_type is float:
+        if value != value or value in (float("inf"), float("-inf")):
+            return None, False
+        if value.is_integer():
+            return str(int(value)), True
+        text = str(value).strip()
+        return (text or None), False
+
+    # Compatibility path for Decimal-like and numeric subclasses.
+    if isinstance(value, bool):
+        return None, False
+
+    if isinstance(value, Integral):
+        return str(int(value)), True
+
+    if isinstance(value, Real):
+        try:
+            if value != value or value in (float("inf"), float("-inf")):
+                return None, False
+            if value.is_integer():
+                return str(int(value)), True
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            pass
+
+    text = str(value).strip()
+    return (text or None), False
+
+
+def normalize_header(value):
+    if value is None:
+        return ""
+    return re.sub(r"\s+", " ", str(value).strip().casefold())
+
+
+def find_header_column(values):
+    for index, value in enumerate(values):
+        normalized = normalize_header(value)
+        if normalized in HEADER_ALIASES:
+            return index
+        # Retain the permissive legacy recognition for descriptive headers.
+        if "case id" in normalized or "caso id" in normalized:
+            return index
+        if "encontrar" in normalized:
+            return index
+    return None
+
+
+# =============================================================================
+# -- QUERY INDEX AND PARTIAL MATCHING
+# =============================================================================
+
+def build_query_index(queries):
+    """Preserve repeated input rows: {CASE_ID: [input row numbers]}"""
+    query_rows = {}
+    for row_number, query in queries:
+        query_rows.setdefault(query, []).append(row_number)
+    return query_rows
+
+
+def build_partial_patterns(query_rows):
+    """Build one native Regex scanner plus a prefix index.
+
+    Alternatives are ordered longest-first. At any text position the Regex
+    engine therefore returns the longest matching query. Any other query that
+    also matches at that exact position must be a prefix of that result; those
+    prefixes are precomputed once and emitted as additional overlapping hits.
+    This preserves all nested IDs while scanning the cell only once.
+    """
+    if not query_rows:
+        return None, {}
+
+    alternatives = sorted(query_rows, key=lambda item: (-len(item), item))
+    expression = "(?=(" + "|".join(
+        re.escape(item) for item in alternatives
+    ) + "))"
+    pattern = re.compile(expression)
+
+    prefixes = {}
+    for query in alternatives:
+        found = []
+        for end in range(1, len(query)):
+            candidate = query[:end]
+            if candidate in query_rows:
+                found.append(candidate)
+        prefixes[query] = tuple(found)
+
+    return pattern, prefixes
+
+
+def partial_hits(key, partial_engine):
+    """Return all distinct partial hits, including nested and shifted IDs.
+
+    Uses the compiled Regex scanner (not finditer) once per cell. Prefix
+    overlaps are restored from the startup-built index. Result ordering
+    remains compatible with the previous length-first matcher.
+    """
+    pattern, prefix_index = partial_engine
+    if pattern is None:
+        return ()
+
+    scanner = pattern.scanner(key)
+    positions = {}
+    while True:
+        match = scanner.search()
+        if match is None:
+            break
+        query = match.group(1)
+        position = match.start()
+        previous = positions.get(query)
+        if previous is None or position < previous:
+            positions[query] = position
+        for prefix in prefix_index[query]:
+            previous = positions.get(prefix)
+            if previous is None or position < previous:
+                positions[prefix] = position
+
+    if not positions:
+        return ()
+    return tuple(sorted(positions, key=lambda item: (len(item), positions[item])))
+
+
+def is_canonical_numeric_query(query):
+    """Preserve legacy numeric-cell partial-search semantics."""
+    return bool(re.fullmatch(r"(0|[1-9]\d*)", query))
+
+
+# =============================================================================
+# -- EXCEL FILE DISCOVERY
+# =============================================================================
+
+def _is_windows_hidden(item):
+    if os.name != "nt":
+        return False
+    try:
+        return bool(item.stat(follow_symlinks=False).st_file_attributes & 2)
+    except (OSError, AttributeError):
+        return False
+
+
+def discover_excel_files(search_folder):
+    """Recursive scandir discovery; excludes hidden/temp/output items."""
+    root_path = os.path.abspath(os.path.normpath(search_folder))
+    output_path = os.path.normcase(os.path.abspath(str(OUTPUT_ROOT)))
+    files = []
+    stack = [root_path]
+
+    while stack:
+        if cancel_event.is_set():
+            break
+        current = stack.pop()
+        try:
+            with os.scandir(current) as iterator:
+                for item in iterator:
+                    if cancel_event.is_set():
+                        break
+                    name = item.name
+                    if name.startswith((".", "~$")) or _is_windows_hidden(item):
+                        continue
+                    try:
+                        if item.is_dir(follow_symlinks=False):
+                            child_path = os.path.abspath(item.path)
+                            normalized_child = os.path.normcase(child_path)
+                            if (
+                                normalized_child == output_path
+                                or normalized_child.startswith(output_path + os.sep)
+                            ):
+                                continue
+                            stack.append(child_path)
+                        elif item.is_file(follow_symlinks=False):
+                            if Path(name).suffix.lower() in EXCEL_EXTENSIONS:
+                                files.append(Path(item.path))
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+
+    return sorted(files, key=lambda item: str(item).casefold())
+
+
+# =============================================================================
+# -- ZIP PREFILTER
+# =============================================================================
+
+def prefilter_safe_identifiers(query_rows):
+    """Only enable byte prefiltering when literal UTF-8 matching is safe."""
+    for query in query_rows:
+        if not query or not query.isascii() or not query.isprintable():
+            return False
+        if any(character in query for character in '&<>"\''):
+            return False
+    return True
+
+
+def build_zip_prefilter(query_rows):
+    """Encode identifiers once and reuse them across all workbook scans."""
+    if not query_rows or not prefilter_safe_identifiers(query_rows):
+        return None
+    encoded = tuple(query.encode("ascii") for query in query_rows)
+    return encoded, max(map(len, encoded))
+
+
+RICH_TEXT_RUN_PATTERN = re.compile(rb"<(?:[A-Za-z_][A-Za-z0-9_.-]*:)?r(?:\s|>)")
+ZIP_PREFILTER_MIN_SIZE = 1024 * 1024
+ZIP_PREFILTER_MAX_QUERIES = 100
+
+
+def zip_member_contains_any(archive, member_name, prefilter):
+    """Chunked ZIP scan; None requests safe fallback to workbook parsing."""
+    needles, max_query_length = prefilter
+    overlap = max(16, max_query_length - 1)
+    tail = b""
+    with archive.open(member_name, "r") as stream:
+        first_chunk = True
+        while True:
+            if cancel_event.is_set():
+                return None
+            chunk = stream.read(1024 * 1024)
+            if not chunk:
+                break
+            if first_chunk:
+                first_chunk = False
+                # UTF-16 XML cannot be safely searched using ASCII byte needles.
+                if chunk.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in chunk[:256]:
+                    return None
+            data = tail + chunk
+            # Rich strings may split a cell's visible text across XML runs.
+            # Namespaced XML is conservatively delegated to openpyxl as well.
+            if (
+                RICH_TEXT_RUN_PATTERN.search(data)
+                or b"xmlns:" in data
+            ):
+                return None
+            # bytes containment runs in C and benchmarks faster than a large
+            # alternation Regex for this many short identifiers.
+            if any(needle in data for needle in needles):
+                return True
+            tail = data[-overlap:] if overlap else b""
+    return False
+
+
+def zip_prefilter_file(file_path, query_rows, prefilter=None):
+    """True=possible hit, False=no hit, None=unsafe/error/cancelled fallback."""
+    if prefilter is None:
+        prefilter = build_zip_prefilter(query_rows)
+    if prefilter is None:
+        return None
+    try:
+        with zipfile.ZipFile(file_path, "r") as archive:
+            members = [
+                item.filename for item in archive.infolist()
+                if (
+                    item.filename == "xl/sharedStrings.xml"
+                    or (
+                        item.filename.startswith("xl/worksheets/")
+                        and item.filename.endswith(".xml")
+                    )
+                )
+            ]
+            for member in members:
+                if cancel_event.is_set():
+                    return None
+                result = zip_member_contains_any(archive, member, prefilter)
+                if result is None:
+                    return None
+                if result:
+                    return True
+        return False
+    except Exception:
+        return None
+
+
+# =============================================================================
+# -- HEADER DETECTION
+# =============================================================================
+
+def find_openpyxl_header(worksheet, limit=50):
+    """Reset read-only row bounds while retaining the declared column span."""
+    declared_max_column = worksheet.max_column or 1
+    worksheet.reset_dimensions()
+    max_column = max(1, min(declared_max_column, 16384))
+    for row_number, values in enumerate(
+        worksheet.iter_rows(
+            min_row=1, max_row=limit, max_col=max_column, values_only=True
+        ),
+        start=1
+    ):
+        column = find_header_column(values)
+        if column is not None:
+            return row_number, column + 1
+    return None, None
+
+
+def find_xlrd_header(worksheet, limit=50):
+    maximum = min(worksheet.nrows, limit)
+    for row_number in range(maximum):
+        column = find_header_column(worksheet.row_values(row_number))
+        if column is not None:
+            return row_number, column
+    return None, None
+
+
+# =============================================================================
+# -- EXCEL CELL ADDRESS
+# =============================================================================
+
+def get_xls_cell_address(row_number, column_number):
+
+    number = column_number + 1
+    letters = ""
+
+    while number:
+
+        number, remainder = divmod(number - 1, 26)
+
+        letters = chr(65 + remainder) + letters
+
+    return f"{letters}{row_number + 1}"
+
+
+def get_xlsx_cell_address(row_number, column_number):
+
+    return (
+        get_column_letter(column_number)
+        + str(row_number)
+    )
+
+
+# =============================================================================
+# -- REPORT CONFIGURATION
+# =============================================================================
+
+REPORT_HEADERS = [
+    "SEARCH ROW",
+    "CASE ID",
+    "FILE NAME",
+    "FILE PATH",
+    "WORKSHEET",
+    "CELL ADDRESS",
+    "CELL VALUE",
+    "MATCH TYPE",
+    "ROW",
+    "COLUMN",
+    "STATUS",
+    "DETAILS",
+]
+
+REPORT_WIDTHS = [
+    13,
+    22,
+    38,
+    75,
+    28,
+    16,
+    28,
+    18,
+    12,
+    12,
+    16,
+    55,
+]
+
+
+def styled_write_only_cell(worksheet, value, header=False):
+
+    cell = WriteOnlyCell(
+        worksheet,
+        value=value
+    )
+
+    if header:
+
+        cell.font = REPORT_HEADER_FONT
+        cell.fill = REPORT_HEADER_FILL
+        cell.alignment = REPORT_HEADER_ALIGNMENT
+
+
+    return cell
+
+
+REPORT_RECORD_COUNT = 0
+
+
+def append_report_header(worksheet):
+    worksheet.append([
+        styled_write_only_cell(worksheet, value, True)
+        for value in REPORT_HEADERS
+    ])
+
+
+def append_report_record(worksheet, record):
+    """Append raw values; style only the header to avoid per-cell objects."""
+    global REPORT_RECORD_COUNT
+    worksheet.append(record)
+    REPORT_RECORD_COUNT += 1
+
+
+# =============================================================================
+# -- SUMMARY WORKSHEET
+# =============================================================================
+
+def create_summary_sheet(
+    workbook,
+    settings,
+    statistics,
+    processing_time
+):
+
+    sheet = workbook.create_sheet(
+        title="SUMMARY"
+    )
+
+    sheet.column_dimensions["A"].width = 32
+    sheet.column_dimensions["B"].width = 85
+
+    sheet.append([
+        styled_write_only_cell(
+            sheet,
+            "GASPAR OS | CASE SEARCH SUMMARY",
+            True
+        )
+    ])
+
+    summary = [
+        ("SCRIPT NAME", SCRIPT_NAME),
+        ("SCRIPT VERSION", SCRIPT_VERSION),
+        (
+            "GENERATED DATETIME",
+            datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        ),
+        ("SEARCH FOLDER", settings["search_folder"]),
+        ("TOTAL CASE IDS", statistics["total_case_ids"]),
+        ("TOTAL MATCHES", statistics["total_matches"]),
+        ("FILES SCANNED", statistics["files_scanned"]),
+        (
+            "FILES SKIPPED (PREFILTER)",
+            statistics["files_skipped_prefilter"]
+        ),
+        (
+            "WORKSHEETS SCANNED",
+            statistics["worksheets_scanned"]
+        ),
+        ("ERRORS", statistics["errors"]),
+        (
+            "PROCESSING TIME",
+            f"{processing_time:.2f} seconds"
+        ),
+        (
+            "UNIQUE FILES ONLY",
+            "ON" if settings["unique_files_only"] else "OFF"
+        ),
+        (
+            "PARTIAL SEARCH",
+            "ON" if settings["partial_search"] else "OFF"
+        ),
+        (
+            "PREFILTER NOTE",
+            "Only XLSX/XLSM files >= 1 MiB are prefiltered; uncertain cases fall back to workbook parsing."
+        ),
+        ("TIME | FILE DISCOVERY", f"{statistics.get('stage_times', {}).get('discovery', 0.0):.3f} seconds"),
+        ("TIME | ZIP PREFILTER", f"{statistics.get('stage_times', {}).get('prefilter', 0.0):.3f} seconds"),
+        ("TIME | WORKBOOK PROCESSING", f"{statistics.get('stage_times', {}).get('workbook_processing', 0.0):.3f} seconds"),
+    ]
+
+    for label, value in summary:
+
+        sheet.append([label, value])
+
+    return sheet
+
+
+# =============================================================================
+# -- REPORT RECORDS
+# =============================================================================
+
+def build_match_record(
+    search_row,
+    case_id,
+    file_path,
+    worksheet_name,
+    cell_address,
+    cell_value,
+    match_type,
+    row_number,
+    column_number
+):
+
+    return [
+        search_row,
+        case_id,
+        file_path.name,
+        str(file_path),
+        worksheet_name,
+        cell_address,
+        str(cell_value),
+        match_type,
+        row_number,
+        column_number,
+        "FOUND",
+        "",
+    ]
+
+
+def build_not_found_record(search_row, case_id):
+
+    return [
+        search_row,
+        case_id,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "NOT FOUND",
+        "No matching CASE ID found.",
+    ]
+
+
+def build_error_record(
+    search_row,
+    case_id,
+    file_path,
+    worksheet_name,
+    details
+):
+
+    return [
+        search_row,
+        case_id,
+        file_path.name if file_path else "",
+        str(file_path) if file_path else "",
+        worksheet_name or "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "ERROR",
+        str(details)[:1000],
+    ]
+
+
+# =============================================================================
+# -- MATCH RECORD EMISSION
+# =============================================================================
+
+def emit_matches(
+    case_ids,
+    numeric_cell,
+    value,
+    row_number,
+    column_number,
+    cell_address,
+    file_path,
+    worksheet_name,
+    query_rows,
+    settings,
+    statistics,
+    matched_ids,
+    file_found_ids,
+    report_sheet
+):
+    match_type = "EXACT NUMBER" if numeric_cell else "EXACT TEXT"
+    for case_id in case_ids:
+        if settings["unique_files_only"] and case_id in file_found_ids:
+            continue
+        file_found_ids.add(case_id)
+        matched_ids.add(case_id)
+        for search_row in query_rows[case_id]:
+            append_report_record(
+                report_sheet,
+                build_match_record(
+                    search_row, case_id, file_path, worksheet_name,
+                    cell_address, value, match_type, row_number, column_number
+                )
+            )
+            statistics["total_matches"] += 1
+
+
+def _append_incident_error(report_sheet, query_rows, file_path, worksheet_name, error):
+    case_id, search_rows = next(iter(query_rows.items()))
+    append_report_record(
+        report_sheet,
+        build_error_record(
+            search_rows[0], case_id, file_path, worksheet_name,
+            f"{type(error).__name__}: {error}"
+        )
+    )
+
+
+# =============================================================================
+# -- OPENPYXL WORKBOOK PROCESSOR
+# =============================================================================
+
+def process_openpyxl_file(

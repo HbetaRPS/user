@@ -1,0 +1,681 @@
+
+# =============================================================================
+# GASPAR OS | EXCEL CASE VLOOKUP
+# SCRIPT NAME: excel-case-vlookup.py
+# SCRIPT VERSION: v1.2.0
+# AUTHOR: Hamilton R. Betancourt
+# AGENT: ChatGPT OpenAI
+# PYTHON: 3.10+
+# UPDATE: v1.2.0 FAST ENGINE | single-pass Regex + lean report writer
+# =============================================================================
+
+
+# =============================================================================
+# -- IMPORTS
+# =============================================================================
+
+import os
+import sys
+import re
+import json
+import time
+import queue
+import zipfile
+import threading
+import tkinter as tk
+
+from pathlib import Path
+from datetime import datetime
+from numbers import Integral, Real
+from tkinter import filedialog, messagebox
+
+
+# =============================================================================
+# -- CONFIGURATION
+# =============================================================================
+
+SCRIPT_NAME = "excel-case-vlookup.py"
+SCRIPT_VERSION = "v1.2.0"
+
+AUTHOR = "Hamilton R. Betancourt"
+AGENT = "ChatGPT OpenAI"
+
+GRID_ROWS = 100
+
+EXCEL_EXTENSIONS = {
+    ".xlsx",
+    ".xlsm",
+    ".xls",
+}
+
+HEADER_ALIASES = {
+    "case id",
+    "case id*",
+    "case id**",
+    "caso id",
+    "caso id*",
+    "caso id**",
+    "encontrar",
+}
+
+BASE_DIR = Path(__file__).resolve().parent
+
+OUTPUT_ROOT = BASE_DIR / "excel-case-vlookup-cache"
+
+PREFERENCE_FILE = (
+    OUTPUT_ROOT / "excel-case-vlookup.preferences.json"
+)
+
+OUTPUT_ROOT.mkdir(
+    parents=True,
+    exist_ok=True
+)
+
+
+# =============================================================================
+# -- DEPENDENCIES
+# =============================================================================
+
+if sys.version_info < (3, 10):
+    raise RuntimeError("Python 3.10 or newer is required.")
+
+try:
+    import customtkinter as ctk
+
+    from openpyxl import Workbook, load_workbook
+    from openpyxl.cell import WriteOnlyCell
+    from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.utils import get_column_letter
+
+    import xlrd
+
+except Exception as error:
+    error_root = tk.Tk()
+    error_root.withdraw()
+    messagebox.showerror(
+        "Initialization Error",
+        f"{SCRIPT_NAME} | {SCRIPT_VERSION}\n\n{error}\n\n"
+        "Install dependencies with:\n"
+        "py -3.13 -m pip install customtkinter openpyxl xlrd",
+        parent=error_root
+    )
+    error_root.destroy()
+    raise SystemExit(1)
+
+
+# =============================================================================
+# -- REPORT STYLES
+# =============================================================================
+
+REPORT_HEADER_FONT = Font(
+    name="Segoe UI",
+    bold=True,
+    color="FFFFFF",
+    size=10
+)
+
+REPORT_HEADER_FILL = PatternFill(
+    "solid",
+    fgColor="193F5C"
+)
+
+REPORT_HEADER_ALIGNMENT = Alignment(
+    horizontal="center",
+    vertical="center"
+)
+
+
+# =============================================================================
+# -- PREFERENCES
+# =============================================================================
+
+def load_preferences():
+
+    defaults = {
+        "appearance_mode": "System",
+        "search_folder": "",
+        "unique_files_only": False,
+        "partial_search": False,
+    }
+
+    try:
+
+        if PREFERENCE_FILE.exists():
+
+            with open(
+                PREFERENCE_FILE,
+                "r",
+                encoding="utf-8"
+            ) as file:
+
+                saved = json.load(file)
+
+            for key in defaults:
+                if key in saved:
+                    defaults[key] = saved[key]
+
+    except Exception:
+        pass
+
+    if defaults["appearance_mode"] not in (
+        "System", "Light", "Dark"
+    ):
+        defaults["appearance_mode"] = "System"
+
+    return defaults
+
+
+preferences = load_preferences()
+
+
+def save_preferences():
+
+    try:
+
+        data = {
+            "appearance_mode": appearance_mode_var.get(),
+            "search_folder": search_folder_var.get(),
+            "unique_files_only": unique_files_var.get(),
+            "partial_search": partial_search_var.get(),
+        }
+
+        temporary = PREFERENCE_FILE.with_suffix(".tmp")
+
+        with open(
+            temporary,
+            "w",
+            encoding="utf-8"
+        ) as file:
+
+            json.dump(data, file, indent=4)
+
+        temporary.replace(PREFERENCE_FILE)
+
+    except Exception:
+        pass
+
+
+# =============================================================================
+# -- APPLICATION STATE
+# =============================================================================
+
+ctk.set_appearance_mode(
+    preferences["appearance_mode"]
+)
+
+ctk.set_default_color_theme("blue")
+
+root = ctk.CTk()
+
+screen_width = root.winfo_screenwidth()
+screen_height = root.winfo_screenheight()
+
+window_width = min(1050, int(screen_width * 0.94))
+window_height = min(900, int(screen_height * 0.92))
+
+root.title(
+    f"GASPAR OS | EXCEL CASE VLOOKUP | {SCRIPT_VERSION}"
+)
+
+root.geometry(
+    f"{window_width}x{window_height}"
+)
+
+root.minsize(760, 620)
+
+appearance_mode_var = tk.StringVar(
+    master=root,
+    value=preferences["appearance_mode"]
+)
+
+search_folder_var = tk.StringVar(
+    master=root,
+    value=preferences["search_folder"]
+)
+
+unique_files_var = tk.BooleanVar(
+    master=root,
+    value=preferences["unique_files_only"]
+)
+
+partial_search_var = tk.BooleanVar(
+    master=root,
+    value=preferences["partial_search"]
+)
+
+status_var = tk.StringVar(
+    master=root,
+    value="Ready."
+)
+
+progress_var = tk.DoubleVar(
+    master=root,
+    value=0
+)
+
+grid_entries = []
+grid_row_frames = []
+grid_row_labels = []
+entry_to_index = {}
+
+selection_start = None
+selection_end = None
+selection_active = False
+drag_selecting = False
+
+processing = False
+worker_thread = None
+
+event_queue = queue.Queue()
+cancel_event = threading.Event()
+
+
+# =============================================================================
+# -- THEME
+# =============================================================================
+
+FONT_FAMILY = "Segoe UI"
+
+TITLE_FONT = ctk.CTkFont(
+    family=FONT_FAMILY,
+    size=11,
+    weight="bold"
+)
+
+SECTION_FONT = ctk.CTkFont(
+    family=FONT_FAMILY,
+    size=12,
+    weight="bold"
+)
+
+BODY_FONT = ctk.CTkFont(
+    family=FONT_FAMILY,
+    size=11
+)
+
+SMALL_FONT = ctk.CTkFont(
+    family=FONT_FAMILY,
+    size=10
+)
+
+BUTTON_FONT = ctk.CTkFont(
+    family=FONT_FAMILY,
+    size=13,
+    weight="bold"
+)
+
+
+# =============================================================================
+# -- GENERAL UTILITIES
+# =============================================================================
+
+def update_status(text):
+    status_var.set(text)
+
+
+def set_controls_enabled(enabled):
+
+    state = "normal" if enabled else "disabled"
+
+    for widget in (
+        run_button,
+        browse_button,
+        unique_checkbox,
+        partial_checkbox
+    ):
+        widget.configure(state=state)
+
+    for entry in grid_entries:
+        entry.configure(state=state)
+
+
+def on_appearance_changed(mode):
+
+    ctk.set_appearance_mode(mode)
+
+    refresh_grid_appearance()
+    save_preferences()
+
+
+def on_preference_changed():
+    save_preferences()
+
+
+# =============================================================================
+# -- GRID DATA AND APPEARANCE
+# =============================================================================
+
+def get_grid_values():
+
+    return [
+        entry.get().strip()
+        for entry in grid_entries
+    ]
+
+
+def grid_colors():
+
+    if ctk.get_appearance_mode() == "Dark":
+
+        return {
+            "even": "#202B38",
+            "odd": "#263342",
+            "selected": "#254B70",
+            "muted": "#A5B3C0",
+        }
+
+    return {
+        "even": "#FFFFFF",
+        "odd": "#F3F6FA",
+        "selected": "#DCEBFA",
+        "muted": "#718292",
+    }
+
+
+def refresh_grid_appearance():
+
+    colors = grid_colors()
+
+    for index, frame in enumerate(grid_row_frames):
+
+        selected = (
+            selection_active
+            and selection_start is not None
+            and min(selection_start, selection_end)
+            <= index
+            <= max(selection_start, selection_end)
+        )
+
+        background = (
+            colors["selected"]
+            if selected
+            else colors["odd"] if index % 2 else colors["even"]
+        )
+
+        frame.configure(fg_color=background)
+
+        grid_row_labels[index].configure(
+            text_color=colors["muted"]
+        )
+
+
+# =============================================================================
+# -- GRID SELECTION
+# =============================================================================
+
+def select_grid_range(first, last):
+
+    global selection_start, selection_end, selection_active
+
+    selection_start = max(0, min(first, GRID_ROWS - 1))
+    selection_end = max(0, min(last, GRID_ROWS - 1))
+
+    selection_active = True
+
+    refresh_grid_appearance()
+
+    update_status(
+        f"Selected rows "
+        f"{min(first, last) + 1:02d} - "
+        f"{max(first, last) + 1:02d}"
+    )
+
+
+def start_grid_drag(event, index):
+
+    global selection_start, selection_end
+    global selection_active, drag_selecting
+
+    selection_start = index
+    selection_end = index
+
+    selection_active = False
+    drag_selecting = False
+
+    refresh_grid_appearance()
+
+
+def global_drag_motion(event):
+
+    global drag_selecting
+
+    if selection_start is None:
+        return
+
+    if not event.state & 0x0100:
+        return
+
+    try:
+
+        top = grid_scroll.winfo_rooty()
+        bottom = top + grid_scroll.winfo_height()
+
+        if not top <= event.y_root <= bottom:
+            return
+
+    except Exception:
+        return
+
+    candidates = []
+
+    for index, entry in enumerate(grid_entries):
+
+        center_y = (
+            entry.winfo_rooty()
+            + entry.winfo_height() / 2
+        )
+
+        candidates.append(
+            (abs(event.y_root - center_y), index)
+        )
+
+    if not candidates:
+        return
+
+    target = min(candidates)[1]
+
+    if target != selection_start:
+
+        drag_selecting = True
+
+        select_grid_range(
+            selection_start,
+            target
+        )
+
+
+def global_drag_release(event):
+
+    global selection_active, drag_selecting
+
+    if drag_selecting:
+        selection_active = True
+    else:
+        selection_active = False
+
+    drag_selecting = False
+
+    refresh_grid_appearance()
+
+
+def clear_grid_selection():
+
+    global selection_start, selection_end
+    global selection_active, drag_selecting
+
+    selection_start = None
+    selection_end = None
+
+    selection_active = False
+    drag_selecting = False
+
+    refresh_grid_appearance()
+
+
+# =============================================================================
+# -- GRID COPY / PASTE
+# =============================================================================
+
+def get_selected_grid_text():
+
+    if not selection_active:
+        return None
+
+    if selection_start is None or selection_end is None:
+        return None
+
+    low = min(selection_start, selection_end)
+    high = max(selection_start, selection_end)
+
+    return "\r\n".join(
+        grid_entries[index].get()
+        for index in range(low, high + 1)
+    )
+
+
+def copy_selected(event=None):
+
+    selected = get_selected_grid_text()
+
+    if selected is None:
+
+        widget = root.focus_get()
+
+        try:
+            selected = widget.selection_get()
+        except Exception:
+            return "break"
+
+    root.clipboard_clear()
+    root.clipboard_append(selected)
+
+    update_status("Copied to clipboard.")
+
+    return "break"
+
+
+def copy_all():
+
+    root.clipboard_clear()
+
+    root.clipboard_append(
+        "\r\n".join(get_grid_values())
+    )
+
+    update_status("Entire grid copied.")
+
+
+def paste_grid(event=None):
+
+    try:
+        clipboard = root.clipboard_get()
+    except Exception:
+        return "break"
+
+    clipboard = (
+        clipboard
+        .replace("\r\n", "\n")
+        .replace("\r", "\n")
+    )
+
+    lines = clipboard.split("\n")
+
+    widget = root.focus_get()
+
+    start_index = entry_to_index.get(widget, 0)
+
+    if selection_active and selection_start is not None:
+        start_index = min(selection_start, selection_end)
+
+    clear_grid_selection()
+
+    for offset, line in enumerate(lines):
+
+        row = start_index + offset
+
+        if row >= GRID_ROWS:
+            break
+
+        value = line.split("\t")[0].strip()
+
+        entry = grid_entries[row]
+
+        entry.delete(0, tk.END)
+        entry.insert(0, value)
+
+    update_status("Clipboard data pasted.")
+
+    return "break"
+
+
+def clear_selected_rows():
+
+    if not selection_active:
+        return
+
+    low = min(selection_start, selection_end)
+    high = max(selection_start, selection_end)
+
+    for index in range(low, high + 1):
+        grid_entries[index].delete(0, tk.END)
+
+    clear_grid_selection()
+
+    update_status("Selected rows cleared.")
+
+
+def clear_grid():
+
+    for entry in grid_entries:
+        entry.delete(0, tk.END)
+
+    clear_grid_selection()
+
+    update_status("Grid cleared.")
+
+
+# =============================================================================
+# -- GRID CONTEXT MENU
+# =============================================================================
+
+context_menu = tk.Menu(
+    root,
+    tearoff=0,
+    font=("Segoe UI", 9)
+)
+
+context_menu.add_command(
+    label="Copy Selected Rows",
+    command=copy_selected
+)
+
+context_menu.add_command(
+    label="Copy Entire Grid",
+    command=copy_all
+)
+
+context_menu.add_command(
+    label="Paste",
+    command=paste_grid
+)
+
+context_menu.add_separator()
+
+context_menu.add_command(
+    label="Clear Selected Rows",
+    command=clear_selected_rows
+)
+
+context_menu.add_command(
+    label="Clear Grid",
+    command=clear_grid
+)
+
+
+def show_context_menu(event):
+
+    try:
+        event.widget.focus_set()
+        context_menu.tk_popup(event.x_root, event.y_root)
+    finally:
+        context_menu.grab_release()

@@ -1,0 +1,1033 @@
+/* ==========================================================================
+   OneNote Style for Obsidian
+   ========================================================================== */
+
+/* The ribbon takes its colours from Obsidian's theme variables, so it follows light
+   and dark mode and any theme. Snippets may override the --onenote-* variables. */
+body {
+  --onenote-purple: #7719AA;
+  --onenote-purple-dark: #5B1384;
+  --onenote-tabrow-bg: var(--titlebar-background, var(--background-secondary));
+  --onenote-tabrow-text: var(--titlebar-text-color, var(--text-muted));
+  /* Light mode: the same grey as the rest of the interface */
+  --onenote-ribbon-bg: var(--background-secondary);
+  --onenote-ribbon-border: var(--background-modifier-border);
+  --onenote-hover: var(--background-modifier-hover);
+  --onenote-pressed: var(--background-modifier-active-hover, var(--background-modifier-hover));
+  --onenote-rule-color: #C5DAEE;
+  --onenote-grid-color: #DCE7F2;
+  --onenote-section-color: #B4B4B4;
+  --onenote-rule: 24px;
+}
+
+.theme-dark {
+  --onenote-purple: #B47FDC;
+  --onenote-purple-dark: #9B5DC9;
+  /* Dark mode: a slight lift against the interface */
+  --onenote-ribbon-bg: color-mix(in srgb, var(--background-secondary) 90%, white);
+  --onenote-rule-color: #33475C;
+  --onenote-grid-color: #2C3A48;
+  /* The theme's border colour is too faint between ribbon groups on a dark ribbon */
+  --onenote-divider: color-mix(in srgb, var(--text-muted) 42%, transparent);
+}
+
+/* ---------- Theme (accent, fonts) ---------- */
+
+body.onenote-theme {
+  --font-interface-theme: var(--onenote-ui-font);
+  --font-text-theme: var(--onenote-page-font);
+}
+
+body.onenote-theme.theme-light {
+  --interactive-accent: #7719AA;
+  --interactive-accent-hover: #5B1384;
+  --text-accent: #7719AA;
+  --text-accent-hover: #5B1384;
+  --color-accent: #7719AA;
+  --color-accent-1: #8A2BBF;
+  --color-accent-2: #9E43CF;
+  --checkbox-color: #7719AA;
+  --checkbox-color-hover: #5B1384;
+  --text-selection: rgba(119, 25, 170, 0.18);
+  --link-color: #2A6FC9;
+  --link-external-color: #2A6FC9;
+}
+
+body.onenote-theme.theme-dark {
+  --interactive-accent: #8E3FC4;
+  --interactive-accent-hover: #A45AD6;
+  --text-accent: #C39BE0;
+  --text-accent-hover: #D7B8EE;
+  --color-accent: #A45AD6;
+  --color-accent-1: #B47FDC;
+  --color-accent-2: #C39BE0;
+  --checkbox-color: #A45AD6;
+  --checkbox-color-hover: #B47FDC;
+  --text-selection: rgba(180, 127, 220, 0.25);
+}
+
+body.onenote-has-font-size .workspace-leaf-content[data-type="markdown"],
+body.onenote-has-font-size .canvas-node-content {
+  --font-text-size: var(--onenote-font-size);
+}
+body.onenote-has-font-size .workspace-leaf-content[data-type="markdown"] .markdown-source-view,
+body.onenote-has-font-size .workspace-leaf-content[data-type="markdown"] .markdown-preview-view {
+  font-size: var(--onenote-font-size);
+}
+
+body.onenote-width-wide { --file-line-width: 960px; }
+body.onenote-width-full { --file-line-width: 100%; }
+
+body.onenote-hide-obsidian-ribbon .workspace-ribbon.mod-left { display: none; }
+
+/* OneNote-style page title with a thin underline and the date/time below it */
+body.onenote-theme .inline-title {
+  font-family: "Calibri Light", var(--onenote-page-font);
+  font-weight: 400;
+  font-size: 2em;
+  letter-spacing: 0;
+  max-width: 32em;
+  padding-bottom: 2px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--background-modifier-border-hover);
+}
+
+.onenote-page-date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2.5em;
+  width: 100%;
+  white-space: nowrap;
+  margin: 0 0 1.6em;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 0.82em;
+  user-select: none;
+  cursor: default;
+}
+
+/* ---------- Layout: put the top bar above the workspace ---------- */
+
+body.onenote-has-topbar .app-container {
+  display: flex;
+  flex-direction: column;
+}
+body.onenote-has-topbar .app-container > .horizontal-main-container {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+
+.onenote-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-family: var(--font-interface);
+  user-select: none;
+  z-index: 5;
+}
+
+.onenote-topbar button {
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--text-normal);
+  height: auto;
+  padding: 2px 4px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.onenote-topbar button:hover { background: var(--onenote-hover); }
+.onenote-topbar button:active,
+.onenote-topbar button.is-active { background: var(--onenote-pressed); }
+
+/* ---------- Tab row: Undo / Redo, the ribbon tabs, search ---------- */
+
+.onenote-tabrow {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 32px;
+  padding: 0 8px;
+  background: var(--onenote-tabrow-bg);
+  color: var(--onenote-tabrow-text);
+  -webkit-app-region: no-drag;
+}
+
+/* Only the empty spacer is a window-drag area. Making the whole row draggable
+   swallowed clicks on Obsidian's Minimize / Maximize / Close buttons. */
+body.is-hidden-frameless:not(.is-fullscreen) .onenote-tabrow-spacer { -webkit-app-region: drag; }
+body.is-hidden-frameless .titlebar-button-container,
+body.is-hidden-frameless .titlebar-button { -webkit-app-region: no-drag !important; }
+body.onenote-has-topbar .titlebar-button-container { z-index: 1000; }
+body.is-hidden-frameless.mod-windows:not(.is-fullscreen) .onenote-tabrow,
+body.is-hidden-frameless.mod-linux:not(.is-fullscreen) .onenote-tabrow {
+  padding-right: max(var(--frame-right-space, 0px), 145px);
+}
+body.is-hidden-frameless.mod-macos:not(.is-fullscreen) .onenote-tabrow {
+  padding-left: max(var(--frame-left-space, 0px), 80px);
+}
+body.is-hidden-frameless.onenote-has-topbar .titlebar,
+body.is-hidden-frameless.onenote-has-topbar .titlebar-inner { -webkit-app-region: no-drag; }
+.onenote-tabrow > *:not(.onenote-tabrow-spacer) { -webkit-app-region: no-drag; }
+
+/* Top left: Obsidian pins its "toggle left sidebar" button to the top of the
+   window, where it covered Undo / Redo. Anchor it to the icon strip instead,
+   so it drops into the empty slot above the strip's icons. */
+body.onenote-has-topbar .workspace-ribbon.mod-primary,
+body.onenote-has-topbar .workspace-ribbon.mod-left {
+  position: relative;
+  margin-top: 0;
+  padding-top: calc(var(--header-height) + var(--size-4-2));
+}
+
+/* Top right (Windows): Minimise / Maximise / Close sit in their own box with
+   Obsidian's title-bar colour. Paint it like the tab row. Close keeps Obsidian's
+   own red hover. */
+body.onenote-has-topbar.is-hidden-frameless:not(.is-fullscreen) .titlebar-button-container.mod-right {
+  background-color: var(--onenote-tabrow-bg) !important;
+  height: 32px;
+}
+body.onenote-has-topbar .titlebar-button-container.mod-right .titlebar-button {
+  color: var(--onenote-tabrow-text) !important;
+  height: 32px;
+}
+body.onenote-has-topbar .titlebar-button-container.mod-right .titlebar-button:not(.mod-close):hover {
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.onenote-qat { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; margin-right: 6px; }
+.onenote-tabrow button { color: inherit; }
+.onenote-tabrow button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.onenote-btn-icon { display: inline-flex; align-items: center; justify-content: center; }
+.onenote-tabrow .onenote-btn-icon svg { width: 15px; height: 15px; color: inherit; }
+
+.onenote-tabs {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding-top: 4px;
+  overflow: hidden;
+}
+.onenote-tab {
+  flex: 0 0 auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: inherit;
+  border-radius: 5px 5px 0 0;
+  cursor: pointer;
+}
+.onenote-tab.is-overflow { display: none; }
+.onenote-tab.is-squeezed { flex: 0 1 auto; min-width: 0; display: block; line-height: 28px; overflow: hidden; text-overflow: ellipsis; }
+.onenote-tab:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.onenote-tab.is-active {
+  background: var(--onenote-ribbon-bg);
+  color: var(--text-normal);
+  font-weight: 600;
+}
+/* Fluent-style marker under the active tab, in the theme's accent colour */
+.onenote-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--interactive-accent);
+}
+.onenote-topbar.is-ribbon-collapsed .onenote-tab.is-active {
+  background: transparent;
+  color: inherit;
+}
+.onenote-tab.onr-tab-more { padding: 0 8px; }
+.onenote-tab.onr-tab-more svg { width: 14px; height: 14px; }
+
+.onenote-tabrow-spacer { flex: 1 1 16px; min-width: 16px; }
+
+.onenote-tabrow-end {
+  flex: 0 1000 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.onenote-search {
+  flex: 0 1 220px;
+  width: 220px;
+  min-width: 130px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.onenote-topbar.is-narrow .onenote-search { display: none; }
+.onenote-search-icon { display: flex; color: inherit; }
+.onenote-search-icon svg { width: 14px; height: 14px; }
+.onenote-search input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: 12px;
+  padding: 0;
+}
+.onenote-search input::placeholder { color: inherit; opacity: 0.7; }
+.onenote-search:focus-within { background: var(--background-primary); color: var(--text-normal); }
+
+/* ---------- Ribbon: groups of buttons ---------- */
+
+.onenote-ribbon {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 98px;
+  padding: 4px 28px 0 4px;
+  background: var(--onenote-ribbon-bg);
+  border-bottom: 1px solid var(--onenote-ribbon-border);
+  overflow: hidden; /* never a scroll bar: groups shrink and collapse instead */
+}
+.onenote-topbar.is-ribbon-collapsed .onenote-ribbon { display: none; }
+body.onenote-fullpage .onenote-ribbon,
+body.onenote-fullpage .onenote-section-tabs { display: none; }
+
+.onenote-ribbon-collapse {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  display: flex;
+  padding: 2px;
+  border-radius: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.onenote-ribbon-collapse:hover { background: var(--onenote-hover); }
+.onenote-ribbon-collapse svg { width: 14px; height: 14px; }
+
+.onr-strip {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+}
+.onr-strip.is-measuring { visibility: hidden; }
+
+.onr-group,
+.onr-more {
+  flex: 0 0 auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0 7px;
+  border-radius: 4px;
+}
+/* Thin divider between groups */
+.onr-strip > .onr-group + .onr-group::before,
+.onr-strip > .onr-group + .onr-more::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 8px;
+  width: 1px;
+  background: var(--onenote-divider, var(--onenote-ribbon-border));
+}
+.onr-group-body {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+.onr-group-label {
+  height: 18px;
+  line-height: 16px;
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.onr-stack { display: flex; flex-direction: column; }
+
+/* Buttons. :is() keeps one rule set for the ribbon, its drop-downs and the drag ghost. */
+:is(.onenote-topbar, .onr-popover, body) button.onr-btn {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:is(.onenote-topbar, .onr-popover) button.onr-btn:hover { background: var(--onenote-hover); }
+:is(.onenote-topbar, .onr-popover) button.onr-btn:active,
+:is(.onenote-topbar, .onr-popover) button.onr-btn.is-open { background: var(--onenote-pressed); }
+:is(.onenote-topbar, .onr-popover) button.onr-btn:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
+
+.onr-btn-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; color: var(--icon-color, var(--text-muted)); }
+.onr-btn:hover .onr-btn-icon:not([data-color]) { color: var(--icon-color-hover, var(--text-normal)); }
+
+/* Icon colours follow the theme's own palette. --onr-ink is how much of the palette
+   colour is used; the rest is black (light mode) or white (dark mode), so the icons
+   keep enough contrast against the ribbon in both modes. */
+.onenote-topbar, .onr-popover, .onr-ghost { --onr-ink: 100%; --onr-ink-mix: white; }
+.theme-light :is(.onenote-topbar, .onr-popover, .onr-ghost), .theme-light.onr-ghost { --onr-ink: 62%; --onr-ink-mix: black; }
+.theme-dark :is(.onenote-topbar, .onr-popover, .onr-ghost), .theme-dark.onr-ghost { --onr-ink: 82%; --onr-ink-mix: white; }
+.onr-btn-icon[data-color="accent"] { color: color-mix(in srgb, var(--interactive-accent) var(--onr-ink), var(--onr-ink-mix)); }
+.onr-btn-icon[data-color="red"] { color: color-mix(in srgb, var(--color-red) var(--onr-ink), var(--onr-ink-mix)); }
+.onr-btn-icon[data-color="orange"] { color: color-mix(in srgb, var(--color-orange) var(--onr-ink), var(--onr-ink-mix)); }
+.onr-btn-icon[data-color="yellow"] { color: color-mix(in srgb, var(--color-yellow) var(--onr-ink), var(--onr-ink-mix)); }
+.onr-btn-icon[data-color="green"] { color: color-mix(in srgb, var(--color-green) var(--onr-ink), var(--onr-ink-mix)); }
+.onr-btn-icon[data-color="cyan"] { color: color-mix(in srgb, var(--color-cyan) var(--onr-ink), var(--onr-ink-mix)); }
+.onr-btn-icon[data-color="blue"] { color: color-mix(in srgb, var(--color-blue) var(--onr-ink), var(--onr-ink-mix)); }
+.onr-btn-icon[data-color="purple"] { color: color-mix(in srgb, var(--color-purple) var(--onr-ink), var(--onr-ink-mix)); }
+.onr-btn-icon[data-color="pink"] { color: color-mix(in srgb, var(--color-pink) var(--onr-ink), var(--onr-ink-mix)); }
+.theme-light .onr-btn-icon[data-color="yellow"] { --onr-ink: 48%; }
+.theme-light .onr-btn-icon[data-color="orange"],
+.theme-light .onr-btn-icon[data-color="cyan"],
+.theme-light .onr-btn-icon[data-color="green"] { --onr-ink: 56%; }
+
+/* Product logos keep their brand's own colour (unless the user picks another one) */
+.onr-btn-icon[data-color="brand"][data-icon="onenote-ai-claude"] { color: #D97757; }
+.onr-btn-icon[data-color="brand"][data-icon="onenote-ai-lumo"] { color: #6D4AFF; }
+.onr-btn-icon[data-color="brand"][data-icon="onenote-ai-openai"],
+.onr-btn-icon[data-color="brand"][data-icon="onenote-ai-codex"] { color: var(--text-normal); }
+.theme-light .onr-btn-icon[data-color="brand"][data-icon="onenote-ai-claude"] { color: #A8482A; }
+.theme-light .onr-btn-icon[data-color="brand"][data-icon="onenote-ai-lumo"] { color: #5232D6; }
+.theme-dark .onr-btn-icon[data-color="brand"][data-icon="onenote-ai-lumo"] { color: #9B82FF; }
+
+/* Colour dots in the "Icon colour" menu */
+.menu-item-icon[data-onr-color="accent"] { color: var(--interactive-accent); }
+.menu-item-icon[data-onr-color="red"] { color: var(--color-red); }
+.menu-item-icon[data-onr-color="orange"] { color: var(--color-orange); }
+.menu-item-icon[data-onr-color="yellow"] { color: var(--color-yellow); }
+.menu-item-icon[data-onr-color="green"] { color: var(--color-green); }
+.menu-item-icon[data-onr-color="cyan"] { color: var(--color-cyan); }
+.menu-item-icon[data-onr-color="blue"] { color: var(--color-blue); }
+.menu-item-icon[data-onr-color="purple"] { color: var(--color-purple); }
+.menu-item-icon[data-onr-color="pink"] { color: var(--color-pink); }
+.menu-item-icon[data-onr-color] svg { fill: currentColor; }
+.onr-btn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Small: icon + label, three rows high */
+:is(.onenote-topbar, .onr-popover, body) button.onr-btn.is-small {
+  justify-content: flex-start;
+  gap: 6px;
+  height: 24px;
+  max-width: 160px;
+  padding: 0 7px 0 5px;
+}
+.onr-btn.is-small .onr-btn-icon svg,
+.onr-btn.is-icon .onr-btn-icon svg { width: 16px; height: 16px; }
+
+/* Icon-only */
+:is(.onenote-topbar, .onr-popover, body) button.onr-btn.is-icon {
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+}
+
+/* Large: icon above label */
+:is(.onenote-topbar, .onr-popover, body) button.onr-btn.is-large {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 3px;
+  height: 72px;
+  min-width: 46px;
+  max-width: 84px;
+  padding: 6px 5px 2px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+.onr-btn.is-large .onr-btn-icon { height: 28px; }
+.onr-btn.is-large .onr-btn-icon svg { width: 26px; height: 26px; stroke-width: 1.5; }
+.onr-btn.is-large .onr-btn-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 72px;
+  overflow-wrap: normal;
+}
+.onr-btn-caret { display: inline-flex; color: var(--text-faint); margin-top: -2px; }
+.onr-btn-caret svg { width: 10px; height: 10px; }
+
+/* A command without an icon shows its first letter in a tile */
+.onr-btn-icon.is-glyph {
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.85;
+}
+.onr-btn.is-large .onr-btn-icon.is-glyph { width: 26px; height: 26px; margin-top: 1px; border-radius: 6px; font-size: 14px; }
+
+/* A button whose plugin is missing or turned off */
+:is(.onenote-topbar, .onr-popover) button.onr-btn.is-disabled { opacity: 0.4; cursor: default; }
+:is(.onenote-topbar, .onr-popover) button.onr-btn.is-disabled:hover { background: transparent; }
+
+/* "Add" tile of an empty group, "Add a group" tile of an empty tab */
+:is(.onenote-topbar, .onr-popover) button.onr-btn.onr-add { border: 1px dashed var(--onenote-ribbon-border); color: var(--text-muted); }
+.onenote-topbar button.onr-empty {
+  align-self: center;
+  gap: 6px;
+  margin: 0 10px 14px 8px;
+  padding: 8px 12px;
+  border: 1px dashed var(--onenote-ribbon-border);
+  color: var(--text-muted);
+}
+.onr-empty-icon { display: inline-flex; }
+.onr-empty-icon svg { width: 16px; height: 16px; }
+.onr-empty-hint { align-self: center; margin-bottom: 14px; font-size: 12px; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Drop-downs: collapsed group and "more" ---------- */
+
+.onr-popover {
+  position: fixed;
+  z-index: var(--layer-menu, 65);
+  padding: 6px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 8px);
+  box-shadow: var(--shadow-s);
+  font-family: var(--font-interface);
+  user-select: none;
+}
+.onr-popover-group .onr-group { padding: 0 2px; }
+.onr-popover-more { width: 340px; }
+.onr-more-group + .onr-more-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.onr-more-title { padding: 2px 6px 4px; font-size: 11px; color: var(--text-muted); }
+.onr-more-items { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; }
+.onr-popover-more button.onr-btn.is-small { width: 100%; max-width: none; height: 26px; }
+.onr-popover .onr-empty-hint { margin: 0; padding: 2px 6px; white-space: normal; grid-column: 1 / -1; }
+
+/* ---------- Drag and drop ---------- */
+
+.onenote-topbar.is-dragging,
+.onenote-topbar.is-dragging button { cursor: grabbing; }
+.onr-btn.is-drag-source { opacity: 0.35; }
+body > button.onr-btn.onr-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  background: var(--background-primary);
+  border-color: var(--background-modifier-border);
+  box-shadow: var(--shadow-s);
+  opacity: 0.92;
+}
+.onr-drop-line {
+  position: fixed;
+  z-index: 1001;
+  display: none;
+  pointer-events: none;
+  border-radius: 1px;
+  background: var(--interactive-accent);
+}
+.onr-group.is-drop-target { background: var(--onenote-hover); }
+
+.onr-ghost-chip {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  padding: 4px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: 12px;
+}
+
+/* ---------- Customise mode ---------- */
+
+.onenote-topbar.is-editing .onenote-ribbon { padding-right: 74px; box-shadow: inset 0 -2px 0 var(--interactive-accent); }
+.onenote-topbar.is-editing .onenote-ribbon-collapse { display: none; }
+.onenote-topbar.is-editing .onenote-tab[data-tab],
+.onenote-topbar.is-editing .onr-group-label,
+.onenote-topbar.is-editing .onr-group-button { cursor: grab; }
+.onenote-topbar.is-editing .onr-strip > .onr-group { outline: 1px dashed var(--onenote-ribbon-border); outline-offset: -3px; }
+.onenote-topbar.is-editing .onr-group-label { color: var(--text-normal); }
+.onenote-topbar button.onr-edit-done {
+  position: absolute;
+  right: 8px;
+  top: 10px;
+  padding: 5px 12px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+.onenote-topbar button.onr-edit-done:hover { background: var(--interactive-accent-hover); }
+.onenote-tab.onr-tab-add { padding: 0 8px; }
+.onenote-tab.onr-tab-add svg { width: 14px; height: 14px; }
+.onenote-topbar button.onr-btn.onr-new-group {
+  flex: 0 0 auto;
+  margin: 0 6px;
+  border: 1px dashed var(--onenote-ribbon-border);
+  color: var(--text-muted);
+}
+.onenote-topbar button.onr-btn.onr-add-inline { align-self: flex-start; }
+
+/* ---------- Pickers (add command, change icon) ---------- */
+
+.onr-picker-item { display: flex; align-items: center; gap: 10px; }
+.onr-picker-name { flex: 1 1 auto; min-width: 0; }
+.onr-picker-id { margin-left: auto; padding-left: 12px; font-size: var(--font-ui-smaller); color: var(--text-faint); white-space: nowrap; }
+.onr-icon-item-icon { display: inline-flex; }
+.onr-icon-item-icon svg { width: 18px; height: 18px; }
+
+/* ---------- Section tabs ---------- */
+
+.onenote-section-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-height: 34px;
+  padding: 5px 8px 0;
+  background: var(--background-secondary);
+  border-bottom: 3px solid var(--onenote-section-color);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.onenote-nb-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  margin: 0 10px 2px 0;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--onenote-purple);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.onenote-nb-switch:hover { background: var(--onenote-hover); }
+.onenote-nb-switch .onenote-nb-icon svg { width: 18px; height: 18px; }
+.onenote-nb-switch-caret svg { width: 12px; height: 12px; }
+
+.onenote-section-tab {
+  --tab-color: #C8C8C8;
+  flex: 0 0 auto;
+  max-width: 220px;
+  padding: 4px 14px;
+  border-radius: 5px 5px 0 0;
+  background: color-mix(in srgb, var(--tab-color) 62%, var(--background-primary));
+  color: #1B1B1B;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.onenote-section-tab:hover { background: var(--tab-color); }
+.onenote-section-tab.is-active {
+  background: var(--tab-color);
+  font-weight: 600;
+  padding-top: 6px;
+}
+.onenote-section-tab.is-add {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--text-muted);
+}
+.onenote-section-tab.is-add:hover { background: var(--background-modifier-hover); }
+.onenote-section-tab.is-add svg { width: 14px; height: 14px; }
+.onenote-section-tab.is-drop-target { outline: 2px solid var(--onenote-purple); outline-offset: -2px; }
+
+/* ---------- Notebook pane ---------- */
+
+.onenote-nav.view-content,
+.onenote-pages.view-content { padding: 0; }
+
+.onenote-pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--onenote-purple);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.onenote-pane-header-btn { display: flex; padding: 2px; border-radius: 3px; cursor: pointer; color: var(--text-muted); }
+.onenote-pane-header-btn:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.onenote-pane-header-btn svg { width: 16px; height: 16px; }
+
+.onenote-nb-list { padding-bottom: 16px; }
+.onenote-nb-list > button { margin: 8px 12px; }
+
+.onenote-nb-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 4px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.onenote-nb-row:hover { background: var(--background-modifier-hover); }
+.onenote-nb-row.is-active .onenote-nb-name { font-weight: 600; }
+.onenote-chevron { display: flex; color: var(--text-muted); border-radius: 3px; }
+.onenote-chevron:hover { background: var(--background-modifier-hover); }
+.onenote-chevron svg { width: 14px; height: 14px; }
+.onenote-nb-icon { display: flex; }
+.onenote-nb-icon svg { width: 18px; height: 18px; fill: currentColor; fill-opacity: 0.25; }
+.onenote-nb-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.onenote-section-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  font-size: 13px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+}
+.onenote-section-row:hover { background: var(--background-modifier-hover); }
+.onenote-section-row.is-active {
+  background: var(--background-modifier-active-hover, var(--background-modifier-hover));
+  border-left-color: var(--onenote-section-color);
+  font-weight: 600;
+}
+.onenote-section-row.is-drop-target { outline: 2px solid var(--onenote-purple); outline-offset: -2px; }
+.onenote-section-swatch { flex: 0 0 auto; width: 12px; height: 14px; border-radius: 2px; }
+.onenote-section-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.onenote-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 22px;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.onenote-add-row:hover { color: var(--onenote-purple); background: var(--background-modifier-hover); }
+.onenote-add-row svg { width: 13px; height: 13px; }
+
+.onenote-empty { padding: 12px; color: var(--text-muted); font-size: 13px; }
+
+/* ---------- Page list ---------- */
+
+.onenote-pages {
+  background: color-mix(in srgb, var(--onenote-section-color) 22%, var(--background-secondary));
+  border-left: 3px solid var(--onenote-section-color);
+}
+.onenote-pages-head { padding: 10px 12px 2px; }
+.onenote-pages-title {
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.onenote-add-page {
+  display: flex;
+  align-items: center;
+  margin: 6px 8px 6px;
+  border-radius: 3px;
+  color: var(--onenote-purple);
+  font-size: 13px;
+}
+.onenote-add-page-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.onenote-add-page-more { display: flex; padding: 5px 4px; border-radius: 3px; cursor: pointer; }
+.onenote-add-page-main:hover,
+.onenote-add-page-more:hover { background: var(--background-modifier-hover); }
+.onenote-add-page svg { width: 14px; height: 14px; }
+
+.onenote-page-list { min-height: 60%; padding-bottom: 24px; }
+.onenote-page-list.is-drop-target { box-shadow: inset 0 0 0 2px var(--onenote-purple); }
+
+.onenote-page-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 6px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.onenote-page-item[data-level="1"] { padding-left: 30px; position: relative; font-size: 12.5px; }
+.onenote-page-item[data-level="2"] { padding-left: 50px; position: relative; font-size: 12.5px; }
+/* Tree guide so subpages read clearly as children of the page above */
+.onenote-page-item[data-level="1"]::before,
+.onenote-page-item[data-level="2"]::before {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 50%;
+  width: 8px;
+  border-left: 1px solid var(--text-faint);
+  border-bottom: 1px solid var(--text-faint);
+  border-bottom-left-radius: 3px;
+}
+.onenote-page-item[data-level="1"]::before { left: 16px; }
+.onenote-page-item[data-level="2"]::before { left: 36px; }
+/* Docked Pages list: give it a header line so it reads as its own panel */
+.mod-left-split .onenote-pages { border-top: 1px solid var(--background-modifier-border); }
+.onenote-page-item:hover { background: color-mix(in srgb, var(--background-primary) 55%, transparent); }
+.onenote-page-item.is-active {
+  background: var(--background-primary);
+  border-color: var(--background-modifier-border);
+  font-weight: 600;
+}
+.onenote-page-item.is-dragging { opacity: 0.4; }
+.onenote-page-item.drop-before { box-shadow: inset 0 2px 0 var(--onenote-purple); }
+.onenote-page-item.drop-after { box-shadow: inset 0 -2px 0 var(--onenote-purple); }
+.onenote-page-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.onenote-page-kind { display: flex; color: var(--text-muted); }
+.onenote-page-kind svg { width: 13px; height: 13px; }
+
+/* ---------- Subpages in the sidebar file lists ----------
+   A subpage is a plain note with a "parent" property. In Notebook Navigator and in
+   Obsidian's file explorer it is indented and gets a small "L". */
+.nn-file[data-onenote-sub] .nn-file-inner-content,
+.nav-file-title[data-onenote-sub] .nav-file-title-content { position: relative; }
+.nn-file[data-onenote-sub="1"] .nn-file-inner-content { margin-left: 20px; }
+.nn-file[data-onenote-sub="2"] .nn-file-inner-content { margin-left: 38px; }
+/* The explorer clips its row text, so there the L sits inside the row's own padding. */
+.nav-file-title[data-onenote-sub="1"] .nav-file-title-content { padding-left: 18px; }
+.nav-file-title[data-onenote-sub="2"] .nav-file-title-content { padding-left: 34px; }
+body .nav-file-title[data-onenote-sub="1"] .nav-file-title-content::before { left: 5px; top: 3px; }
+body .nav-file-title[data-onenote-sub="2"] .nav-file-title-content::before { left: 21px; top: 3px; }
+.nn-file[data-onenote-sub] .nn-file-inner-content::before,
+.nav-file-title[data-onenote-sub] .nav-file-title-content::before {
+  content: "";
+  position: absolute;
+  left: -13px;
+  top: 1px;
+  width: 8px;
+  height: 9px;
+  border-left: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  border-bottom-left-radius: 3px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* ---------- Page appearance: color and rule lines ---------- */
+
+body.onenote-has-page-color .workspace-leaf-content[data-type="markdown"] .view-content,
+body.onenote-has-page-color .workspace-leaf-content[data-type="markdown"] .markdown-preview-view,
+body.onenote-has-page-color .workspace-leaf-content[data-type="markdown"] .cm-scroller {
+  background-color: var(--onenote-page-color);
+}
+body.theme-dark.onenote-has-page-color .workspace-leaf-content[data-type="markdown"] .view-content,
+body.theme-dark.onenote-has-page-color .workspace-leaf-content[data-type="markdown"] .markdown-preview-view,
+body.theme-dark.onenote-has-page-color .workspace-leaf-content[data-type="markdown"] .cm-scroller {
+  background-color: color-mix(in srgb, var(--onenote-page-color) 14%, var(--background-primary));
+}
+
+body.onenote-rules-narrow { --onenote-rule: 18px; }
+body.onenote-rules-college { --onenote-rule: 22px; }
+body.onenote-rules-standard { --onenote-rule: 27px; }
+body.onenote-rules-wide { --onenote-rule: 34px; }
+body.onenote-rules-grid-small { --onenote-rule: 16px; }
+body.onenote-rules-grid-large { --onenote-rule: 32px; }
+
+body.onenote-rules .workspace-leaf-content[data-type="markdown"] .cm-scroller,
+body.onenote-rules .workspace-leaf-content[data-type="markdown"] .markdown-preview-view {
+  background-image: linear-gradient(to bottom, transparent calc(var(--onenote-rule) - 1px), var(--onenote-rule-color) calc(var(--onenote-rule) - 1px));
+  background-size: 100% var(--onenote-rule);
+  background-attachment: local;
+}
+body.onenote-rules-college .workspace-leaf-content[data-type="markdown"] .cm-scroller,
+body.onenote-rules-college .workspace-leaf-content[data-type="markdown"] .markdown-preview-view {
+  background-image:
+    linear-gradient(to right, transparent 46px, rgba(230, 90, 90, 0.55) 46px, rgba(230, 90, 90, 0.55) 47px, transparent 47px),
+    linear-gradient(to bottom, transparent calc(var(--onenote-rule) - 1px), var(--onenote-rule-color) calc(var(--onenote-rule) - 1px));
+  background-size: 100% 100%, 100% var(--onenote-rule);
+}
+body.onenote-rules-grid-small .workspace-leaf-content[data-type="markdown"] .cm-scroller,
+body.onenote-rules-grid-small .workspace-leaf-content[data-type="markdown"] .markdown-preview-view,
+body.onenote-rules-grid-large .workspace-leaf-content[data-type="markdown"] .cm-scroller,
+body.onenote-rules-grid-large .workspace-leaf-content[data-type="markdown"] .markdown-preview-view {
+  background-image:
+    linear-gradient(to right, transparent calc(var(--onenote-rule) - 1px), var(--onenote-grid-color) calc(var(--onenote-rule) - 1px)),
+    linear-gradient(to bottom, transparent calc(var(--onenote-rule) - 1px), var(--onenote-grid-color) calc(var(--onenote-rule) - 1px));
+  background-size: var(--onenote-rule) var(--onenote-rule);
+}
+
+/* ---------- Note tags (custom task statuses) ---------- */
+
+/* Tags are not "done" tasks: no strikethrough or fading */
+.markdown-source-view.mod-cm6 .HyperMD-task-line:is([data-task="!"], [data-task="?"], [data-task="*"], [data-task="d"], [data-task="i"]),
+.markdown-rendered li.task-list-item:is([data-task="!"], [data-task="?"], [data-task="*"], [data-task="d"], [data-task="i"]) {
+  text-decoration: none;
+  color: var(--text-normal);
+}
+
+.HyperMD-task-line:is([data-task="!"], [data-task="?"], [data-task="*"], [data-task="d"], [data-task="i"]) .task-list-item-checkbox,
+li.task-list-item:is([data-task="!"], [data-task="?"], [data-task="*"], [data-task="d"], [data-task="i"]) > .task-list-item-checkbox,
+li.task-list-item:is([data-task="!"], [data-task="?"], [data-task="*"], [data-task="d"], [data-task="i"]) > p > .task-list-item-checkbox {
+  -webkit-appearance: none;
+  appearance: none;
+  border: none !important;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+}
+.HyperMD-task-line:is([data-task="!"], [data-task="?"], [data-task="*"], [data-task="d"], [data-task="i"]) .task-list-item-checkbox::after,
+li.task-list-item:is([data-task="!"], [data-task="?"], [data-task="*"], [data-task="d"], [data-task="i"]) > .task-list-item-checkbox::after,
+li.task-list-item:is([data-task="!"], [data-task="?"], [data-task="*"], [data-task="d"], [data-task="i"]) > p > .task-list-item-checkbox::after {
+  display: none;
+}
+
+:is(.HyperMD-task-line[data-task="!"] .task-list-item-checkbox, li[data-task="!"] > .task-list-item-checkbox, li[data-task="!"] > p > .task-list-item-checkbox) {
+  background-color: #F2B200 !important;
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><polygon fill='black' points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/></svg>");
+}
+:is(.HyperMD-task-line[data-task="?"] .task-list-item-checkbox, li[data-task="?"] > .task-list-item-checkbox, li[data-task="?"] > p > .task-list-item-checkbox) {
+  background-color: #7719AA !important;
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><path d='M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'/><path d='M12 17h.01'/></svg>");
+}
+.theme-dark :is(.HyperMD-task-line[data-task="?"] .task-list-item-checkbox, li[data-task="?"] > .task-list-item-checkbox, li[data-task="?"] > p > .task-list-item-checkbox) { background-color: #C39BE0 !important; }
+:is(.HyperMD-task-line[data-task="*"] .task-list-item-checkbox, li[data-task="*"] > .task-list-item-checkbox, li[data-task="*"] > p > .task-list-item-checkbox) {
+  background-color: #C9A800 !important;
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m9 11-6 6v3h9l3-3'/><path d='m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4'/></svg>");
+}
+:is(.HyperMD-task-line[data-task="d"] .task-list-item-checkbox, li[data-task="d"] > .task-list-item-checkbox, li[data-task="d"] > p > .task-list-item-checkbox) {
+  background-color: #2E8B3A !important;
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z'/><path d='M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z'/></svg>");
+}
+:is(.HyperMD-task-line[data-task="i"] .task-list-item-checkbox, li[data-task="i"] > .task-list-item-checkbox, li[data-task="i"] > p > .task-list-item-checkbox) {
+  background-color: #E39B00 !important;
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5'/><path d='M9 18h6'/><path d='M10 22h4'/></svg>");
+}
+
+/* "Remember for later" and "Definition" also highlight the text, like OneNote */
+.HyperMD-task-line[data-task="*"] span[class*="cm-list-"]:not(.cm-formatting),
+.markdown-rendered li.task-list-item[data-task="*"] > :is(p, span:not(.list-bullet)) {
+  background-color: rgba(255, 241, 0, 0.55);
+}
+.HyperMD-task-line[data-task="d"] span[class*="cm-list-"]:not(.cm-formatting),
+.markdown-rendered li.task-list-item[data-task="d"] > :is(p, span:not(.list-bullet)) {
+  background-color: rgba(120, 220, 120, 0.45);
+}
+.theme-dark .HyperMD-task-line[data-task="*"] span[class*="cm-list-"]:not(.cm-formatting) { background-color: rgba(200, 180, 0, 0.35); }
+.theme-dark .HyperMD-task-line[data-task="d"] span[class*="cm-list-"]:not(.cm-formatting) { background-color: rgba(80, 170, 80, 0.35); }
+
+/* ---------- Popovers ---------- */
+
+.onenote-popover {
+  position: fixed;
+  z-index: var(--layer-menu, 65);
+  padding: 8px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  box-shadow: var(--shadow-l);
+  font-family: var(--font-interface);
+  font-size: 12px;
+  user-select: none;
+}
+.onenote-popover-title { margin-bottom: 6px; font-weight: 600; color: var(--text-muted); }
+.onenote-popover-item { margin-top: 6px; padding: 4px 6px; border-radius: 3px; cursor: pointer; }
+.onenote-popover-item:hover { background: var(--background-modifier-hover); }
+
+.onenote-swatch-grid { display: grid; grid-template-columns: repeat(8, 20px); gap: 4px; }
+.onenote-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  border: 1px solid var(--background-modifier-border);
+  cursor: pointer;
+}
+.onenote-swatch:hover { outline: 2px solid var(--onenote-purple); outline-offset: 1px; }
+
+.onenote-symbol-grid { display: grid; grid-template-columns: repeat(8, 28px); gap: 2px; }
+.onenote-symbol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  font-size: 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.onenote-symbol:hover { background: var(--onenote-hover); border-color: var(--onenote-purple); }
+
+.onenote-table-grid { display: grid; grid-template-columns: repeat(10, 16px); gap: 2px; }
+.onenote-table-cell {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--background-modifier-border-hover);
+  background: var(--background-primary);
+  cursor: pointer;
+}
+.onenote-table-cell.is-on { background: color-mix(in srgb, var(--interactive-accent) 28%, transparent); border-color: var(--interactive-accent); }
+
+/* ---------- Modals ---------- */
+
+.onenote-prompt-input { width: 100%; margin-bottom: 12px; }
+
+.onenote-tags-modal { width: min(720px, 92vw); }
+.onenote-tags-toolbar .setting-item { padding: 6px 0; border: none; }
+.onenote-tags-list { max-height: 60vh; overflow-y: auto; margin-top: 8px; }
+.onenote-tags-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 4px;
+  padding-bottom: 4px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.onenote-tags-item { padding: 5px 8px 5px 26px; border-radius: 4px; cursor: pointer; }
+.onenote-tags-item:hover { background: var(--background-modifier-hover); }
+.onenote-tags-item.is-done .onenote-tags-text { text-decoration: line-through; color: var(--text-muted); }
+.onenote-tags-page { font-size: 11px; color: var(--text-muted); }

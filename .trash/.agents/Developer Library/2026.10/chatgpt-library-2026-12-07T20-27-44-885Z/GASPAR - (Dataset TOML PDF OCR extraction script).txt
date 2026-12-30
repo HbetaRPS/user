@@ -1,0 +1,564 @@
+
+from __future__ import annotations
+
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+import pandas as pd
+import pytesseract
+from pdf2image import convert_from_path
+from PIL import Image, ImageOps, ImageEnhance
+from openpyxl import load_workbook
+
+
+# ============================================================
+# GASPAR CONFIGURATION
+# ============================================================
+
+GASPAR_ROOT = Path(__file__).resolve().parents[3]
+CONFIG_PATH = GASPAR_ROOT / "config-toml" / "Dataset.toml"
+
+# PDF source
+INPUT_PATH = Path(r"C:\Gaspar\mociones")
+
+# Existing Excel sheet
+TARGET_SHEET = "OCR"
+
+# OCR settings
+DPI = 350
+
+OUTPUT_COLUMNS = [
+    "CASO ID",
+    "RPS",
+    "MOCION NUMBER",
+    "CASO NUM.",
+    "SALA DE",
+    "ARCHIVO",
+]
+
+
+# ============================================================
+# TOML
+# ============================================================
+
+def load_config() -> dict:
+    if not CONFIG_PATH.exists():
+        raise FileNotFoundError(
+            f"Dataset.toml not found:\n{CONFIG_PATH}"
+        )
+
+    with CONFIG_PATH.open("rb") as file:
+        return tomllib.load(file)
+
+
+def get_output_path() -> Path:
+    config = load_config()
+
+    data = config.get("data", {})
+
+    configured_path = data.get("encuentra_mi_mocion")
+
+    if not configured_path:
+        raise KeyError(
+            "Dataset.toml must contain:\n\n"
+            "[data]\n"
+            'encuentra_mi_mocion = "..."'
+        )
+
+    path = Path(configured_path)
+
+    if path.is_absolute():
+        return path
+
+    return GASPAR_ROOT / path
+
+
+# ============================================================
+# TEXT CLEANING
+# ============================================================
+
+def clean(value: str) -> str:
+    if not value:
+        return ""
+
+    return re.sub(
+        r"\s+",
+        " ",
+        str(value),
+    ).strip(" :;,-")
+
+
+# ============================================================
+# IMAGE PREPARATION
+# ============================================================
+
+def prepare(image: Image.Image) -> Image.Image:
+    image = ImageOps.grayscale(image)
+    image = ImageEnhance.Contrast(image).enhance(2.0)
+    return image
+
+
+# ============================================================
+# OCR
+# ============================================================
+
+def ocr(image: Image.Image) -> str:
+    return pytesseract.image_to_string(
+        prepare(image),
+        lang="spa+eng",
+        config="--oem 3 --psm 6",
+    )
+
+
+# ============================================================
+# REGEX
+# ============================================================
+
+def first_match(
+    pattern: str,
+    text: str,
+    flags=re.IGNORECASE,
+) -> str:
+
+    found = re.search(
+        pattern,
+        text,
+        flags,
+    )
+
+    if not found:
+        return ""
+
+    return clean(found.group(1))
+
+
+# ============================================================
+# EXTRACT REQUESTED DATA
+# ============================================================
+
+def extract_header(
+    page: Image.Image,
+) -> dict[str, str]:
+
+    width, height = page.size
+
+    # --------------------------------------------------------
+    # OCR REGIONS
+    # --------------------------------------------------------
+
+    upper_left = ocr(
+        page.crop(
+            (
+                0,
+                0,
+                int(width * 0.22),
+                int(height * 0.18),
+            )
+        )
+    )
+
+    upper_middle = ocr(
+        page.crop(
+            (
+                int(width * 0.28),
+                0,
+                int(width * 0.72),
+                int(height * 0.18),
+            )
+        )
+    )
+
+    upper_right = ocr(
+        page.crop(
+            (
+                int(width * 0.54),
+                0,
+                width,
+                int(height * 0.25),
+            )
+        )
+    )
+
+    # --------------------------------------------------------
+    # LEFT SIDE NUMBERS
+    # --------------------------------------------------------
+
+    left_lines = [
+        clean(line)
+        for line in upper_left.splitlines()
+        if clean(line)
+    ]
+
+    numeric_lines = []
+
+    for line in left_lines:
+        digits = re.sub(r"\D", "", line)
+
+        if len(digits) >= 3:
+            numeric_lines.append(digits)
+
+    caso_id = (
+        numeric_lines[0]
+        if len(numeric_lines) > 0
+        else ""
+    )
+
+    rps = (
+        numeric_lines[1]
+        if len(numeric_lines) > 1
+        else ""
+    )
+
+    mocion_number = (
+        numeric_lines[2]
+        if len(numeric_lines) > 2
+        else ""
+    )
+
+    # --------------------------------------------------------
+    # SALA DE
+    # --------------------------------------------------------
+
+    sala = first_match(
+        r"SALA\s+DE\s*[:.]?\s*"
+        r"([A-ZÁÉÍÓÚÑ ]+)",
+        upper_middle,
+    )
+
+    if not sala:
+
+        sala = first_match(
+            r"SALA\s+DE\s+"
+            r"([A-ZÁÉÍÓÚÑ ]+)",
+            upper_middle + " " + upper_right,
+        )
+
+    # --------------------------------------------------------
+    # CASO NUM.
+    # --------------------------------------------------------
+
+    caso_num = first_match(
+        r"(?:CASO\s+CIVIL\s*)?"
+        r"N[ÚU]M\.?\s*[:.]?\s*"
+        r"([A-Z0-9.-]+"
+        r"(?:\s*[A-Z0-9.-]+)*)",
+        upper_right,
+    )
+
+    # Must contain at least one number.
+    if caso_num and not re.search(
+        r"\d",
+        caso_num,
+    ):
+        caso_num = ""
+
+    return {
+        "CASO ID": caso_id,
+        "RPS": rps,
+        "MOCION NUMBER": mocion_number,
+        "CASO NUM.": caso_num,
+        "SALA DE": sala.title() if sala else "",
+    }
+
+
+# ============================================================
+# FIND PDF FILES
+# ============================================================
+
+def find_pdfs(
+    source: Path,
+) -> list[Path]:
+
+    if source.is_file():
+
+        if source.suffix.lower() != ".pdf":
+            raise ValueError(
+                f"Input file is not a PDF:\n{source}"
+            )
+
+        return [source]
+
+    if not source.exists():
+        raise FileNotFoundError(
+            f"PDF source does not exist:\n{source}"
+        )
+
+    return sorted(
+        source.rglob("*.pdf")
+    )
+
+
+# ============================================================
+# WRITE TO EXISTING EXCEL SHEET
+# ============================================================
+
+def write_results(
+    workbook_path: Path,
+    sheet_name: str,
+    dataframe: pd.DataFrame,
+) -> None:
+
+    if not workbook_path.exists():
+        raise FileNotFoundError(
+            "Target Excel workbook does not exist:\n"
+            f"{workbook_path}"
+        )
+
+    workbook = load_workbook(
+        workbook_path
+    )
+
+    if sheet_name not in workbook.sheetnames:
+
+        available = ", ".join(
+            workbook.sheetnames
+        )
+
+        workbook.close()
+
+        raise ValueError(
+            f"Sheet '{sheet_name}' does not exist.\n\n"
+            f"Available sheets:\n{available}"
+        )
+
+    worksheet = workbook[sheet_name]
+
+    # --------------------------------------------------------
+    # Clear existing values
+    # --------------------------------------------------------
+
+    for row in worksheet.iter_rows():
+
+        for cell in row:
+            cell.value = None
+
+    # --------------------------------------------------------
+    # Write headers
+    # --------------------------------------------------------
+
+    for column_index, column_name in enumerate(
+        dataframe.columns,
+        start=1,
+    ):
+
+        worksheet.cell(
+            row=1,
+            column=column_index,
+            value=column_name,
+        )
+
+    # --------------------------------------------------------
+    # Write OCR results
+    # --------------------------------------------------------
+
+    for row_index, row in enumerate(
+        dataframe.itertuples(
+            index=False,
+            name=None,
+        ),
+        start=2,
+    ):
+
+        for column_index, value in enumerate(
+            row,
+            start=1,
+        ):
+
+            if pd.isna(value):
+                value = ""
+
+            worksheet.cell(
+                row=row_index,
+                column=column_index,
+                value=str(value),
+            )
+
+    workbook.save(
+        workbook_path
+    )
+
+    workbook.close()
+
+
+# ============================================================
+# MAIN
+# ============================================================
+
+def main() -> None:
+
+    source = (
+        Path(sys.argv[1])
+        if len(sys.argv) > 1
+        else INPUT_PATH
+    )
+
+    output = get_output_path()
+
+    print()
+    print("=" * 70)
+    print("ENCUENTRA MI MOCIÓN — ALTERNATE OCR")
+    print("=" * 70)
+
+    print()
+    print(f"Gaspar root:")
+    print(GASPAR_ROOT)
+
+    print()
+    print(f"Dataset TOML:")
+    print(CONFIG_PATH)
+
+    print()
+    print(f"PDF source:")
+    print(source)
+
+    print()
+    print(f"Excel destination:")
+    print(output)
+
+    print()
+    print(f"Excel sheet:")
+    print(TARGET_SHEET)
+
+    # --------------------------------------------------------
+    # Find PDFs
+    # --------------------------------------------------------
+
+    pdfs = find_pdfs(source)
+
+    if not pdfs:
+        raise FileNotFoundError(
+            f"No PDF files found:\n{source}"
+        )
+
+    print()
+    print(f"PDFs found: {len(pdfs):,}")
+
+    # --------------------------------------------------------
+    # OCR
+    # --------------------------------------------------------
+
+    rows = []
+
+    for index, pdf in enumerate(
+        pdfs,
+        start=1,
+    ):
+
+        try:
+
+            page = convert_from_path(
+                pdf,
+                dpi=DPI,
+                first_page=1,
+                last_page=1,
+            )[0]
+
+            result = extract_header(
+                page
+            )
+
+            result["ARCHIVO"] = pdf.name
+
+            rows.append(result)
+
+            print(
+                f"[{index}/{len(pdfs)}] "
+                f"{pdf.name}"
+            )
+
+            print(
+                f"    CASO ID:       {result['CASO ID']}"
+            )
+
+            print(
+                f"    RPS:           {result['RPS']}"
+            )
+
+            print(
+                f"    MOCION NUMBER: {result['MOCION NUMBER']}"
+            )
+
+            print(
+                f"    CASO NUM.:     {result['CASO NUM.']}"
+            )
+
+            print(
+                f"    SALA DE:       {result['SALA DE']}"
+            )
+
+        except Exception as exc:
+
+            print(
+                f"[{index}/{len(pdfs)}] "
+                f"ERROR: {pdf.name}"
+            )
+
+            print(
+                f"    {exc}"
+            )
+
+            rows.append(
+                {
+                    "CASO ID": "",
+                    "RPS": "",
+                    "MOCION NUMBER": "",
+                    "CASO NUM.": "",
+                    "SALA DE": "",
+                    "ARCHIVO": pdf.name,
+                }
+            )
+
+    # --------------------------------------------------------
+    # DataFrame
+    # --------------------------------------------------------
+
+    dataframe = pd.DataFrame(
+        rows,
+        columns=OUTPUT_COLUMNS,
+    )
+
+    # Everything is text.
+    dataframe = (
+        dataframe
+        .fillna("")
+        .astype("string")
+    )
+
+    # --------------------------------------------------------
+    # Write existing Excel
+    # --------------------------------------------------------
+
+    print()
+    print("=" * 70)
+    print("WRITING OCR RESULTS")
+    print("=" * 70)
+
+    write_results(
+        workbook_path=output,
+        sheet_name=TARGET_SHEET,
+        dataframe=dataframe,
+    )
+
+    print()
+    print("=" * 70)
+    print("COMPLETE")
+    print("=" * 70)
+
+    print()
+    print(
+        f"Rows written: {len(dataframe):,}"
+    )
+
+    print(
+        f"Excel: {output}"
+    )
+
+    print(
+        f"Sheet: {TARGET_SHEET}"
+    )
+
+
+if __name__ == "__main__":
+    main()

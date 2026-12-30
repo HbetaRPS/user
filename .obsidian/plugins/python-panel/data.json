@@ -1,0 +1,11 @@
+{
+  "scripts": [
+    "software/python/obsidian-scripts/copy-focus-to-weekly.py",
+    "software/python/obsidian-scripts/99clean.py",
+    "software/python/obsidian-scripts/remove-empty-sections.py",
+    "software/python/obsidian-scripts/remove-due-block.py",
+    "software/python/obsidian-scripts/cleanup-latest-weekly.py",
+    "",
+    ""
+  ]
+}

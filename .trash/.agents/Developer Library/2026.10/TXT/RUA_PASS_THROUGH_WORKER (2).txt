@@ -1,0 +1,117 @@
+"""RUA worker: advance through the standalone 'Página #### de ####' dropdown."""
+
+import asyncio
+import re
+import unicodedata
+
+
+_PAGE_RE = re.compile(r"PAGINA\s*(\d+)\s+DE\s*(\d+)", re.IGNORECASE)
+
+
+def _fold(text):
+    text = unicodedata.normalize("NFKD", text or "")
+    return "".join(ch for ch in text if not unicodedata.combining(ch)).upper().strip()
+
+
+async def get_pagination_state(page):
+    """Return the exact standalone page dropdown (label, current page, total pages)."""
+    selects = page.locator("select")
+    for index in range(await selects.count()):
+        select = selects.nth(index)
+        details = await select.evaluate("""el => ({
+            selectedText: el.options[el.selectedIndex]?.textContent?.trim() || '',
+            options: Array.from(el.options).map(o => ({text: (o.textContent || '').trim(), value: o.value}))
+        })""")
+        match = _PAGE_RE.search(_fold(details["selectedText"]))
+        if not match:
+            continue
+        # Keep the visible label and option list from the exact matching dropdown.
+        return {
+            "select": select,
+            "label": details["selectedText"],
+            "current": int(match.group(1)),
+            "total": int(match.group(2)),
+            "options": details["options"],
+        }
+    raise RuntimeError("No encontré el dropdown independiente cuyo valor seleccionado dice “Página #### de ####”.")
+
+
+async def advance_after_read(page):
+    """Wait 3s, select next page in RUA's page dropdown, wait and verify the change."""
+    state = await get_pagination_state(page)
+    current_page = state["current"]
+    total_pages = state["total"]
+    current_label = state["label"]
+
+    if current_page >= total_pages:
+        print(f"RUA WORKER: última página ({current_label}); no hay siguiente página.", flush=True)
+        return current_label
+
+    target_page = current_page + 1
+    target_option = None
+    for option in state["options"]:
+        match = _PAGE_RE.search(_fold(option["text"]))
+        if match and int(match.group(1)) == target_page:
+            target_option = option
+            break
+
+    if target_option is None:
+        raise RuntimeError(
+            f"El dropdown independiente “Página #### de ####” está identificado ({current_label}), "
+            f"pero no encontré una opción para la página {target_page:04d}."
+        )
+
+    # Fingerprint the currently displayed table rows to verify actual result changes.
+    async def table_fingerprint():
+        return await page.locator("table").evaluate_all("""tables => tables.map(t =>
+          (t.innerText || '').trim()
+        ).filter(Boolean).join('\\n---TABLE---\\n')""")
+
+    before_fingerprint = await table_fingerprint()
+    print("RUA WORKER: WAIT 1/2 — 3 segundos.", flush=True)
+    await asyncio.sleep(3)
+
+    print(
+        f"RUA WORKER: DROPDOWN {current_page:04d} -> {target_page:04d}; "
+        f"seleccionando {target_option['text']!r}.", flush=True
+    )
+    await state["select"].select_option(value=target_option["value"], timeout=15000)
+
+    # Wait for the dropdown to show the target page. Some sites update the table by AJAX.
+    async def selected_target():
+        new_state = await get_pagination_state(page)
+        return new_state["current"] == target_page
+
+    try:
+        await page.wait_for_function(
+            """target => Array.from(document.querySelectorAll('select')).some(s => {
+                const t = s.options[s.selectedIndex]?.textContent || '';
+                const m = t.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toUpperCase().match(/PAGINA\\s*(\\d+)\\s+DE\\s*(\\d+)/);
+                return !!m && Number(m[1]) === target;
+            })""",
+            arg=target_page,
+            timeout=15000,
+        )
+    except Exception as exc:
+        raise RuntimeError(
+            f"Se seleccionó la opción de página {target_page:04d}, pero el dropdown no confirmó el cambio."
+        ) from exc
+
+    print("RUA WORKER: WAIT 2/2 — 3 segundos.", flush=True)
+    await asyncio.sleep(3)
+
+    # Verify either the table changed or at least the page selector changed to the target.
+    new_state = await get_pagination_state(page)
+    after_fingerprint = await table_fingerprint()
+    if new_state["current"] != target_page:
+        raise RuntimeError(f"Paginación no confirmada: esperaba {target_page:04d}; veo {new_state['label']!r}.")
+    if before_fingerprint == after_fingerprint:
+        print(
+            "RUA WORKER: AVISO — el selector cambió, pero el contenido de las tablas no cambió todavía.",
+            flush=True,
+        )
+    else:
+        print(f"RUA WORKER: RESULTADOS CAMBIARON; página {new_state['label']}.", flush=True)
+
+    print(f"RUA WORKER: CLOSE worker call; regreso al probe. URL={page.url}", flush=True)
+    return new_state["label"]

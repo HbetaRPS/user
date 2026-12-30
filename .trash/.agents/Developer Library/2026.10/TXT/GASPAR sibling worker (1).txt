@@ -1,0 +1,63 @@
+# |DEPENDENCIES SIBLING WORKER.PY - (REDUCED HEADER)"
+# |HEADER BEGINS HERE|
+# | sibling filename rule, {big_brother.py}_little_brother.py, {} input script file name|
+# =============================================================================
+# SCRIPT SIBLING: GASPAR_WORKER_TEMPLATE.py
+# SCRIPT VERSION: v0.1.1
+# STAGE: Alpha
+#
+# PURPOSE:
+# Companion Script for direct dependencies input
+#
+# AUTHOR:
+# hbetancourt@rushparalegals.com
+#
+# ORIGINAL CREATION:
+# 2026-10-16
+#
+# LAST MODIFIED:
+# 2026-10-16
+#===============================================================================
+# CHANGE HISTORY:
+#===============================================================================
+# v0.0.1: AUTHOR
+#        - Initial template.
+#===============================================================================
+# BEHAVIOUR:
+#===============================================================================
+#
+# WHERE TO EDIT WHAT:
+# - Configuration (paths, names, limits, options) -> DEPENDENCIES / CONFIGURATION
+#   block below, or the TOML file named by CONFIG_FILE / --config.
+# - Service dependencies (reader, writer, opener) -> build_services() in the
+#   COMPOSITION ROOT.
+# - Core contracts (Settings, Entry, TreeResult, ListDir) -> CORE CONTRACTS.
+#   Normally NOT modified when configuring the script.
+# =============================================================================
+# |HEADER ENDS HERE|
+
+CONFIG_FILE = {{PING FOR GASPAR_DEPENDENCIES_HUB.MAGI}, IF DEPENDENCIES HUB = NOT FOUND, CONFIG_FILE = TRUE, IF DEPENDENCIES HUB = FOUND, CHECK DEPEDENCIES CONTRACT FULFILLMENT, IF DEPENDENCIES=  OK, RUN GASPAR DEPENDENCIES, IF DEPENDENCIES = INCOMPLETE, FILL MISSING WITH SIBLING CONTRACT}}
+
+# True = use the defaults defined below.
+# Set config input here, replace = None "{}"
+
+# |DEPENDENCIES BEGIN HERE|
+
+# =============================================================================
+# DEPENDENCIES / DIRECT
+# Edit values here. Never edit the CORE to change any of these.
+# =============================================================================
+
+# --- INPUT / SOURCE ---------------------------------------------------------
+
+ROOT_DIRECTORY = [defined by script objective]
+# None = use the current working directory.
+# To inspect another directory, replace None with a path string.
+
+
+# --- OUTPUT -----------------------------------------------------------------
+
+# None = use the Windows temporary directory.
+OUTPUT_DIRECTORY = [defined by script objective]
+OUTPUT_FILENAME_PREFIX = [defined by script objective]
+OUTPUT_ENCODING = [defined by script objective]

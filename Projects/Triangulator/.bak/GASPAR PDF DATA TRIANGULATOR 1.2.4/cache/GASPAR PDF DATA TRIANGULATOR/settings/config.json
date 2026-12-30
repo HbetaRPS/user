@@ -1,0 +1,7 @@
+{
+  "tesseract_path": "C:\\Users\\Hamilton Betancourt\\AppData\\Local\\Programs\\Tesseract-OCR\\tesseract.exe",
+  "ocr_languages": "spa+eng",
+  "ocr_psm": 6,
+  "ocr_dpi": 220,
+  "appearance": "System"
+}

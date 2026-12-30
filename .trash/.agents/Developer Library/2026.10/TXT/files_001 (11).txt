@@ -1,0 +1,1788 @@
+COMBINED TEXT FILES
+Source folder: C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Flagships\GASPAR
+Files found: 8
+
+================================================================================
+
+FILE: config\views.json
+
+================================================================================
+{
+  "user_views": {
+    "TEST": {
+      "root_directory": "C:\\Users\\Hamilton Betancourt\\Documents",
+      "recursive": true,
+      "python_only": false,
+      "keywords": [],
+      "search_term": ""
+    }
+  },
+  "hidden_by_view": {},
+  "favorites": [
+    "c:\\users\\hamilton betancourt\\documents\\_controller_",
+    "c:\\users\\hamilton betancourt\\documents\\hbetancourt@rushparalegals.com",
+    "c:\\users\\hamilton betancourt\\documents\\rpl_rush_programming_language",
+    "c:\\users\\hamilton betancourt\\documents\\worker",
+    "c:\\users\\hamilton betancourt\\documents\\xxxxxxxxxxxxxxxxarchivalxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ]
+}
+
+================================================================================
+
+FILE: gaspar\__init__.py
+
+================================================================================
+# ============================================================
+# GASPAR — PACKAGE INITIALIZATION
+# ============================================================
+
+"""GASPAR modular Python launcher."""
+
+================================================================================
+
+FILE: gaspar\gui.py
+
+================================================================================
+
+# ============================================================
+# GASPAR — GUI
+# Version: 4.0.1
+#
+# PURPOSE:
+#   Responsive launcher with cached views, favorites, and
+#   asynchronous discovery.
+#
+# RULES:
+#   Explorer is an unfiltered view of the current directory.
+#   View changes never initiate filesystem discovery.
+#   Directory scans run in a worker thread.
+# ============================================================
+
+import os
+import queue
+import threading
+import tkinter as tk
+
+from pathlib import Path
+from tkinter import filedialog, messagebox, simpledialog, ttk
+
+from .model import GasparModel
+from .views import ViewManager
+from .terminal import IntegratedTerminal
+
+
+class PythonLauncher:
+    """Tkinter interface using injected model, views, and terminal."""
+
+    def __init__(
+        self,
+        root,
+        model: GasparModel,
+        views: ViewManager,
+        terminal_factory=IntegratedTerminal,
+        ipc_server_factory=None,
+        initial_action=None,
+        initial_path=None,
+    ):
+        self.root = root
+        self.model = model
+        self.views = views
+        self.terminal_factory = terminal_factory
+        self.ipc_server_factory = ipc_server_factory
+
+        self.request_queue = queue.Queue()
+        self.scan_results = queue.Queue()
+
+        self.ipc_server = None
+        self.shutting_down = False
+
+        self.scan_thread = None
+        self.pending_selection = None
+        self._scan_generation = 0
+        self._scan_lock = threading.Lock()
+
+        self.recursive = False
+        self.python_only = False
+        self.keywords = []
+
+        self.search_text = tk.StringVar(value="")
+        self.path_text = tk.StringVar(
+            value=str(self.model.state.current_dir)
+        )
+        self.status_text = tk.StringVar(value="Ready")
+        self.view_text = tk.StringVar(value="Explorer")
+
+        self.root.title("GASPAR OS — Python Launcher")
+        self.root.geometry("1250x800")
+        self.root.minsize(900, 580)
+
+        self._build_ui()
+
+        # Explorer must start without saved-view filters.
+        self._apply_view("Explorer", render=False)
+        self.show_directory(self.model.state.current_dir)
+
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
+
+        if self.ipc_server_factory:
+            self.ipc_server = self.ipc_server_factory(
+                on_request=self._queue_request
+            )
+            self.ipc_server.start()
+
+        self.root.after(75, self._process_requests)
+        self.root.after(75, self._poll_scan_results)
+
+        if initial_action and initial_path:
+            self.root.after(
+                250,
+                lambda: self.handle_request(
+                    initial_action,
+                    initial_path,
+                ),
+            )
+
+    # --------------------------------------------------------
+    # -- USER INTERFACE
+    # --------------------------------------------------------
+
+    def _build_ui(self):
+        toolbar = ttk.Frame(self.root, padding=8)
+        toolbar.pack(fill="x")
+
+        ttk.Button(
+            toolbar,
+            text="Choose Folder",
+            command=self.choose_directory,
+        ).pack(side="left")
+
+        ttk.Button(
+            toolbar,
+            text="Up",
+            command=self.go_up,
+        ).pack(side="left", padx=3)
+
+        ttk.Button(
+            toolbar,
+            text="Refresh",
+            command=self.refresh,
+        ).pack(side="left", padx=3)
+
+        ttk.Label(
+            toolbar,
+            text="View:",
+        ).pack(side="left", padx=(12, 4))
+
+        self.view_combo = ttk.Combobox(
+            toolbar,
+            textvariable=self.view_text,
+            values=self.views.names(),
+            state="readonly",
+            width=20,
+        )
+        self.view_combo.pack(side="left")
+        self.view_combo.bind(
+            "<<ComboboxSelected>>",
+            self._view_changed,
+        )
+
+        ttk.Button(
+            toolbar,
+            text="Create New View",
+            command=self.create_new_view,
+        ).pack(side="left", padx=4)
+
+        ttk.Button(
+            toolbar,
+            text="Save View",
+            command=self.save_current_view,
+        ).pack(side="left", padx=2)
+
+        ttk.Button(
+            toolbar,
+            text="Delete View",
+            command=self.delete_current_view,
+        ).pack(side="left", padx=2)
+
+        ttk.Button(
+            toolbar,
+            text="Run",
+            command=self.run_selected,
+        ).pack(side="right")
+
+        ttk.Button(
+            toolbar,
+            text="Open",
+            command=self.open_selected,
+        ).pack(side="right", padx=4)
+
+        search_frame = ttk.Frame(
+            self.root,
+            padding=(8, 0, 8, 8),
+        )
+        search_frame.pack(fill="x")
+
+        ttk.Label(
+            search_frame,
+            text="Directory:",
+        ).pack(side="left")
+
+        self.path_entry = ttk.Entry(
+            search_frame,
+            textvariable=self.path_text,
+        )
+        self.path_entry.pack(
+            side="left",
+            fill="x",
+            expand=True,
+            padx=(6, 12),
+        )
+        self.path_entry.bind(
+            "<Return>",
+            self.open_typed_path,
+        )
+
+        ttk.Label(
+            search_frame,
+            text="Search:",
+        ).pack(side="left")
+
+        self.search_entry = ttk.Entry(
+            search_frame,
+            textvariable=self.search_text,
+            width=24,
+        )
+        self.search_entry.pack(side="left", padx=6)
+        self.search_entry.bind(
+            "<KeyRelease>",
+            self._search_changed,
+        )
+        self.search_entry.bind(
+            "<Return>",
+            lambda _event: self._render_cached_view(),
+        )
+
+        ttk.Button(
+            search_frame,
+            text="Find",
+            command=self._render_cached_view,
+        ).pack(side="left")
+
+        pane = ttk.Panedwindow(
+            self.root,
+            orient="vertical",
+        )
+        pane.pack(
+            fill="both",
+            expand=True,
+            padx=8,
+            pady=(0, 4),
+        )
+
+        listing = ttk.Frame(pane)
+
+        columns = (
+            "favorite",
+            "name",
+            "type",
+            "size",
+            "modified",
+            "path",
+        )
+
+        self.tree = ttk.Treeview(
+            listing,
+            columns=columns,
+            show="headings",
+            selectmode="browse",
+        )
+
+        for key, label in (
+            ("favorite", "★"),
+            ("name", "Name"),
+            ("type", "Type"),
+            ("size", "Size"),
+            ("modified", "Modified"),
+            ("path", "Full Path"),
+        ):
+            self.tree.heading(key, text=label)
+
+        self.tree.column(
+            "favorite",
+            width=38,
+            minwidth=38,
+            stretch=False,
+            anchor="center",
+        )
+        self.tree.column(
+            "name",
+            width=230,
+            minwidth=120,
+        )
+        self.tree.column(
+            "type",
+            width=100,
+            minwidth=70,
+        )
+        self.tree.column(
+            "size",
+            width=95,
+            minwidth=65,
+            anchor="e",
+        )
+        self.tree.column(
+            "modified",
+            width=145,
+            minwidth=110,
+        )
+        self.tree.column(
+            "path",
+            width=470,
+            minwidth=180,
+        )
+
+        vertical = ttk.Scrollbar(
+            listing,
+            orient="vertical",
+            command=self.tree.yview,
+        )
+        horizontal = ttk.Scrollbar(
+            listing,
+            orient="horizontal",
+            command=self.tree.xview,
+        )
+
+        self.tree.configure(
+            yscrollcommand=vertical.set,
+            xscrollcommand=horizontal.set,
+        )
+
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        vertical.grid(row=0, column=1, sticky="ns")
+        horizontal.grid(row=1, column=0, sticky="ew")
+
+        listing.rowconfigure(0, weight=1)
+        listing.columnconfigure(0, weight=1)
+
+        self.tree.bind("<Double-1>", self.open_selected)
+        self.tree.bind("<Return>", self.open_selected)
+        self.tree.bind("<Button-3>", self.show_context_menu)
+        self.tree.bind("<Button-1>", self._tree_click)
+        self.tree.bind(
+            "<Control-Return>",
+            lambda _event: self.run_selected(),
+        )
+
+        pane.add(listing, weight=3)
+
+        terminal_frame = ttk.LabelFrame(
+            pane,
+            text="Integrated PowerShell Terminal",
+            padding=4,
+        )
+        self.terminal = self.terminal_factory(terminal_frame)
+        self.terminal.pack(fill="both", expand=True)
+        pane.add(terminal_frame, weight=2)
+
+        bottom = ttk.Frame(self.root, padding=8)
+        bottom.pack(fill="x")
+
+        ttk.Label(
+            bottom,
+            textvariable=self.status_text,
+        ).pack(side="left", fill="x", expand=True)
+
+        self.root.bind(
+            "<F5>",
+            lambda _event: self.refresh(),
+        )
+        self.root.bind(
+            "<Alt-Up>",
+            lambda _event: self.go_up(),
+        )
+
+    # --------------------------------------------------------
+    # -- VIEWS: FILTER ONLY, NO SCAN
+    # --------------------------------------------------------
+
+    def _view_changed(self, _event=None):
+        name = self.view_text.get()
+        definition = self.views.get(name)
+        root_value = definition.get("root_directory")
+
+        self._apply_view(name, render=False)
+
+        # A saved view may refer to another directory.
+        # Only navigate when the saved root differs.
+        if name != "Explorer" and root_value:
+            try:
+                target_root = self.model.normalize_path(
+                    root_value
+                )
+
+                if (
+                    target_root.is_dir()
+                    and target_root != self.model.state.current_dir
+                ):
+                    self.show_directory(target_root)
+                    return
+
+            except (OSError, ValueError, RuntimeError):
+                pass
+
+        # Switching views only filters the existing index.
+        self._render_cached_view()
+
+    def _apply_view(self, name, render=True):
+        definition = self.views.get(name)
+
+        self.view_text.set(name)
+        self.model.state.active_view = name
+
+        self.recursive = bool(
+            definition.get("recursive", False)
+        )
+        self.python_only = bool(
+            definition.get("python_only", False)
+        )
+        self.keywords = list(
+            definition.get("keywords", [])
+        )
+
+        self.search_text.set(
+            definition.get("search_term", "")
+        )
+
+        if render:
+            self._render_cached_view()
+
+    def _refresh_view_names(self):
+        self.view_combo.configure(
+            values=self.views.names()
+        )
+
+    def create_new_view(self):
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Create New View")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+        dialog.grab_set()
+
+        name_var = tk.StringVar()
+        recursive_var = tk.BooleanVar(
+            value=self.recursive
+        )
+        python_var = tk.BooleanVar(
+            value=self.python_only
+        )
+        keywords_var = tk.StringVar(
+            value=", ".join(self.keywords)
+        )
+        search_var = tk.StringVar(
+            value=self.search_text.get()
+        )
+
+        frame = ttk.Frame(dialog, padding=14)
+        frame.pack(fill="both", expand=True)
+
+        ttk.Label(
+            frame,
+            text="View name:",
+        ).grid(row=0, column=0, sticky="w", pady=4)
+
+        name_entry = ttk.Entry(
+            frame,
+            textvariable=name_var,
+            width=34,
+        )
+        name_entry.grid(
+            row=0,
+            column=1,
+            sticky="ew",
+            pady=4,
+        )
+
+        ttk.Checkbutton(
+            frame,
+            text="Include subdirectories",
+            variable=recursive_var,
+        ).grid(
+            row=1,
+            column=0,
+            columnspan=2,
+            sticky="w",
+            pady=4,
+        )
+
+        ttk.Checkbutton(
+            frame,
+            text="Python files only (.py)",
+            variable=python_var,
+        ).grid(
+            row=2,
+            column=0,
+            columnspan=2,
+            sticky="w",
+            pady=4,
+        )
+
+        ttk.Label(
+            frame,
+            text="Name keywords (comma-separated):",
+        ).grid(
+            row=3,
+            column=0,
+            columnspan=2,
+            sticky="w",
+            pady=(8, 2),
+        )
+
+        ttk.Entry(
+            frame,
+            textvariable=keywords_var,
+            width=42,
+        ).grid(
+            row=4,
+            column=0,
+            columnspan=2,
+            sticky="ew",
+        )
+
+        ttk.Label(
+            frame,
+            text="Search term:",
+        ).grid(
+            row=5,
+            column=0,
+            columnspan=2,
+            sticky="w",
+            pady=(8, 2),
+        )
+
+        ttk.Entry(
+            frame,
+            textvariable=search_var,
+            width=42,
+        ).grid(
+            row=6,
+            column=0,
+            columnspan=2,
+            sticky="ew",
+        )
+
+        def create():
+            name = name_var.get().strip()
+
+            keywords = [
+                word.strip()
+                for word in keywords_var.get().split(",")
+                if word.strip()
+            ]
+
+            try:
+                self.views.save_view(
+                    name=name,
+                    root_directory=self.model.state.current_dir,
+                    recursive=recursive_var.get(),
+                    python_only=python_var.get(),
+                    keywords=keywords,
+                    search_term=search_var.get(),
+                )
+
+            except Exception as exc:
+                messagebox.showerror(
+                    "Create View Failed",
+                    str(exc),
+                    parent=dialog,
+                )
+                return
+
+            dialog.destroy()
+            self._refresh_view_names()
+            self._apply_view(name, render=False)
+            self._render_cached_view()
+            self.status_text.set(
+                f"Created view: {name}"
+            )
+
+        buttons = ttk.Frame(frame)
+        buttons.grid(
+            row=7,
+            column=0,
+            columnspan=2,
+            sticky="e",
+            pady=(12, 0),
+        )
+
+        ttk.Button(
+            buttons,
+            text="Cancel",
+            command=dialog.destroy,
+        ).pack(side="right", padx=(6, 0))
+
+        ttk.Button(
+            buttons,
+            text="Create",
+            command=create,
+        ).pack(side="right")
+
+        frame.columnconfigure(1, weight=1)
+        name_entry.focus_set()
+
+        dialog.bind(
+            "<Return>",
+            lambda _event: create(),
+        )
+
+    def save_current_view(self):
+        name = self.view_text.get()
+
+        if name in (
+            "Explorer",
+            "Python (.py)",
+            "UI / Launcher",
+            "Favorites",
+        ):
+            name = simpledialog.askstring(
+                "Save View",
+                "Enter a name for this view:",
+                parent=self.root,
+            )
+
+            if not name:
+                return
+
+        try:
+            self.views.save_view(
+                name=name,
+                root_directory=self.model.state.current_dir,
+                recursive=self.recursive,
+                python_only=self.python_only,
+                keywords=self.keywords,
+                search_term=self.search_text.get(),
+            )
+
+            self._refresh_view_names()
+            self._apply_view(name, render=False)
+            self._render_cached_view()
+            self.status_text.set(
+                f"Saved view: {name}"
+            )
+
+        except Exception as exc:
+            messagebox.showerror(
+                "Save View Failed",
+                str(exc),
+            )
+
+    def delete_current_view(self):
+        name = self.view_text.get()
+
+        if name not in self.views.user_views:
+            messagebox.showinfo(
+                "Delete View",
+                "Select a user-created view first.",
+            )
+            return
+
+        if not messagebox.askyesno(
+            "Delete View",
+            f"Delete saved view '{name}'?",
+        ):
+            return
+
+        try:
+            self.views.delete_view(name)
+            self._refresh_view_names()
+            self._apply_view("Explorer", render=False)
+            self._render_cached_view()
+
+        except Exception as exc:
+            messagebox.showerror(
+                "Delete View Failed",
+                str(exc),
+            )
+
+    # --------------------------------------------------------
+    # -- DIRECTORY NAVIGATION AND ASYNC SCANNING
+    # --------------------------------------------------------
+
+    def choose_directory(self):
+        selected = filedialog.askdirectory(
+            title="Choose Directory",
+            initialdir=str(self.model.state.current_dir),
+            mustexist=True,
+        )
+
+        if selected:
+            self.show_directory(selected)
+
+    def open_typed_path(self, _event=None):
+        try:
+            self.show_directory(
+                self.path_text.get().strip()
+            )
+
+        except Exception as exc:
+            messagebox.showerror(
+                "Invalid Directory",
+                str(exc),
+            )
+
+    def show_directory(self, directory):
+        try:
+            path = self.model.open_directory(directory)
+
+            self.path_text.set(str(path))
+
+            # Navigating directories explicitly starts a scan.
+            self._start_scan(path)
+
+        except Exception as exc:
+            messagebox.showerror(
+                "Cannot Open Directory",
+                str(exc),
+            )
+
+    def go_up(self):
+        current = self.model.state.current_dir
+        parent = current.parent
+
+        if parent != current:
+            self.show_directory(parent)
+
+    def refresh(self):
+        # Refresh is an explicit request to rescan the current root.
+        self._start_scan(
+            self.model.state.current_dir
+        )
+
+    def _start_scan(self, root_path):
+        root_path = self.model.normalize_path(root_path)
+
+        with self._scan_lock:
+            self._scan_generation += 1
+            generation = self._scan_generation
+
+        # Clear stale rows so results from the previous root
+        # cannot appear under the new directory.
+        self.tree.delete(
+            *self.tree.get_children()
+        )
+
+        self.status_text.set(
+            f"Scanning: {root_path}"
+        )
+
+        def is_current_scan():
+            with self._scan_lock:
+                return (
+                    not self.shutting_down
+                    and generation == self._scan_generation
+                )
+
+        def on_update(_records):
+            # The model has published a consistent index snapshot.
+            # Ask Tkinter to render it on the UI thread.
+            if is_current_scan():
+                self.scan_results.put(
+                    (
+                        "partial",
+                        generation,
+                        root_path,
+                        len(_records),
+                    )
+                )
+
+        def worker():
+            try:
+                records = self.model.scan_directory(
+                    root_directory=root_path,
+                    should_cancel=lambda: not is_current_scan(),
+                    on_update=on_update,
+                )
+
+                if records is not None and is_current_scan():
+                    self.scan_results.put(
+                        (
+                            "success",
+                            generation,
+                            root_path,
+                            len(records),
+                        )
+                    )
+
+            except Exception as exc:
+                if is_current_scan():
+                    self.scan_results.put(
+                        (
+                            "error",
+                            generation,
+                            root_path,
+                            str(exc),
+                        )
+                    )
+
+        self.scan_thread = threading.Thread(
+            target=worker,
+            name="GASPAR-DirectoryScan",
+            daemon=True,
+        )
+        self.scan_thread.start()
+
+    def _poll_scan_results(self):
+        if self.shutting_down:
+            return
+
+        while True:
+            try:
+                result = self.scan_results.get_nowait()
+
+            except queue.Empty:
+                break
+
+            status, generation, root_path, detail = result
+
+            if generation != self._scan_generation:
+                continue
+
+            if status == "error":
+                self.status_text.set(
+                    f"Discovery error: {detail}"
+                )
+                continue
+
+            if root_path != self.model.state.current_dir:
+                continue
+
+            if status == "partial":
+                self._render_cached_view()
+
+                # Only show the loading status if the view renderer
+                # has not reported a more specific state.
+                if self.model.index_ready:
+                    self.status_text.set(
+                        f"Indexing directory tree | "
+                        f"{detail} item(s) indexed | {root_path}"
+                    )
+
+            elif status == "success":
+                self._render_cached_view()
+
+                if self.pending_selection:
+                    self._apply_pending_selection()
+
+        self.root.after(
+            75,
+            self._poll_scan_results,
+        )
+
+    # --------------------------------------------------------
+    # -- CACHED VIEW RENDERING
+    # --------------------------------------------------------
+
+    def _render_cached_view(self):
+        """Render the active view without scanning the filesystem."""
+
+        self.tree.delete(
+            *self.tree.get_children()
+        )
+
+        name = self.view_text.get()
+        root_path = self.model.state.current_dir
+
+        if not self.model.index_ready:
+            self.status_text.set(
+                f"Loading directory: {root_path}"
+            )
+            return
+
+        indexed_root = self.model.indexed_root
+
+        if indexed_root != root_path:
+            self.status_text.set(
+                f"Directory index pending: {root_path}"
+            )
+            return
+
+        if name == "Explorer":
+            # Explorer is the unfiltered, immediate directory view.
+            # Search, favorites, and hidden paths never filter it.
+            items = self.model.filter_index(
+                recursive=False,
+                python_only=False,
+                keywords=(),
+                search_term="",
+                hidden_paths=(),
+                favorites=(),
+                favorites_only=False,
+                root_directory=root_path,
+            )
+
+        else:
+            definition = self.views.get(name)
+            saved_root = definition.get("root_directory")
+
+            if saved_root:
+                try:
+                    saved_root = self.model.normalize_path(
+                        saved_root
+                    )
+
+                except (OSError, ValueError, RuntimeError):
+                    self.status_text.set(
+                        f"Invalid saved root for view: {name}"
+                    )
+                    return
+
+                if saved_root != indexed_root:
+                    self.status_text.set(
+                        f"Open the saved root directory to view '{name}'."
+                    )
+                    return
+
+            items = self.model.filter_index(
+                recursive=self.recursive,
+                python_only=self.python_only,
+                keywords=self.keywords,
+                search_term=self.search_text.get(),
+                hidden_paths=self.views.hidden_paths(name),
+                favorites=self.views.favorites,
+                favorites_only=bool(
+                    definition.get("favorites_only", False)
+                ),
+                root_directory=root_path,
+            )
+
+        for record in items:
+            path = record["path"]
+            file_type, size, modified = record["details"]
+
+            favorite_mark = (
+                "☑"
+                if self.views.is_favorite(path)
+                else "☐"
+            )
+
+            item_id = str(path)
+
+            # A path should only be inserted once.
+            if self.tree.exists(item_id):
+                continue
+
+            self.tree.insert(
+                "",
+                "end",
+                iid=item_id,
+                values=(
+                    favorite_mark,
+                    path.name,
+                    file_type,
+                    size,
+                    modified,
+                    str(path),
+                ),
+            )
+
+        self.status_text.set(
+            f"{name} | {len(items)} item(s) | {root_path}"
+        )
+
+    def _search_changed(self, _event=None):
+        # Search only filters the existing index.
+        # Explorer deliberately remains unfiltered.
+        self._render_cached_view()
+
+    # --------------------------------------------------------
+    # -- FAVORITES AND HIDING FILES
+    # --------------------------------------------------------
+
+    def _tree_click(self, event):
+        column = self.tree.identify_column(event.x)
+        row = self.tree.identify_row(event.y)
+
+        if column == "#1" and row:
+            self.views.toggle_favorite(row)
+            self._render_cached_view()
+            return "break"
+
+    def hide_selected_from_view(self):
+        path = self.selected_path()
+
+        if path is None:
+            return
+
+        name = self.view_text.get()
+
+        if name == "Explorer":
+            messagebox.showinfo(
+                "Explorer",
+                "Explorer displays all items in the current directory. "
+                "Use a custom view to hide specific items.",
+                parent=self.root,
+            )
+            return
+
+        if name == "Favorites":
+            self.views.remove_favorite(path)
+
+        else:
+            self.views.hide_path(name, path)
+
+        self._render_cached_view()
+        self.status_text.set(
+            f"Hidden from {name}: {path.name}"
+        )
+
+    def unhide_all_from_view(self):
+        name = self.view_text.get()
+
+        for path in list(
+            self.views.hidden_paths(name)
+        ):
+            self.views.unhide_path(name, path)
+
+        self._render_cached_view()
+
+    # --------------------------------------------------------
+    # -- SELECTION, OPEN, AND RUN
+    # --------------------------------------------------------
+
+    def selected_path(self):
+        selection = self.tree.selection()
+
+        if not selection:
+            return None
+
+        return Path(selection[0])
+
+    def select_path(self, value):
+        path = self.model.select_path(value)
+
+        if path.is_dir():
+            self.pending_selection = None
+            self._apply_view("Explorer", render=False)
+            self.show_directory(path)
+            return path
+
+        target_root = path.parent
+
+        if self.model.indexed_root != target_root:
+            self.pending_selection = str(path)
+            self._apply_view("Explorer", render=False)
+            self.show_directory(target_root)
+            return path
+
+        item_id = str(path)
+
+        if not self.tree.exists(item_id):
+            # Switch to the unfiltered Explorer view.
+            self._apply_view("Explorer", render=False)
+            self._render_cached_view()
+
+        if not self.tree.exists(item_id):
+            if self.model.indexed_root != target_root:
+                self.pending_selection = str(path)
+                self.show_directory(target_root)
+                return path
+
+            raise FileNotFoundError(
+                f"Could not display file: {path}"
+            )
+
+        self.tree.selection_set(item_id)
+        self.tree.focus(item_id)
+        self.tree.see(item_id)
+
+        self.model.state.selected_path = path
+        self.status_text.set(
+            f"Selected: {path.name}"
+        )
+
+        return path
+
+    def _apply_pending_selection(self):
+        if not self.pending_selection:
+            return
+
+        try:
+            target = self.model.normalize_path(
+                self.pending_selection
+            )
+
+        except (OSError, ValueError, RuntimeError):
+            self.pending_selection = None
+            return
+
+        # A pending selection is only valid for the current root.
+        if target.parent != self.model.state.current_dir:
+            return
+
+        if not self.tree.exists(str(target)):
+            self._apply_view("Explorer", render=False)
+            self._render_cached_view()
+
+        if self.tree.exists(str(target)):
+            item_id = str(target)
+
+            self.tree.selection_set(item_id)
+            self.tree.focus(item_id)
+            self.tree.see(item_id)
+
+            self.model.state.selected_path = target
+            self.status_text.set(
+                f"Selected: {target.name}"
+            )
+
+            self.pending_selection = None
+
+    def open_selected(self, _event=None):
+        path = self.selected_path()
+
+        if path is None:
+            return
+
+        try:
+            if path.is_dir():
+                self.show_directory(path)
+
+            else:
+                os.startfile(str(path))
+
+        except Exception as exc:
+            messagebox.showerror(
+                "Cannot Open",
+                str(exc),
+            )
+
+    def run_selected(self):
+        path = self.selected_path()
+
+        if path is None:
+            messagebox.showinfo(
+                "Run Python",
+                "Select a .py file first.",
+            )
+            return
+
+        try:
+            self.run_script(path)
+
+        except Exception as exc:
+            messagebox.showerror(
+                "Cannot Run Script",
+                str(exc),
+            )
+
+    def run_script(self, script_path):
+        path = self.model.validate_script(script_path)
+
+        self.select_path(path)
+        self.terminal.run_script(path)
+
+        self.model.state.running_script = path
+        self.status_text.set(
+            f"Running in terminal: {path.name}"
+        )
+
+    def show_context_menu(self, event):
+        row = self.tree.identify_row(event.y)
+
+        if not row:
+            return
+
+        self.tree.selection_set(row)
+        path = Path(row)
+
+        menu = tk.Menu(
+            self.root,
+            tearoff=False,
+        )
+
+        menu.add_command(
+            label="Open",
+            command=self.open_selected,
+        )
+
+        if (
+            path.is_file()
+            and path.suffix.casefold() == ".py"
+        ):
+            menu.add_command(
+                label="Run Python Script",
+                command=self.run_selected,
+            )
+
+        menu.add_command(
+            label=(
+                "Remove from Favorites"
+                if self.views.is_favorite(path)
+                else "Add to Favorites"
+            ),
+            command=lambda: self._toggle_favorite_path(path),
+        )
+
+        menu.add_command(
+            label="Hide from View",
+            command=self.hide_selected_from_view,
+        )
+
+        if self.views.hidden_paths(self.view_text.get()):
+            menu.add_command(
+                label="Unhide All in This View",
+                command=self.unhide_all_from_view,
+            )
+
+        menu.add_separator()
+
+        menu.add_command(
+            label="Copy Full Path",
+            command=lambda: self.copy_path(path),
+        )
+
+        try:
+            menu.tk_popup(
+                event.x_root,
+                event.y_root,
+            )
+
+        finally:
+            menu.grab_release()
+
+    def _toggle_favorite_path(self, path):
+        self.views.toggle_favorite(path)
+        self._render_cached_view()
+
+    def copy_path(self, path):
+        self.root.clipboard_clear()
+        self.root.clipboard_append(str(path))
+
+        self.status_text.set(
+            "Path copied to clipboard"
+        )
+
+    # --------------------------------------------------------
+    # -- IPC REQUESTS
+    # --------------------------------------------------------
+
+    def _queue_request(self, action, path):
+        self.request_queue.put(
+            (action, path)
+        )
+
+    def _process_requests(self):
+        if self.shutting_down:
+            return
+
+        while True:
+            try:
+                action, path = self.request_queue.get_nowait()
+
+            except queue.Empty:
+                break
+
+            self.root.deiconify()
+            self.root.lift()
+            self.root.focus_force()
+
+            self.handle_request(action, path)
+
+        self.root.after(
+            100,
+            self._process_requests,
+        )
+
+    def handle_request(self, action, path):
+        try:
+            selected = self.select_path(path)
+
+            if action == "run":
+                self.run_script(selected)
+
+            self.status_text.set(
+                f"CLI request: {action} | {selected}"
+            )
+
+        except Exception as exc:
+            self.status_text.set(
+                f"Request failed: {exc}"
+            )
+
+            messagebox.showerror(
+                "GASPAR Request Failed",
+                str(exc),
+            )
+
+    # --------------------------------------------------------
+    # -- SHUTDOWN
+    # --------------------------------------------------------
+
+    def close(self):
+        self.shutting_down = True
+
+        with self._scan_lock:
+            self._scan_generation += 1
+
+        if self.ipc_server is not None:
+            self.ipc_server.stop()
+
+        self.terminal.shutdown()
+        self.root.destroy()
+
+
+# ============================================================
+# GASPAR — END GUI
+# ============================================================
+
+================================================================================
+
+FILE: gaspar\ipc.py
+
+================================================================================
+# ============================================================
+# GASPAR — SINGLE INSTANCE REQUEST FORWARDING
+# ============================================================
+
+import json
+import socket
+import threading
+
+
+IPC_HOST = "127.0.0.1"
+IPC_PORT = 47653
+
+
+def send_request(action, path, host=IPC_HOST, port=IPC_PORT):
+    """Forward an open/run request to an existing instance."""
+
+    try:
+        with socket.create_connection(
+            (host, port),
+            timeout=1.5,
+        ) as connection:
+
+            connection.settimeout(2.0)
+
+            payload = {
+                "action": action,
+                "path": str(path),
+            }
+
+            connection.sendall(
+                (
+                    json.dumps(payload) + "\n"
+                ).encode("utf-8")
+            )
+
+            response = b""
+
+            while b"\n" not in response and len(response) < 1024:
+                chunk = connection.recv(1024)
+
+                if not chunk:
+                    break
+
+                response += chunk
+
+            return response.startswith(b"OK")
+
+    except OSError:
+        return False
+
+
+class IPCServer:
+    """Background TCP server that forwards requests to a callback."""
+
+    def __init__(
+        self,
+        on_request,
+        host=IPC_HOST,
+        port=IPC_PORT,
+    ):
+        self.on_request = on_request
+        self.host = host
+        self.port = port
+        self.server = None
+        self.thread = None
+        self.stopping = threading.Event()
+        self.started = threading.Event()
+        self.error = None
+
+    def start(self):
+        self.thread = threading.Thread(
+            target=self._serve,
+            name="GASPAR-IPC",
+            daemon=True,
+        )
+        self.thread.start()
+
+    def _serve(self):
+        server = socket.socket(
+            socket.AF_INET,
+            socket.SOCK_STREAM,
+        )
+
+        try:
+            server.setsockopt(
+                socket.SOL_SOCKET,
+                socket.SO_REUSEADDR,
+                1,
+            )
+
+            server.bind((self.host, self.port))
+            server.listen(8)
+            server.settimeout(0.5)
+
+            self.server = server
+            self.started.set()
+
+            while not self.stopping.is_set():
+                try:
+                    connection, _ = server.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+
+                with connection:
+                    self._handle_connection(connection)
+
+        except OSError as exc:
+            self.error = exc
+            self.started.set()
+
+        finally:
+            try:
+                server.close()
+            except OSError:
+                pass
+
+    def _handle_connection(self, connection):
+        try:
+            connection.settimeout(1.5)
+            data = b""
+
+            while b"\n" not in data and len(data) < 16384:
+                chunk = connection.recv(4096)
+
+                if not chunk:
+                    break
+
+                data += chunk
+
+            line = data.split(b"\n", 1)[0]
+            request = json.loads(line.decode("utf-8"))
+
+            action = request.get("action")
+            path = request.get("path")
+
+            if (
+                action not in ("open", "run")
+                or not isinstance(path, str)
+                or not path.strip()
+            ):
+                connection.sendall(b"ERROR invalid request\n")
+                return
+
+            # The callback should enqueue work rather than
+            # manipulate Tkinter from this worker thread.
+            self.on_request(action, path)
+
+            connection.sendall(b"OK\n")
+
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            json.JSONDecodeError,
+        ):
+            try:
+                connection.sendall(b"ERROR invalid request\n")
+            except OSError:
+                pass
+
+    def stop(self):
+        self.stopping.set()
+
+        if self.server is not None:
+            try:
+                self.server.close()
+            except OSError:
+                pass
+
+        if self.thread and self.thread.is_alive():
+            self.thread.join(timeout=1.0)
+
+================================================================================
+
+FILE: gaspar\model.py
+
+================================================================================
+
+# ============================================================
+# GASPAR — BASE MODEL AND FILE FUNCTIONS
+# Version: 4.0.1
+#
+# PURPOSE:
+#   Shared state, cached file discovery, metadata, and filtering.
+#   Explorer displays the immediate directory without filters.
+#   Recursive discovery runs asynchronously through the GUI.
+# ============================================================
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Callable
+import os
+import threading
+
+
+class ScanCancelled(Exception):
+    """Raised internally when a directory scan is cancelled."""
+
+
+@dataclass
+class AppState:
+    current_dir: Path = field(default_factory=Path.home)
+    selected_path: Path | None = None
+    active_view: str = "Explorer"
+    search_term: str = ""
+    running_script: Path | None = None
+    status: str = "Ready"
+
+
+class GasparModel:
+    """Shared application state and cached filesystem operations."""
+
+    def __init__(self, state=None):
+        self.state = state or AppState()
+
+        self._index_lock = threading.RLock()
+        self._file_index = {}
+        self._indexed_root = None
+        self._index_ready = False
+
+    # --------------------------------------------------------
+    # -- PATHS AND STATE
+    # --------------------------------------------------------
+
+    @staticmethod
+    def normalize_path(value):
+        expanded = os.path.expandvars(
+            os.path.expanduser(str(value))
+        )
+        return Path(os.path.abspath(os.path.normpath(expanded)))
+
+    def open_directory(self, directory):
+        path = self.normalize_path(directory)
+
+        if not path.is_dir():
+            raise NotADirectoryError(str(path))
+
+        self.state.current_dir = path
+        self.state.selected_path = path
+        return path
+
+    def select_path(self, value):
+        path = self.normalize_path(value)
+
+        if not path.exists():
+            raise FileNotFoundError(str(path))
+
+        self.state.selected_path = path
+        self.state.current_dir = (
+            path if path.is_dir() else path.parent
+        )
+        return path
+
+    def validate_script(self, value):
+        path = self.normalize_path(value)
+
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"File not found: {path}"
+            )
+
+        if path.suffix.casefold() != ".py":
+            raise ValueError(
+                "GASPAR can run only Python (.py) files."
+            )
+
+        return path
+
+    # --------------------------------------------------------
+    # -- SHARED FILE INDEX
+    # --------------------------------------------------------
+
+    @property
+    def indexed_root(self):
+        with self._index_lock:
+            return self._indexed_root
+
+    @property
+    def index_ready(self):
+        with self._index_lock:
+            return self._index_ready
+
+    def clear_index(self):
+        with self._index_lock:
+            self._file_index = {}
+            self._indexed_root = None
+            self._index_ready = False
+
+    def scan_directory(
+        self,
+        root_directory=None,
+        should_cancel: Callable[[], bool] | None = None,
+        on_update=None,
+    ):
+        """
+        Build a shared index.
+
+        First publish the selected directory's immediate contents.
+        Then recursively discover subdirectories and publish the
+        completed index.
+
+        Directory symlinks are displayed but are not traversed.
+        """
+
+        root = self.normalize_path(
+            root_directory
+            if root_directory is not None
+            else self.state.current_dir
+        )
+
+        if not root.is_dir():
+            raise NotADirectoryError(str(root))
+
+        def cancelled():
+            return bool(
+                should_cancel is not None
+                and should_cancel()
+            )
+
+        entries = {}
+        pending = []
+
+        def publish():
+            if cancelled():
+                return False
+
+            with self._index_lock:
+                if cancelled():
+                    return False
+
+                # Publish a consistent snapshot of the index.
+                self._file_index = dict(entries)
+                self._indexed_root = root
+                self._index_ready = True
+                snapshot = list(self._file_index.values())
+
+            # Callbacks may enqueue results, but must not update Tk.
+            if on_update is not None and not cancelled():
+                on_update(snapshot)
+
+            return not cancelled()
+
+        def scan_one_directory(directory):
+            discovered_directories = []
+
+            if cancelled():
+                return None
+
+            try:
+                with os.scandir(directory) as children:
+                    for entry in children:
+                        if cancelled():
+                            return None
+
+                        try:
+                            is_link = entry.is_symlink()
+
+                            # Follow links to determine what they are,
+                            # but never recurse through directory links.
+                            is_dir = entry.is_dir(
+                                follow_symlinks=True
+                            )
+                            is_file = entry.is_file(
+                                follow_symlinks=True
+                            )
+
+                            if not (is_dir or is_file):
+                                continue
+
+                            # Use a consistent absolute display path.
+                            path = self.normalize_path(entry.path)
+                            key = self._path_key(path)
+
+                            if key in entries:
+                                continue
+
+                            entries[key] = {
+                                "path": path,
+                                "is_dir": is_dir,
+                                "is_link": is_link,
+                                "details": self.file_details(path),
+                            }
+
+                            if is_dir and not is_link:
+                                discovered_directories.append(path)
+
+                        except (
+                            OSError,
+                            ValueError,
+                            RuntimeError,
+                        ):
+                            continue
+
+            except (OSError, PermissionError):
+                # Keep any items already discovered.
+                pass
+
+            return discovered_directories
+
+        # Stage 1: index the immediate directory first.
+        root_directories = scan_one_directory(root)
+
+        if root_directories is None or cancelled():
+            return None
+
+        if not publish():
+            return None
+
+        pending.extend(root_directories)
+
+        # Stage 2: discover the remaining directory tree.
+        while pending:
+            if cancelled():
+                return None
+
+            directory = pending.pop()
+            discovered = scan_one_directory(directory)
+
+            if discovered is None or cancelled():
+                return None
+
+            pending.extend(discovered)
+
+        # Stage 3: publish the complete recursive index.
+        if not publish():
+            return None
+
+        return list(entries.values())
+
+    def filter_index(
+        self,
+        recursive=False,
+        python_only=False,
+        keywords=(),
+        search_term="",
+        hidden_paths=(),
+        favorites=(),
+        favorites_only=False,
+        root_directory=None,
+    ):
+        """
+        Filter the existing index without filesystem discovery.
+
+   

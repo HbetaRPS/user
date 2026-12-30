@@ -1,0 +1,11 @@
+taskkill /f /im OneDrive.exe
+
+
+Get-Process OneDrive -ErrorAction SilentlyContinue
+
+
+
+& "C:\Program Files\Microsoft OneDrive\OneDrive.exe" /reset
+
+
+& "C:\Program Files\Microsoft OneDrive\OneDrive.exe"

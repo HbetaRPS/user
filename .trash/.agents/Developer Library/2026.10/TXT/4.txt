@@ -1,0 +1,298 @@
+
+        processing_time = time.perf_counter() - start_time
+        report_record_count = REPORT_RECORD_COUNT
+        statistics["stage_times"] = stage_times
+        stage_start = time.perf_counter()
+        report_path = finalize_report(
+            workbook, report_sheet, output_folder, settings, statistics,
+            processing_time, report_record_count
+        )
+        stage_times["report_save"] = time.perf_counter() - stage_start
+        event_queue.put((
+            "completed",
+            {
+                "report_path": str(report_path),
+                "output_folder": str(output_folder),
+                "statistics": statistics,
+                "processing_time": processing_time,
+                "cancelled": cancel_event.is_set(),
+            }
+        ))
+    except Exception as error:
+        try:
+            workbook.close()
+        except Exception:
+            pass
+        event_queue.put(("error", str(error)))
+    finally:
+        try:
+            workbook.close()
+        except Exception:
+            pass
+
+
+# =============================================================================
+# -- START SEARCH
+# =============================================================================
+
+def process_search():
+
+    global processing, worker_thread
+
+    if processing:
+        return
+
+    search_folder = search_folder_var.get().strip()
+
+    if not search_folder:
+
+        messagebox.showwarning(
+            "Missing Folder",
+            "Select an Excel search folder first.",
+            parent=root
+        )
+
+        return
+
+    search_path = Path(search_folder)
+
+    if not search_path.is_dir():
+
+        messagebox.showerror(
+            "Invalid Folder",
+            "The selected folder does not exist.",
+            parent=root
+        )
+
+        return
+
+    grid_values = get_grid_values()
+
+    queries = [
+        (row_number, value)
+        for row_number, value in enumerate(
+            grid_values,
+            start=1
+        )
+        if value
+    ]
+
+    if not queries:
+
+        messagebox.showwarning(
+            "Empty Grid",
+            "Enter at least one CASE ID.",
+            parent=root
+        )
+
+        return
+
+    if not messagebox.askyesno(
+        "Confirm Search",
+        (
+            f"CASE IDs: {len(queries)}\n\n"
+            f"Search folder:\n{search_path}\n\n"
+            "Start the search?"
+        ),
+        parent=root
+    ):
+        return
+
+    save_preferences()
+
+    cancel_event.clear()
+
+    while not event_queue.empty():
+
+        try:
+            event_queue.get_nowait()
+        except queue.Empty:
+            break
+
+    processing = True
+
+    progress_var.set(0)
+
+    set_controls_enabled(False)
+
+    cancel_button.configure(
+        state="normal"
+    )
+
+    update_status("Preparing search...")
+
+    worker_thread = threading.Thread(
+        target=execute_search,
+        args=(
+            search_path,
+            queries,
+            unique_files_var.get(),
+            partial_search_var.get(),
+        ),
+        daemon=True
+    )
+
+    worker_thread.start()
+
+    root.after(
+        150,
+        poll_worker_events
+    )
+
+
+# =============================================================================
+# -- CANCEL SEARCH
+# =============================================================================
+
+def cancel_search():
+
+    if not processing:
+        return
+
+    cancel_event.set()
+
+    cancel_button.configure(
+        state="disabled"
+    )
+
+    update_status(
+        "Cancellation requested. Finishing current operation..."
+    )
+
+
+# =============================================================================
+# -- WORKER EVENT MONITOR
+# =============================================================================
+
+def poll_worker_events():
+
+    global processing
+
+    try:
+
+        while True:
+
+            event_type, payload = event_queue.get_nowait()
+
+            if event_type == "status":
+
+                update_status(payload)
+
+            elif event_type == "progress":
+
+                current, total, message = payload
+
+                progress_var.set(current / total if total else 0)
+
+                update_status(message)
+
+            elif event_type == "completed":
+
+                processing = False
+
+                set_controls_enabled(True)
+
+                cancel_button.configure(
+                    state="disabled"
+                )
+
+                statistics = payload["statistics"]
+
+                if payload["cancelled"]:
+
+                    update_status(
+                        "Search cancelled. Partial report generated."
+                    )
+
+                else:
+
+                    progress_var.set(1)
+
+                    update_status("Completed.")
+
+                summary = (
+                    f"{SCRIPT_NAME} | {SCRIPT_VERSION}\n\n"
+                    f"CASE IDs: {statistics['total_case_ids']}\n"
+                    f"Matches: {statistics['total_matches']:,}\n"
+                    f"Files scanned: {statistics['files_scanned']:,}\n"
+                    f"Files skipped (prefilter): "
+                    f"{statistics['files_skipped_prefilter']:,}\n"
+                    f"Worksheets scanned: "
+                    f"{statistics['worksheets_scanned']:,}\n"
+                    f"Errors: {statistics['errors']:,}\n"
+                    f"Processing time: "
+                    f"{payload['processing_time']:.2f} seconds\n"
+                    f"Discovery: {statistics.get('stage_times', {}).get('discovery', 0.0):.2f}s | "
+                    f"Prefilter: {statistics.get('stage_times', {}).get('prefilter', 0.0):.2f}s | "
+                    f"Workbook processing: {statistics.get('stage_times', {}).get('workbook_processing', 0.0):.2f}s | "
+                    f"Report save: {statistics.get('stage_times', {}).get('report_save', 0.0):.2f}s\n\n"
+                    f"OUTPUT FOLDER:\n{payload['output_folder']}\n\n"
+                    f"EXCEL REPORT:\n{payload['report_path']}"
+                )
+
+                messagebox.showinfo(
+                    "Search Complete",
+                    summary,
+                    parent=root
+                )
+
+                try:
+                    os.startfile(payload["output_folder"])
+                except Exception:
+                    pass
+
+            elif event_type == "error":
+
+                processing = False
+
+                set_controls_enabled(True)
+
+                cancel_button.configure(
+                    state="disabled"
+                )
+
+                update_status("Search failed.")
+
+                messagebox.showerror(
+                    "CASE VLOOKUP Error",
+                    payload,
+                    parent=root
+                )
+
+    except queue.Empty:
+        pass
+
+    if processing:
+
+        root.after(
+            150,
+            poll_worker_events
+        )
+
+
+# =============================================================================
+# -- GRID EVENT BINDINGS
+# =============================================================================
+
+def bind_grid_events(entry, index):
+
+    entry_to_index[entry] = index
+
+    entry.bind(
+        "<Button-1>",
+        lambda event, i=index: start_grid_drag(event, i),
+        add="+"
+    )
+
+    entry.bind(
+        "<Button-3>",
+        show_context_menu,
+        add="+"
+    )
+
+
+# =============================================================================
+# -- MAIN INTERFACE
+# =============================================================================
+
+main_frame = ctk.CTkFrame(

@@ -1,0 +1,44 @@
+=LET(
+r,FILTER(A:A,A:A<>""),
+u,UPPER(TRIM(r)),
+p,SUBSTITUTE(u,".",""),
+a,SUBSTITUTE(p,"Á","A"),
+e,SUBSTITUTE(a,"É","E"),
+i,SUBSTITUTE(e,"Í","I"),
+o,SUBSTITUTE(i,"Ó","O"),
+n,SUBSTITUTE(o,"Ú","U"),
+g,SUBSTITUTE(n,"Ü","U"),
+SORT(UNIQUE(g))
+)
+
+
+formula de normalizacion columna A
+ RESULTADO EN B
+ARREGLO EN C
+
+
+FORMULA DE OUTPUT
+
+COLUMNA D
+
+=LET(
+a,A1:INDEX(A:A,COUNTA(A:A)),
+b,B1:INDEX(B:B,COUNTA(B:B)),
+c,C1:INDEX(C:C,COUNTA(B:B)),
+norm,UPPER(TRIM(SUBSTITUTE(a,".",""))),
+XLOOKUP(norm,b,c,"")
+)
+
+
+
+
+
+
+
+------------------ 
+
+
+CONCAT #N/A
+
+
+=IF(AN52="","blank",CONCATENATE($AY$2,DAY(AN52)," de ",CHOOSE(MONTH(AN52),"enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre")," de ",YEAR(AN52)))

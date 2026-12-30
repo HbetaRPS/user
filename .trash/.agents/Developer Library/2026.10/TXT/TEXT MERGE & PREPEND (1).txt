@@ -1,0 +1,9 @@
+$outputFile = "!PREPEND MERGE.txt"
+
+Get-ChildItem -Path . -Filter "*.txt" |
+Where-Object { $_.Name -ne $outputFile } |
+ForEach-Object {
+    Add-Content -Path $outputFile -Value "[$($_.Name)]"
+    Get-Content $_.FullName | Add-Content -Path $outputFile
+    Add-Content -Path $outputFile -Value ""
+}

@@ -1,0 +1,354 @@
+
+    root,
+    fg_color="transparent"
+)
+
+main_frame.pack(
+    fill="both",
+    expand=True,
+    padx=14,
+    pady=9
+)
+
+main_frame.grid_columnconfigure(0, weight=1)
+main_frame.grid_rowconfigure(3, weight=1)
+
+
+# =============================================================================
+# -- HEADER
+# =============================================================================
+
+header = ctk.CTkFrame(
+    main_frame,
+    fg_color="transparent"
+)
+
+header.grid(
+    row=0,
+    column=0,
+    sticky="ew",
+    pady=(0, 8)
+)
+
+header.grid_columnconfigure(0, weight=1)
+
+ctk.CTkLabel(
+    header,
+    text="EXCEL CASE VLOOKUP",
+    font=TITLE_FONT,
+    anchor="w"
+).grid(
+    row=0,
+    column=0,
+    sticky="w"
+)
+
+ctk.CTkLabel(
+    header,
+    text=f"GASPAR OS  |  {SCRIPT_VERSION}",
+    font=SMALL_FONT,
+    text_color=("gray45", "gray65")
+).grid(
+    row=0,
+    column=1,
+    padx=(8, 12)
+)
+
+appearance_menu = ctk.CTkOptionMenu(
+    header,
+    variable=appearance_mode_var,
+    values=["System", "Light", "Dark"],
+    command=on_appearance_changed,
+    width=105,
+    height=27,
+    font=SMALL_FONT
+)
+
+appearance_menu.grid(
+    row=0,
+    column=2
+)
+
+
+# =============================================================================
+# -- SEARCH FOLDER PANEL
+# =============================================================================
+
+folder_panel = ctk.CTkFrame(
+    main_frame,
+    corner_radius=9
+)
+
+folder_panel.grid(
+    row=1,
+    column=0,
+    sticky="ew",
+    pady=(0, 8)
+)
+
+folder_row = ctk.CTkFrame(
+    folder_panel,
+    fg_color="transparent"
+)
+
+folder_row.pack(
+    fill="x",
+    padx=11,
+    pady=9
+)
+
+ctk.CTkLabel(
+    folder_row,
+    text="SEARCH FOLDER",
+    font=SMALL_FONT,
+    width=105,
+    anchor="w"
+).pack(
+    side="left",
+    padx=(0, 7)
+)
+
+folder_entry = ctk.CTkEntry(
+    folder_row,
+    textvariable=search_folder_var,
+    placeholder_text="Select the folder containing Excel workbooks...",
+    height=32,
+    font=BODY_FONT
+)
+
+folder_entry.pack(
+    side="left",
+    fill="x",
+    expand=True,
+    padx=(0, 7)
+)
+
+
+def browse_folder():
+
+    folder = filedialog.askdirectory(
+        title="Select Excel Search Folder",
+        parent=root
+    )
+
+    if folder:
+
+        search_folder_var.set(folder)
+
+        save_preferences()
+
+        update_status("Search folder selected.")
+
+
+browse_button = ctk.CTkButton(
+    folder_row,
+    text="BROWSE",
+    command=browse_folder,
+    width=95,
+    height=32,
+    font=SMALL_FONT,
+    fg_color="#245A81",
+    hover_color="#193F5C"
+)
+
+browse_button.pack(
+    side="right"
+)
+
+
+# =============================================================================
+# -- SEARCH OPTIONS
+# =============================================================================
+
+options_panel = ctk.CTkFrame(
+    main_frame,
+    corner_radius=9
+)
+
+options_panel.grid(
+    row=2,
+    column=0,
+    sticky="ew",
+    pady=(0, 8)
+)
+
+options_row = ctk.CTkFrame(
+    options_panel,
+    fg_color="transparent"
+)
+
+options_row.pack(
+    fill="x",
+    padx=11,
+    pady=8
+)
+
+unique_checkbox = ctk.CTkCheckBox(
+    options_row,
+    text="UNIQUE FILES ONLY",
+    variable=unique_files_var,
+    command=on_preference_changed,
+    font=SMALL_FONT,
+    checkbox_width=17,
+    checkbox_height=17
+)
+
+unique_checkbox.pack(
+    side="left",
+    padx=(0, 24)
+)
+
+partial_checkbox = ctk.CTkCheckBox(
+    options_row,
+    text="PARTIAL SEARCH",
+    variable=partial_search_var,
+    command=on_preference_changed,
+    font=SMALL_FONT,
+    checkbox_width=17,
+    checkbox_height=17
+)
+
+partial_checkbox.pack(
+    side="left",
+    padx=(0, 18)
+)
+
+ctk.CTkLabel(
+    options_row,
+    text="UNIQUE: First match per file  |  PARTIAL: ID contained in text",
+    font=SMALL_FONT,
+    text_color=("gray45", "gray65")
+).pack(
+    side="right"
+)
+
+
+# =============================================================================
+# -- INPUT GRID PANEL
+# =============================================================================
+
+grid_panel = ctk.CTkFrame(
+    main_frame,
+    corner_radius=9
+)
+
+grid_panel.grid(
+    row=3,
+    column=0,
+    sticky="nsew",
+    pady=(0, 8)
+)
+
+grid_panel.grid_columnconfigure(0, weight=1)
+grid_panel.grid_rowconfigure(1, weight=1)
+
+grid_header = ctk.CTkFrame(
+    grid_panel,
+    fg_color="transparent"
+)
+
+grid_header.grid(
+    row=0,
+    column=0,
+    sticky="ew",
+    padx=11,
+    pady=(8, 5)
+)
+
+grid_header.grid_columnconfigure(1, weight=1)
+
+ctk.CTkLabel(
+    grid_header,
+    text="ROW",
+    font=SMALL_FONT,
+    width=45
+).grid(
+    row=0,
+    column=0
+)
+
+ctk.CTkLabel(
+    grid_header,
+    text="CASE ID",
+    font=SMALL_FONT,
+    anchor="w"
+).grid(
+    row=0,
+    column=1,
+    sticky="w"
+)
+
+ctk.CTkLabel(
+    grid_header,
+    text="INPUT  |  100 ROWS",
+    font=SMALL_FONT,
+    text_color=("gray45", "gray65")
+).grid(
+    row=0,
+    column=2,
+    sticky="e"
+)
+
+grid_scroll = ctk.CTkScrollableFrame(
+    grid_panel,
+    corner_radius=5,
+    fg_color="transparent"
+)
+
+grid_scroll.grid(
+    row=1,
+    column=0,
+    sticky="nsew",
+    padx=8,
+    pady=(0, 7)
+)
+
+grid_scroll.grid_columnconfigure(1, weight=1)
+
+for index in range(GRID_ROWS):
+
+    row_frame = ctk.CTkFrame(
+        grid_scroll,
+        fg_color="transparent",
+        corner_radius=3,
+        height=29
+    )
+
+    row_frame.grid(
+        row=index,
+        column=0,
+        columnspan=2,
+        sticky="ew",
+        pady=1
+    )
+
+    row_frame.grid_columnconfigure(1, weight=1)
+
+    label = ctk.CTkLabel(
+        row_frame,
+        text=f"{index + 1:03d}",
+        width=45,
+        font=SMALL_FONT,
+        text_color=("gray45", "gray65")
+    )
+
+    label.grid(
+        row=0,
+        column=0,
+        padx=(4, 5)
+    )
+
+    entry = ctk.CTkEntry(
+        row_frame,
+        height=25,
+        font=BODY_FONT,
+        corner_radius=4,
+        border_width=0,
+        fg_color=("white", "#1E2935"),
+        text_color=("gray15", "#E6EDF4")
+    )
+
+    entry.grid(
+        row=0,
+        column=1,
+        sticky="ew",

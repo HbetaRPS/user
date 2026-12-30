@@ -1,0 +1,26 @@
+2026-12-04 09:52:47,777 | INFO | GASPAR Composer Discovery started.
+2026-12-04 09:54:11,857 | INFO | GASPAR Composer Discovery started.
+2026-12-04 09:54:14,403 | INFO | No target window selected.
+2026-12-04 09:54:34,934 | INFO | GASPAR Composer Discovery started.
+2026-12-04 09:54:36,875 | INFO | No target window selected.
+2026-12-04 09:54:47,086 | INFO | GASPAR Composer Discovery started.
+2026-12-04 09:56:19,575 | INFO | GASPAR Composer Discovery started.
+2026-12-04 09:58:16,535 | INFO | GASPAR Composer Discovery started.
+2026-12-04 09:58:59,418 | INFO | Starting capture: EMPTY
+2026-12-04 09:59:00,211 | INFO | Capture EMPTY completed: 559 nodes, 6 composer candidates, 536 interactive candidates.
+2026-12-04 09:59:00,262 | INFO | Snapshot saved: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\GPT Controller\gaspar_composer_discovery\GASPAR_COMPOSER_DISCOVERY\SNAPSHOTS\EMPTY.json
+2026-12-04 09:59:00,321 | INFO | Full JSON report saved: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\GPT Controller\gaspar_composer_discovery\GASPAR_COMPOSER_DISCOVERY\REPORTS\composer_discovery_report.json
+2026-12-04 09:59:00,327 | INFO | TXT report saved: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\GPT Controller\gaspar_composer_discovery\GASPAR_COMPOSER_DISCOVERY\REPORTS\composer_discovery_report.txt | Characters: 30000
+2026-12-04 09:59:18,690 | INFO | Starting capture: TEXT_PRESENT
+2026-12-04 09:59:19,433 | INFO | Capture TEXT_PRESENT completed: 560 nodes, 5 composer candidates, 537 interactive candidates.
+2026-12-04 09:59:19,491 | INFO | Snapshot saved: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\GPT Controller\gaspar_composer_discovery\GASPAR_COMPOSER_DISCOVERY\SNAPSHOTS\TEXT_PRESENT.json
+2026-12-04 09:59:19,606 | INFO | Full JSON report saved: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\GPT Controller\gaspar_composer_discovery\GASPAR_COMPOSER_DISCOVERY\REPORTS\composer_discovery_report.json
+2026-12-04 09:59:19,616 | INFO | TXT report saved: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\GPT Controller\gaspar_composer_discovery\GASPAR_COMPOSER_DISCOVERY\REPORTS\composer_discovery_report.txt | Characters: 30000
+2026-12-04 10:01:05,413 | INFO | Starting capture: POST_SEND
+2026-12-04 10:01:06,457 | INFO | Capture POST_SEND completed: 522 nodes, 2 composer candidates, 388 interactive candidates.
+2026-12-04 10:01:06,507 | INFO | Snapshot saved: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\GPT Controller\gaspar_composer_discovery\GASPAR_COMPOSER_DISCOVERY\SNAPSHOTS\POST_SEND.json
+2026-12-04 10:01:06,729 | INFO | Full JSON report saved: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\GPT Controller\gaspar_composer_discovery\GASPAR_COMPOSER_DISCOVERY\REPORTS\composer_discovery_report.json
+2026-12-04 10:01:06,746 | INFO | TXT report saved: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\GPT Controller\gaspar_composer_discovery\GASPAR_COMPOSER_DISCOVERY\REPORTS\composer_discovery_report.txt | Characters: 30000
+2026-12-04 10:01:06,966 | INFO | Full JSON report saved: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\GPT Controller\gaspar_composer_discovery\GASPAR_COMPOSER_DISCOVERY\REPORTS\composer_discovery_report.json
+2026-12-04 10:01:06,980 | INFO | TXT report saved: C:\Users\Hamilton Betancourt\Documents\Database\Workflows\GPT Controller\gaspar_composer_discovery\GASPAR_COMPOSER_DISCOVERY\REPORTS\composer_discovery_report.txt | Characters: 30000
+2026-12-04 10:01:06,981 | INFO | Discovery session finished.

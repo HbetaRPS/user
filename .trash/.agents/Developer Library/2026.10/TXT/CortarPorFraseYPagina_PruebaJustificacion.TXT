@@ -1,0 +1,591 @@
+﻿
+
+Option Explicit
+
+Sub CortarPorFraseYPagina_PruebaJustificacion()
+
+    Dim doc As Document
+    Dim sec As Section
+
+    Dim rngSeccion As Range
+    Dim rngFrase As Range
+    Dim rngTest As Range
+    Dim rngCorte As Range
+    Dim rngBorrado As Range
+    Dim rngParrafo As Range
+
+    Dim paginaInicio As Long
+    Dim paginaActual As Long
+
+    Dim frase As String
+
+    Dim i As Long
+    Dim encontrada As Boolean
+    Dim corteEncontrado As Boolean
+
+    Dim cortePos As Long
+    Dim finBorrado As Long
+
+    Dim cortes() As Long
+    Dim finales() As Long
+    Dim cantidadCortes As Long
+
+    Dim alineacion() As Long
+    Dim sangriaIzq() As Single
+    Dim sangriaDer() As Single
+    Dim sangriaPrimera() As Single
+
+    Dim espacioAntes() As Single
+    Dim espacioDespues() As Single
+
+    Dim interlineado() As Single
+    Dim reglaInterlineado() As Long
+
+    Dim mantenerConSiguiente() As Long
+    Dim mantenerJunto() As Long
+    Dim saltoPaginaAntes() As Long
+    Dim controlViudas() As Long
+
+    Dim caracterAnterior As String
+    Dim caracterActual As String
+
+    Dim posicionSegura As Long
+
+    ' ============================================================
+    ' PASADA 2 - FRASE DEFINIDA
+    ' ============================================================
+
+    Dim anomal As Long
+    Dim textoAnomalia As String
+
+    On Error GoTo ManejoError
+
+    Set doc = ActiveDocument
+
+    ' ============================================================
+    ' CONFIGURACION: EDITA SOLO ESTA FRASE
+    ' La frase es el ancla; el corte se fija al inicio de la pagina
+    ' donde la frase pasa al contenido sobrante.
+    ' ============================================================
+    Const FRASE_A_CORTAR As String = "otorgado por la junta de gerentes de Midland Funding, LLC, mediante la cual autorizan "
+
+    frase = FRASE_A_CORTAR
+
+    If Len(Trim$(frase)) = 0 Then
+        MsgBox "Escribe una frase en FRASE_A_CORTAR. No se modifico el documento.", _
+               vbExclamation, "Falta la frase de referencia"
+        Exit Sub
+    End If
+
+    Application.ScreenUpdating = False
+    Application.StatusBar = "PASADA 1 - Analizando las p ginas..."
+
+    doc.Repaginate
+
+    ' ============================================================
+    ' PASADA 1
+    ' ============================================================
+
+    For Each sec In doc.Sections
+
+        Set rngSeccion = sec.Range.Duplicate
+
+        If rngSeccion.End > rngSeccion.Start Then
+            rngSeccion.End = rngSeccion.End - 1
+        End If
+
+        Set rngFrase = rngSeccion.Duplicate
+
+        With rngFrase.Find
+            .ClearFormatting
+            .Replacement.ClearFormatting
+            .Text = frase
+            .Forward = True
+            .Wrap = wdFindStop
+            .Format = False
+            .MatchCase = False
+            .MatchWholeWord = False
+        End With
+
+        encontrada = rngFrase.Find.Execute
+
+        If Not encontrada Then
+            GoTo SiguienteSeccion
+        End If
+
+        Set rngTest = doc.Range(sec.Range.Start, sec.Range.Start)
+
+        paginaInicio = rngTest.Information(wdActiveEndPageNumber)
+
+        corteEncontrado = False
+        cortePos = 0
+
+        ' --------------------------------------------------------
+        ' Encontrar primer car cter de la frase que cae
+        ' despu s de la primera p gina.
+        ' --------------------------------------------------------
+
+        For i = 0 To rngFrase.Characters.Count - 1
+
+            Set rngTest = rngFrase.Characters(i + 1).Duplicate
+            rngTest.Collapse wdCollapseStart
+
+            paginaActual = rngTest.Information(wdActiveEndPageNumber)
+
+            If paginaActual > paginaInicio Then
+
+                ' La frase identifica el limite, pero nunca se corta
+                ' dentro de ella. Se usa el inicio real de la pagina.
+                Selection.GoTo What:=wdGoToPage, _
+                               Which:=wdGoToAbsolute, _
+                               Count:=paginaActual
+
+                cortePos = Selection.Range.Start
+                corteEncontrado = True
+
+                Exit For
+
+            End If
+
+        Next i
+
+        If Not corteEncontrado Then
+            GoTo SiguienteSeccion
+        End If
+
+        If cortePos >= sec.Range.End - 1 Then
+            GoTo SiguienteSeccion
+        End If
+
+        ' cortePos ya corresponde al inicio de la pagina objetivo.
+        ' No desplazarlo al limite de una palabra.
+
+        Set rngTest = doc.Range(cortePos, cortePos)
+        Set rngParrafo = rngTest.Paragraphs(1).Range.Duplicate
+
+        cantidadCortes = cantidadCortes + 1
+
+        ReDim Preserve cortes(1 To cantidadCortes)
+        ReDim Preserve finales(1 To cantidadCortes)
+
+        ReDim Preserve alineacion(1 To cantidadCortes)
+        ReDim Preserve sangriaIzq(1 To cantidadCortes)
+        ReDim Preserve sangriaDer(1 To cantidadCortes)
+        ReDim Preserve sangriaPrimera(1 To cantidadCortes)
+
+        ReDim Preserve espacioAntes(1 To cantidadCortes)
+        ReDim Preserve espacioDespues(1 To cantidadCortes)
+
+        ReDim Preserve interlineado(1 To cantidadCortes)
+        ReDim Preserve reglaInterlineado(1 To cantidadCortes)
+
+        ReDim Preserve mantenerConSiguiente(1 To cantidadCortes)
+        ReDim Preserve mantenerJunto(1 To cantidadCortes)
+        ReDim Preserve saltoPaginaAntes(1 To cantidadCortes)
+        ReDim Preserve controlViudas(1 To cantidadCortes)
+
+        ' --------------------------------------------------------
+        ' Guardar formato original
+        ' --------------------------------------------------------
+
+        With rngTest.Paragraphs(1)
+
+            alineacion(cantidadCortes) = .Alignment
+
+            sangriaIzq(cantidadCortes) = .LeftIndent
+            sangriaDer(cantidadCortes) = .RightIndent
+            sangriaPrimera(cantidadCortes) = .FirstLineIndent
+
+            espacioAntes(cantidadCortes) = .SpaceBefore
+            espacioDespues(cantidadCortes) = .SpaceAfter
+
+            interlineado(cantidadCortes) = .LineSpacing
+            reglaInterlineado(cantidadCortes) = .LineSpacingRule
+
+            mantenerConSiguiente(cantidadCortes) = .KeepWithNext
+            mantenerJunto(cantidadCortes) = .KeepTogether
+            saltoPaginaAntes(cantidadCortes) = .PageBreakBefore
+            controlViudas(cantidadCortes) = .WidowControl
+
+        End With
+
+        cortes(cantidadCortes) = cortePos
+        finales(cantidadCortes) = sec.Range.End - 1
+
+SiguienteSeccion:
+
+    Next sec
+
+    ' ============================================================
+    ' APLICAR PASADA 1
+    ' ============================================================
+
+    Application.StatusBar = "PASADA 1 - Aplicando cortes..."
+
+    For i = cantidadCortes To 1 Step -1
+
+        cortePos = cortes(i)
+        finBorrado = finales(i)
+
+        If cortePos < finBorrado Then
+
+            ' ----------------------------------------------------
+            ' M TODO VALIDADO
+            ' ----------------------------------------------------
+
+            ' Eliminar desde el inicio de la pagina objetivo.
+            Set rngBorrado = doc.Range(cortePos, finBorrado)
+            rngBorrado.Delete
+
+            ' ----------------------------------------------------
+            ' PRUEBA: conservar la justificacion de la ultima linea.
+            ' Al borrar la continuacion, Word convierte la linea
+            ' anterior en la ultima linea del parrafo y deja de
+            ' justificarla. Insertamos un salto manual al final.
+            ' Se prueba en una COPIA del documento.
+            ' ----------------------------------------------------
+            Set rngCorte = doc.Range(cortePos, cortePos)
+            rngCorte.InsertBefore Chr(11)
+
+            ' ----------------------------------------------------
+            ' Restaurar formato original.
+            ' ----------------------------------------------------
+
+            Set rngTest = doc.Range(cortePos, cortePos)
+
+            With rngTest.Paragraphs(1)
+
+                .Alignment = alineacion(i)
+
+                .LeftIndent = sangriaIzq(i)
+                .RightIndent = sangriaDer(i)
+                .FirstLineIndent = sangriaPrimera(i)
+
+                .SpaceBefore = espacioAntes(i)
+                .SpaceAfter = espacioDespues(i)
+
+                .LineSpacingRule = reglaInterlineado(i)
+                .LineSpacing = interlineado(i)
+
+                .KeepWithNext = mantenerConSiguiente(i)
+                .KeepTogether = mantenerJunto(i)
+
+                .PageBreakBefore = saltoPaginaAntes(i)
+                .WidowControl = controlViudas(i)
+
+            End With
+
+        End If
+
+    Next i
+
+    doc.Repaginate
+
+    ' ============================================================
+    ' PASADA 2
+    '
+    ' IMPORTANTE:
+    '
+    ' Esta pasada NO modifica absolutamente nada.
+    '
+    ' Solamente busca el patr n excepcional para identificar
+    ' cu ntas mociones realmente necesitan una regla especial.
+    '
+    ' Esto evita que una regla experimental pueda romper
+    ' cualquiera de los resultados buenos de PASADA 1.
+    ' ============================================================
+
+    Application.StatusBar = "PASADA 2 - Buscando excepciones..."
+
+    anomal = DetectarAnomaliasPasada2(doc, textoAnomalia)
+
+    ' ============================================================
+    ' LIMPIEZA
+    ' ============================================================
+
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+
+    Erase cortes
+    Erase finales
+
+    Erase alineacion
+    Erase sangriaIzq
+    Erase sangriaDer
+    Erase sangriaPrimera
+
+    Erase espacioAntes
+    Erase espacioDespues
+
+    Erase interlineado
+    Erase reglaInterlineado
+
+    Erase mantenerConSiguiente
+    Erase mantenerJunto
+    Erase saltoPaginaAntes
+    Erase controlViudas
+
+    ' ============================================================
+    ' RESULTADO
+    ' ============================================================
+
+    If anomal = 0 Then
+
+        MsgBox _
+            "Proceso completado." & vbCrLf & vbCrLf & _
+            "PASADA 1: " & cantidadCortes & _
+            " secci n(es) procesada(s)." & vbCrLf & _
+            "PASADA 2: no detect  excepciones." & vbCrLf & vbCrLf & _
+            "El resultado de PASADA 1 qued  intacto.", _
+            vbInformation
+
+    Else
+
+        MsgBox _
+    "Proceso completado." & vbCrLf & vbCrLf & _
+    "PASADA 1: " & cantidadCortes & _
+    " seccion(es) procesada(s)." & vbCrLf & _
+    "PASADA 2: " & anomal & _
+    " posible(s) excepcion(es) detectada(s)." & vbCrLf & vbCrLf & _
+    "IMPORTANTE:" & vbCrLf & _
+    "PASADA 2 NO modifico ninguna de ellas." & vbCrLf & vbCrLf & _
+    "Se detecto:" & vbCrLf & _
+    textoAnomalia, _
+    vbExclamation, _
+    "Proceso completado"
+
+    End If
+
+    Exit Sub
+
+ManejoError:
+
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+
+    Erase cortes
+    Erase finales
+
+    Erase alineacion
+    Erase sangriaIzq
+    Erase sangriaDer
+    Erase sangriaPrimera
+
+    Erase espacioAntes
+    Erase espacioDespues
+
+    Erase interlineado
+    Erase reglaInterlineado
+
+    Erase mantenerConSiguiente
+    Erase mantenerJunto
+    Erase saltoPaginaAntes
+    Erase controlViudas
+
+    MsgBox _
+        "El proceso se detuvo por un error:" & vbCrLf & vbCrLf & _
+        Err.Number & " - " & Err.Description, _
+        vbExclamation
+
+End Sub
+
+
+' ================================================================
+' PASADA 2
+'
+' DETECCI N SOLAMENTE
+'
+' Busca:
+'
+'     se provee
+'     [SALTO MANUAL]
+'     (adem s copia de la Escritura Numero 1 de
+'
+' No modifica el documento.
+' ================================================================
+
+Private Function DetectarAnomaliasPasada2( _
+    ByVal doc As Document, _
+    ByRef detalle As String) As Long
+
+    Dim rng As Range
+    Dim encontrado As Boolean
+
+    Dim contador As Long
+    Dim inicio As Long
+
+    Dim contexto As String
+
+    Set rng = doc.Content
+
+    With rng.Find
+
+        .ClearFormatting
+        .Replacement.ClearFormatting
+
+        .Text = "se provee^11(adem s copia de la Escritura Numero 1 de"
+
+        .Forward = True
+        .Wrap = wdFindStop
+        .Format = False
+        .MatchCase = False
+        .MatchWholeWord = False
+
+    End With
+
+    Do
+
+        encontrado = rng.Find.Execute
+
+        If Not encontrado Then Exit Do
+
+        contador = contador + 1
+
+        inicio = rng.Start
+
+        contexto = ObtenerContexto(doc, inicio)
+
+        detalle = detalle & _
+                  "Excepci n #" & contador & vbCrLf & _
+                  contexto & vbCrLf & vbCrLf
+
+        ' --------------------------------------------------------
+        ' Avanzar para evitar detectar el mismo patr n otra vez.
+        ' --------------------------------------------------------
+
+        If rng.End <= inicio Then
+            Exit Do
+        End If
+
+        rng.Start = rng.End
+        rng.End = doc.Content.End
+
+        With rng.Find
+
+            .ClearFormatting
+            .Replacement.ClearFormatting
+
+            .Text = "se provee^11(adem s copia de la Escritura Numero 1 de"
+
+            .Forward = True
+            .Wrap = wdFindStop
+            .Format = False
+            .MatchCase = False
+            .MatchWholeWord = False
+
+        End With
+
+    Loop
+
+    DetectarAnomaliasPasada2 = contador
+
+End Function
+
+
+' ================================================================
+' CONTEXTO PARA EL REPORTE DE PASADA 2
+' ================================================================
+
+Private Function ObtenerContexto( _
+    ByVal doc As Document, _
+    ByVal posicion As Long) As String
+
+    Dim inicio As Long
+    Dim fin As Long
+
+    Dim rng As Range
+    Dim texto As String
+
+    inicio = posicion - 120
+
+    If inicio < 0 Then
+        inicio = 0
+    End If
+
+    fin = posicion + 180
+
+    If fin > doc.Content.End Then
+        fin = doc.Content.End
+    End If
+
+    Set rng = doc.Range(inicio, fin)
+
+    texto = rng.Text
+
+    texto = Replace(texto, Chr(13), " ")
+    texto = Replace(texto, Chr(11), " | ")
+    texto = Replace(texto, vbTab, " ")
+
+    Do While InStr(texto, "  ") > 0
+        texto = Replace(texto, "  ", " ")
+    Loop
+
+    ObtenerContexto = "Contexto: " & Trim(texto)
+
+End Function
+
+
+' ================================================================
+' DETERMINA SI UN CARACTER FORMA PARTE DE UNA PALABRA
+' ================================================================
+
+Private Function EsCaracterDePalabra(ByVal texto As String) As Boolean
+
+    If Len(texto) = 0 Then
+        EsCaracterDePalabra = False
+        Exit Function
+    End If
+
+    If texto Like "[A-Za-z              0-9]" Then
+        EsCaracterDePalabra = True
+    Else
+        EsCaracterDePalabra = False
+    End If
+
+End Function
+
+
+' ================================================================
+' BUSCA L MITE DE PALABRA ANTERIOR
+' ================================================================
+
+Private Function BuscarLimiteAnterior( _
+    ByVal doc As Document, _
+    ByVal posicion As Long, _
+    ByVal limite As Long) As Long
+
+    Dim p As Long
+    Dim ch As String
+
+    p = posicion - 1
+
+    Do While p > limite
+
+        ch = doc.Range(p - 1, p).Text
+
+        If ch = " " _
+           Or ch = vbTab _
+           Or ch = Chr(11) _
+           Or ch = Chr(13) Then
+
+            BuscarLimiteAnterior = p
+            Exit Function
+
+        End If
+
+        p = p - 1
+
+    Loop
+
+    BuscarLimiteAnterior = posicion
+
+End Function
+
+
+
+
+
+
+
+
+

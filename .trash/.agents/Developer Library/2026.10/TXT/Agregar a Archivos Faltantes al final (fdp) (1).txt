@@ -1,0 +1,10 @@
+Este codigo sirve cuando un folder tiene varios FDP sin nombrar y otros con nombre (Evita que los que tiene FDP asignado se les agregue un Segundo FDP)
+
+
+$TextoFinal = "_FDP-004"
+
+Get-ChildItem *.pdf |
+Where-Object { $_.BaseName -notmatch 'FDP' } |
+Rename-Item -NewName {
+    $_.BaseName + $TextoFinal + $_.Extension
+}

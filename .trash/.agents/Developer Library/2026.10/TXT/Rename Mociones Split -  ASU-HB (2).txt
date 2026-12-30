@@ -1,0 +1,20 @@
+Get-ChildItem -File | ForEach-Object {
+
+    $nombre = $_.BaseName
+    $ext = $_.Extension
+
+    $partes = $nombre -split "_"
+
+    if ($partes.Count -ge 3) {
+
+        $ultimo = $partes[-1]
+        $penultimo = $partes[-2]
+        $resto = ($partes[0..($partes.Count-3)] -join "_")
+
+        $nuevo = "$ultimo" + "_" + "$penultimo - $resto$ext"
+
+        Rename-Item $_.FullName $nuevo
+
+        Write-Host "$($_.Name) -> $nuevo"
+    }
+}

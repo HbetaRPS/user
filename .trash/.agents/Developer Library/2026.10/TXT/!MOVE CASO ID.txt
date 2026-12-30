@@ -1,0 +1,22 @@
+Get-ChildItem *.pdf | Rename-Item -NewName {
+    if ($_.BaseName -match '(.+)_(.+)$') {
+        "$($matches[2])_$($matches[1])$($_.Extension)"
+    }
+}
+
+
+
+
+
+
+
+
+TEST 
+
+
+
+Get-ChildItem *.pdf | ForEach-Object {
+    if ($_.BaseName -match '(.+)_(.+)$') {
+        Write-Host "$($_.Name) -> $($matches[2])_$($matches[1])$($_.Extension)"
+    }
+}

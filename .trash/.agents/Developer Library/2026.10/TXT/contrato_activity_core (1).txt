@@ -1,0 +1,26 @@
+from ACTIVITY_CORE import ActivityMonitor
+
+activity = ActivityMonitor(
+    name="OUTLOOK DOWNLOADER",
+    log_path="Logs/ACTIVITY.log",
+)
+
+activity.start(
+    total=1000,
+    description="Downloading Outlook attachments",
+    workers=8,
+    script_name="Outlook_Downloader.py",
+)
+
+activity.item_started("Email_001.pdf", index=1)
+
+activity.stage_started("DOWNLOAD", "Email_001.pdf")
+
+activity.stage_finished("DOWNLOAD", "Saved")
+
+activity.item_finished(
+    "Email_001.pdf",
+    status="COMPLETED",
+)
+
+activity.finish()

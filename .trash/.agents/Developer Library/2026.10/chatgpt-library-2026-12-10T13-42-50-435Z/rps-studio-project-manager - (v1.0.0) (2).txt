@@ -1,0 +1,1422 @@
+# =============================================================================
+# SCRIPT NAME:        rps-studio-project-manager.py
+# SCRIPT VERSION:     v1.0.0
+# PROJECT:             RPS STUDIO | GASPAR OS
+#
+# PURPOSE:
+#   Unified Excel project manager.
+#
+# OPERATIONS:
+#   1. CREATE PROJECT
+#      - Copies the complete project template.
+#      - Imports CASO ID*, FECHA IMPORTACION and CONTROL.
+#      - Creates a Reporte copy with formulas converted to displayed values.
+#
+#   2. IMPORT CASES
+#      - Adds new CASO ID* values to an existing project.
+#      - Detects duplicates.
+#      - Does not modify FECHA IMPORTACION or CONTROL.
+#      - Creates a timestamped backup before writing.
+#
+#   3. OPEN EXCEL
+#      - Opens an existing Excel workbook without modifying it.
+#
+# OUTPUT:
+#   - Timestamped backups.
+#   - Operation logs.
+#   - Project reports.
+#
+# REQUIREMENTS:
+#   - Windows
+#   - Python 3.9+
+#   - Microsoft Excel desktop
+#
+# DEPENDENCIES:
+#   - customtkinter
+#   - pywin32
+#
+# =============================================================================
+
+
+# === IMPORTS ===
+
+import os
+import re
+import sys
+import json
+import shutil
+import logging
+import subprocess
+import traceback
+from pathlib import Path
+from datetime import datetime, date
+
+
+# === SCRIPT CONFIGURATION ===
+
+SCRIPT_NAME = "rps-studio-project-manager.py"
+SCRIPT_VERSION = "1.0.0"
+
+BASE_DIR = Path(__file__).resolve().parent
+PREFERENCES_FILE = BASE_DIR / "rps-studio-project-manager.preferences.json"
+
+DEFAULT_TEMPLATE_DIR = Path(
+    r"C:\Users\Hamilton Betancourt\Documents\Database\RESA"
+    r"\Mociones\Templates\Project Folder"
+)
+
+APP_TITLE = "RPS STUDIO — PROJECT MANAGER"
+
+ACCENT = "#245A81"
+ACCENT_HOVER = "#193F5C"
+
+FONT_TITLE = ("Segoe UI", 16, "bold")
+FONT_SECTION = ("Segoe UI", 12, "bold")
+FONT_BODY = ("Segoe UI", 11)
+FONT_SMALL = ("Segoe UI", 10)
+FONT_BUTTON = ("Segoe UI", 12, "bold")
+
+SUPPORTED_EXCEL = {".xlsx", ".xlsm", ".xls"}
+
+
+# === DEPENDENCY INSTALLATION ===
+
+def install_package(package_name):
+    """Install a Python package for the current user."""
+
+    try:
+        subprocess.check_call([
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "--user",
+            package_name
+        ])
+        return True
+
+    except Exception:
+        return False
+
+
+def ensure_dependencies():
+    """Install missing dependencies automatically."""
+
+    if sys.version_info < (3, 9):
+        raise RuntimeError("Python 3.9 or newer is required.")
+
+    try:
+        import customtkinter  # noqa
+    except ImportError:
+        if not install_package("customtkinter"):
+            raise RuntimeError("Could not install customtkinter.")
+
+    try:
+        import win32com.client  # noqa
+        import pythoncom  # noqa
+    except ImportError:
+        if not install_package("pywin32"):
+            raise RuntimeError("Could not install pywin32.")
+
+    try:
+        import customtkinter
+        import win32com.client
+        import pythoncom
+    except ImportError as exc:
+        raise RuntimeError(
+            "Dependencies were installed, but Python could not load them. "
+            "Restart the program and try again."
+        ) from exc
+
+
+ensure_dependencies()
+
+
+# === THIRD-PARTY IMPORTS ===
+
+import tkinter as tk
+from tkinter import filedialog, messagebox
+
+import customtkinter as ctk
+import pythoncom
+import win32com.client as win32
+
+
+# === GENERAL UTILITIES ===
+
+def timestamp():
+    return datetime.now().strftime("%Y%m%d_%H%M%S")
+
+
+def display_timestamp():
+    return datetime.now().strftime("%m/%d/%Y %I:%M:%S %p")
+
+
+def normalize_header(value):
+    if value is None:
+        return ""
+
+    text = str(value).strip().upper()
+    text = text.replace("_", " ")
+    text = re.sub(r"\s+", " ", text)
+
+    return text
+
+
+def normalize_case_id(value):
+    """Normalize IDs for duplicate detection without changing source values."""
+
+    if value is None:
+        return None
+
+    if isinstance(value, bool):
+        return str(value).strip().upper()
+
+    if isinstance(value, (int, float)):
+        if float(value).is_integer():
+            return str(int(value))
+        return str(value).strip()
+
+    text = str(value).strip()
+
+    if not text:
+        return None
+
+    if re.fullmatch(r"-?\d+\.0+", text):
+        return text.split(".")[0]
+
+    return text.upper()
+
+
+def is_empty(value):
+    return value is None or str(value).strip() == ""
+
+
+def safe_filename(value):
+    value = str(value).strip()
+    value = re.sub(r'[<>:"/\\|?*]', "_", value)
+    value = value.rstrip(". ")
+
+    if not value:
+        raise ValueError("A valid project name is required.")
+
+    return value
+
+
+def write_log(project_dir, operation, lines):
+    """Write an operation log identifying this script."""
+
+    log_dir = Path(project_dir) / "Reporte"
+    log_dir.mkdir(parents=True, exist_ok=True)
+
+    log_path = log_dir / (
+        f"RPS_{operation}_{timestamp()}.log"
+    )
+
+    with open(log_path, "w", encoding="utf-8") as file:
+        file.write("=" * 78 + "\n")
+        file.write(f"SCRIPT: {SCRIPT_NAME}\n")
+        file.write(f"VERSION: {SCRIPT_VERSION}\n")
+        file.write(f"OPERATION: {operation}\n")
+        file.write(f"DATE: {display_timestamp()}\n")
+        file.write("=" * 78 + "\n\n")
+
+        for line in lines:
+            file.write(str(line) + "\n")
+
+    return log_path
+
+
+# === EXCEL AUTOMATION ===
+
+class ExcelSession:
+    """Private Excel COM session. Does not use the user's active Excel window."""
+
+    def __init__(self, visible=False):
+        self.visible = visible
+        self.excel = None
+        self.workbooks = []
+
+    def __enter__(self):
+        pythoncom.CoInitialize()
+
+        self.excel = win32.DispatchEx("Excel.Application")
+        self.excel.Visible = self.visible
+        self.excel.DisplayAlerts = False
+        self.excel.AskToUpdateLinks = False
+        self.excel.EnableEvents = False
+
+        # Disable macros when supported by the installed Excel version.
+        try:
+            self.excel.AutomationSecurity = 3
+        except Exception:
+            pass
+
+        return self
+
+    def open(self, path, read_only=False):
+        path = str(Path(path).resolve())
+
+        workbook = self.excel.Workbooks.Open(
+            path,
+            UpdateLinks=0,
+            ReadOnly=read_only,
+            IgnoreReadOnlyRecommended=True,
+            AddToMru=False
+        )
+
+        self.workbooks.append(workbook)
+        return workbook
+
+    def close(self, workbook, save=False):
+        try:
+            workbook.Close(SaveChanges=save)
+        except Exception:
+            pass
+
+        if workbook in self.workbooks:
+            self.workbooks.remove(workbook)
+
+    def __exit__(self, exc_type, exc_value, exc_tb):
+        for workbook in list(self.workbooks):
+            try:
+                workbook.Close(SaveChanges=False)
+            except Exception:
+                pass
+
+        self.workbooks.clear()
+
+        if self.excel is not None:
+            try:
+                self.excel.Quit()
+            except Exception:
+                pass
+
+        self.excel = None
+
+        try:
+            pythoncom.CoUninitialize()
+        except Exception:
+            pass
+
+
+# === EXCEL HEADER DETECTION ===
+
+CASE_HEADERS = {
+    "CASO ID",
+    "CASO ID*",
+    "CASO_ID",
+    "CASO_ID*",
+}
+
+TARGET_CASE_HEADERS = {
+    "CASO ID*",
+    "CASO ID",
+    "CASO_ID",
+    "CASO_ID*",
+}
+
+DATE_HEADERS = {
+    "FECHA IMPORTACION",
+    "FECHA DE IMPORTACION",
+}
+
+CONTROL_HEADERS = {
+    "CONTROL",
+}
+
+
+def find_header(ws, accepted_headers, max_rows=20):
+    """Find an accepted header in the first rows of a worksheet."""
+
+    used = ws.UsedRange
+
+    first_row = used.Row
+    first_col = used.Column
+
+    last_row = min(
+        first_row + max_rows - 1,
+        used.Row + used.Rows.Count - 1
+    )
+
+    last_col = used.Column + used.Columns.Count - 1
+
+    for row in range(first_row, last_row + 1):
+        for col in range(first_col, last_col + 1):
+            value = ws.Cells(row, col).Value
+
+            if normalize_header(value) in accepted_headers:
+                return row, col
+
+    return None, None
+
+
+def find_header_columns(ws, max_rows=20):
+    """Locate the source case column and optional date/control columns."""
+
+    used = ws.UsedRange
+
+    first_row = used.Row
+    first_col = used.Column
+
+    last_row = min(
+        first_row + max_rows - 1,
+        used.Row + used.Rows.Count - 1
+    )
+
+    last_col = used.Column + used.Columns.Count - 1
+
+    for row in range(first_row, last_row + 1):
+        found = {}
+
+        for col in range(first_col, last_col + 1):
+            header = normalize_header(ws.Cells(row, col).Value)
+
+            if header in CASE_HEADERS and "case" not in found:
+                found["case"] = col
+
+            if header in DATE_HEADERS and "date" not in found:
+                found["date"] = col
+
+            if header in CONTROL_HEADERS and "control" not in found:
+                found["control"] = col
+
+        if "case" in found:
+            return row, found
+
+    raise ValueError(
+        f"No CASO ID header was found in worksheet '{ws.Name}'."
+    )
+
+
+def read_source_cases(workbook):
+    """Read case IDs from the first worksheet containing a valid header."""
+
+    for ws in workbook.Worksheets:
+        try:
+            header_row, columns = find_header_columns(ws)
+
+            last_row = ws.Cells(
+                ws.Rows.Count,
+                columns["case"]
+            ).End(-4162).Row
+
+            cases = []
+
+            for row in range(header_row + 1, last_row + 1):
+                value = ws.Cells(row, columns["case"]).Value
+
+                if is_empty(value):
+                    continue
+
+                item = {
+                    "case_id": value,
+                    "date": None,
+                    "control": None
+                }
+
+                if "date" in columns:
+                    item["date"] = ws.Cells(
+                        row,
+                        columns["date"]
+                    ).Value
+
+                if "control" in columns:
+                    item["control"] = ws.Cells(
+                        row,
+                        columns["control"]
+                    ).Value
+
+                cases.append(item)
+
+            return ws.Name, cases
+
+        except ValueError:
+            continue
+
+    raise ValueError("No worksheet with a CASO ID column was found.")
+
+
+def find_target_workbook(project_dir):
+    """Find the main project workbook, excluding reports and backups."""
+
+    project_dir = Path(project_dir)
+
+    preferred = []
+
+    for folder in project_dir.iterdir():
+        if not folder.is_dir():
+            continue
+
+        if folder.name.lower() in {"reporte", "backup", "pdf", "docx", "balance"}:
+            continue
+
+        for file in folder.glob("*"):
+            if file.suffix.lower() in SUPPORTED_EXCEL:
+                preferred.append(file)
+
+    for file in project_dir.glob("*"):
+        if file.suffix.lower() in SUPPORTED_EXCEL:
+            preferred.append(file)
+
+    # Prefer the workbook named after the project folder.
+    preferred.sort(
+        key=lambda path: (
+            path.stem.lower() != project_dir.name.lower(),
+            path.name.lower()
+        )
+    )
+
+    if not preferred:
+        raise FileNotFoundError(
+            f"No Excel workbook was found in:\n{project_dir}"
+        )
+
+    return preferred[0]
+
+
+def get_target_case_column(ws):
+    header_row, case_col = find_header(ws, TARGET_CASE_HEADERS)
+
+    if not case_col:
+        raise ValueError(
+            f"CASO ID* column was not found in '{ws.Name}'."
+        )
+
+    return header_row, case_col
+
+
+def last_data_row(ws, column, header_row):
+    result = ws.Cells(
+        ws.Rows.Count,
+        column
+    ).End(-4162).Row
+
+    return max(result, header_row)
+
+
+# === CREATE PROJECT ENGINE ===
+
+def create_project(source_file, template_dir, destination_dir,
+                   project_name, control_prefix):
+    """Create a new project and import the three authorized columns."""
+
+    source_file = Path(source_file).resolve()
+    template_dir = Path(template_dir).resolve()
+    destination_dir = Path(destination_dir).resolve()
+
+    project_name = safe_filename(project_name)
+    control_prefix = str(control_prefix).strip()
+
+    if not source_file.is_file():
+        raise FileNotFoundError("The source Excel file does not exist.")
+
+    if not template_dir.is_dir():
+        raise FileNotFoundError("The project template folder does not exist.")
+
+    if not destination_dir.is_dir():
+        destination_dir.mkdir(parents=True, exist_ok=True)
+
+    template_excel = list(
+        template_dir.glob("Project_template.*")
+    )
+
+    template_excel = [
+        file for file in template_excel
+        if file.suffix.lower() in SUPPORTED_EXCEL
+    ]
+
+    if not template_excel:
+        raise FileNotFoundError(
+            "Project_template.xlsx was not found in the template folder."
+        )
+
+    project_dir = destination_dir / project_name
+
+    if project_dir.exists():
+        raise FileExistsError(
+            f"The project folder already exists:\n{project_dir}"
+        )
+
+    shutil.copytree(template_dir, project_dir)
+
+    source_template = project_dir / template_excel[0].name
+    target_workbook = project_dir / (
+        project_name + source_template.suffix
+    )
+
+    if not source_template.exists():
+        raise FileNotFoundError(
+            "The copied project template workbook was not found."
+        )
+
+    source_template.rename(target_workbook)
+
+    report_dir = project_dir / "Reporte"
+    report_dir.mkdir(parents=True, exist_ok=True)
+
+    report_copy = report_dir / (
+        f"{project_name}_SOURCE_{timestamp()}{source_file.suffix}"
+    )
+
+    shutil.copy2(source_file, report_copy)
+
+    log_lines = [
+        f"PROJECT: {project_name}",
+        f"SOURCE: {source_file}",
+        f"TEMPLATE: {template_dir}",
+        f"DESTINATION: {project_dir}",
+        f"MAIN WORKBOOK: {target_workbook}",
+        f"REPORT COPY: {report_copy}",
+    ]
+
+    imported = 0
+
+    try:
+        with ExcelSession() as session:
+            source_wb = session.open(source_file, read_only=True)
+            target_wb = session.open(target_workbook, read_only=False)
+
+            # Read source cases.
+            source_sheet, cases = read_source_cases(source_wb)
+
+            if not cases:
+                raise ValueError("No case IDs were found in the source.")
+
+            target_ws = target_wb.Worksheets(1)
+
+            header_row, target_cols = find_header_columns(target_ws)
+
+            # CREATE PROJECT requires all three authorized columns.
+            if "date" not in target_cols:
+                raise ValueError(
+                    "FECHA IMPORTACION column was not found in the template."
+                )
+
+            if "control" not in target_cols:
+                raise ValueError(
+                    "CONTROL column was not found in the template."
+                )
+
+            first_row = header_row + 1
+
+            # The project template is expected to start importing on row 2.
+            # If the header is elsewhere, import directly below the header.
+            for index, item in enumerate(cases):
+                row = first_row + index
+
+                # Authorized column: CASO ID*
+                target_ws.Cells(
+                    row,
+                    target_cols["case"]
+                ).Value = item["case_id"]
+
+                # Keep numeric identifiers numeric in Excel.
+                if isinstance(item["case_id"], (int, float)):
+                    target_ws.Cells(
+                        row,
+                        target_cols["case"]
+                    ).NumberFormat = "0"
+
+                # Authorized column: FECHA IMPORTACION
+                target_ws.Cells(
+                    row,
+                    target_cols["date"]
+                ).Value = datetime.now()
+
+                target_ws.Cells(
+                    row,
+                    target_cols["date"]
+                ).NumberFormat = "mm/dd/yyyy"
+
+                # Authorized column: CONTROL
+                control_value = item["control"]
+
+                if not is_empty(control_value):
+                    updated_control = re.sub(
+                        "CN",
+                        control_prefix,
+                        str(control_value),
+                        flags=re.IGNORECASE
+                    )
+
+                    target_ws.Cells(
+                        row,
+                        target_cols["control"]
+                    ).Value = updated_control
+
+                imported += 1
+
+            target_wb.Save()
+
+            # Close source and destination before converting the report copy.
+            session.close(source_wb, save=False)
+            session.close(target_wb, save=False)
+
+            # Convert formulas in the report copy to displayed text.
+            report_wb = session.open(report_copy, read_only=False)
+
+            try:
+                session.excel.CalculateFull()
+
+                for ws in report_wb.Worksheets:
+                    used = ws.UsedRange
+
+                    for row in range(
+                        used.Row,
+                        used.Row + used.Rows.Count
+                    ):
+                        for col in range(
+                            used.Column,
+                            used.Column + used.Columns.Count
+                        ):
+                            cell = ws.Cells(row, col)
+
+                            if cell.HasFormula:
+                                displayed = cell.Text
+                                cell.Value = str(displayed)
+
+                report_wb.Save()
+
+            finally:
+                session.close(report_wb, save=False)
+
+        log_lines.extend([
+            f"SOURCE SHEET: {source_sheet}",
+            f"IMPORTED CASES: {imported}",
+            f"CONTROL PREFIX: {control_prefix}",
+            "RESULT: SUCCESS"
+        ])
+
+        log_path = write_log(
+            project_dir,
+            "CREATE_PROJECT",
+            log_lines
+        )
+
+        return {
+            "project_dir": project_dir,
+            "workbook": target_workbook,
+            "report": report_copy,
+            "log": log_path,
+            "imported": imported
+        }
+
+    except Exception as exc:
+        log_lines.extend([
+            f"IMPORTED BEFORE ERROR: {imported}",
+            f"ERROR: {exc}",
+            traceback.format_exc()
+        ])
+
+        try:
+            write_log(project_dir, "CREATE_PROJECT_ERROR", log_lines)
+        except Exception:
+            pass
+
+        # Preserve the project folder and partial work for diagnosis.
+        raise
+
+
+# === IMPORT CASES ENGINE ===
+
+def import_cases(source_file, project_dir):
+    """
+    Append new CASO ID* values to an existing project.
+
+    This operation does not write to FECHA IMPORTACION or CONTROL.
+    """
+
+    source_file = Path(source_file).resolve()
+    project_dir = Path(project_dir).resolve()
+
+    if not source_file.is_file():
+        raise FileNotFoundError("The source Excel file does not exist.")
+
+    if not project_dir.is_dir():
+        raise FileNotFoundError("The project folder does not exist.")
+
+    target_workbook = find_target_workbook(project_dir)
+
+    backup_dir = project_dir / "Backup"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+
+    backup_file = backup_dir / (
+        f"{target_workbook.stem}_BACKUP_{timestamp()}"
+        f"{target_workbook.suffix}"
+    )
+
+    # Backup is completed before opening the target for writing.
+    shutil.copy2(target_workbook, backup_file)
+
+    imported = 0
+    duplicates = 0
+    invalid = 0
+
+    log_lines = [
+        f"SOURCE: {source_file}",
+        f"PROJECT: {project_dir}",
+        f"TARGET WORKBOOK: {target_workbook}",
+        f"BACKUP: {backup_file}",
+        "AUTHORIZED WRITE COLUMN: CASO ID*",
+        "FECHA IMPORTACION: NOT MODIFIED",
+        "CONTROL: NOT MODIFIED",
+    ]
+
+    try:
+        with ExcelSession() as session:
+            source_wb = session.open(source_file, read_only=True)
+            target_wb = session.open(target_workbook, read_only=False)
+
+            source_sheet, cases = read_source_cases(source_wb)
+
+            target_ws = target_wb.Worksheets(1)
+            header_row, case_col = get_target_case_column(target_ws)
+
+            last_row = last_data_row(
+                target_ws,
+                case_col,
+                header_row
+            )
+
+            existing = set()
+
+            for row in range(header_row + 1, last_row + 1):
+                value = target_ws.Cells(row, case_col).Value
+                key = normalize_case_id(value)
+
+                if key is not None:
+                    existing.add(key)
+
+            next_row = last_row + 1
+
+            for item in cases:
+                value = item["case_id"]
+                key = normalize_case_id(value)
+
+                if key is None:
+                    invalid += 1
+                    continue
+
+                if key in existing:
+                    duplicates += 1
+                    continue
+
+                # The only authorized write in IMPORT CASES.
+                target_ws.Cells(next_row, case_col).Value = value
+
+                if isinstance(value, (int, float)):
+                    target_ws.Cells(
+                        next_row,
+                        case_col
+                    ).NumberFormat = "0"
+
+                existing.add(key)
+                next_row += 1
+                imported += 1
+
+            target_wb.Save()
+
+            session.close(source_wb, save=False)
+            session.close(target_wb, save=False)
+
+        log_lines.extend([
+            f"SOURCE SHEET: {source_sheet}",
+            f"NEW CASES IMPORTED: {imported}",
+            f"DUPLICATES SKIPPED: {duplicates}",
+            f"INVALID / EMPTY SKIPPED: {invalid}",
+            "RESULT: SUCCESS"
+        ])
+
+        log_path = write_log(
+            project_dir,
+            "IMPORT_CASES",
+            log_lines
+        )
+
+        return {
+            "workbook": target_workbook,
+            "backup": backup_file,
+            "log": log_path,
+            "imported": imported,
+            "duplicates": duplicates,
+            "invalid": invalid
+        }
+
+    except Exception as exc:
+        log_lines.extend([
+            f"NEW CASES IMPORTED BEFORE ERROR: {imported}",
+            f"ERROR: {exc}",
+            traceback.format_exc()
+        ])
+
+        try:
+            write_log(project_dir, "IMPORT_CASES_ERROR", log_lines)
+        except Exception:
+            pass
+
+        raise
+
+
+# === PREFERENCES ===
+
+def load_preferences():
+    defaults = {
+        "appearance": "System",
+        "template_dir": str(DEFAULT_TEMPLATE_DIR),
+        "destination_dir": "",
+        "last_source": "",
+        "last_project": ""
+    }
+
+    try:
+        if PREFERENCES_FILE.exists():
+            with open(PREFERENCES_FILE, "r", encoding="utf-8") as file:
+                saved = json.load(file)
+
+            defaults.update(saved)
+
+    except Exception:
+        pass
+
+    return defaults
+
+
+def save_preferences(preferences):
+    try:
+        with open(PREFERENCES_FILE, "w", encoding="utf-8") as file:
+            json.dump(
+                preferences,
+                file,
+                indent=4,
+                ensure_ascii=False
+            )
+    except Exception:
+        pass
+
+
+# === GUI APPLICATION ===
+
+class ProjectManager(ctk.CTk):
+
+    def __init__(self):
+        super().__init__()
+
+        self.preferences = load_preferences()
+
+        ctk.set_appearance_mode(
+            self.preferences.get("appearance", "System")
+        )
+        ctk.set_default_color_theme("blue")
+
+        self.title(APP_TITLE)
+
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+
+        width = min(1040, int(screen_width * 0.94))
+        height = min(760, int(screen_height * 0.90))
+
+        self.geometry(f"{width}x{height}")
+        self.minsize(800, 620)
+
+        self.configure(fg_color=("gray96", "gray12"))
+
+        self._build_interface()
+        self._center_window()
+
+    # -- WINDOW -------------------------------------------------------------
+
+    def _center_window(self):
+        self.update_idletasks()
+
+        width = self.winfo_width()
+        height = self.winfo_height()
+
+        x = (self.winfo_screenwidth() - width) // 2
+        y = (self.winfo_screenheight() - height) // 2
+
+        self.geometry(f"+{x}+{y}")
+
+    # -- INTERFACE ----------------------------------------------------------
+
+    def _build_interface(self):
+
+        # HEADER
+        header = ctk.CTkFrame(
+            self,
+            corner_radius=0,
+            fg_color="transparent"
+        )
+        header.pack(fill="x", padx=18, pady=(14, 8))
+
+        title_area = ctk.CTkFrame(
+            header,
+            fg_color="transparent"
+        )
+        title_area.pack(side="left", fill="x", expand=True)
+
+        ctk.CTkLabel(
+            title_area,
+            text="RPS STUDIO",
+            font=FONT_TITLE
+        ).pack(anchor="w")
+
+        ctk.CTkLabel(
+            title_area,
+            text="PROJECT MANAGER",
+            font=("Segoe UI", 10, "bold"),
+            text_color=("gray40", "gray65")
+        ).pack(anchor="w")
+
+        appearance_area = ctk.CTkFrame(
+            header,
+            fg_color="transparent"
+        )
+        appearance_area.pack(side="right")
+
+        ctk.CTkLabel(
+            appearance_area,
+            text="APPEARANCE",
+            font=("Segoe UI", 9, "bold")
+        ).pack(anchor="w")
+
+        self.appearance_menu = ctk.CTkOptionMenu(
+            appearance_area,
+            values=["Light", "Dark", "System"],
+            width=125,
+            height=30,
+            command=self.change_appearance,
+            fg_color=ACCENT,
+            button_color=ACCENT,
+            button_hover_color=ACCENT_HOVER
+        )
+        self.appearance_menu.set(
+            self.preferences.get("appearance", "System")
+        )
+        self.appearance_menu.pack(anchor="e", pady=(3, 0))
+
+        # MAIN ACTIONS
+        actions = ctk.CTkFrame(
+            self,
+            fg_color="transparent"
+        )
+        actions.pack(fill="x", padx=18, pady=(8, 12))
+
+        self._action_button(
+            actions,
+            "CREATE PROJECT",
+            self.create_project_dialog
+        ).pack(side="left", expand=True, fill="x", padx=(0, 6))
+
+        self._action_button(
+            actions,
+            "IMPORT CASES",
+            self.import_cases_dialog
+        ).pack(side="left", expand=True, fill="x", padx=6)
+
+        self._action_button(
+            actions,
+            "OPEN EXCEL",
+            self.open_excel_dialog
+        ).pack(side="left", expand=True, fill="x", padx=(6, 0))
+
+        # SETTINGS PANEL
+        settings = ctk.CTkFrame(
+            self,
+            corner_radius=9
+        )
+        settings.pack(fill="x", padx=18, pady=(0, 12))
+
+        ctk.CTkLabel(
+            settings,
+            text="PROJECT CONFIGURATION",
+            font=FONT_SECTION
+        ).pack(anchor="w", padx=14, pady=(12, 8))
+
+        self.template_var = tk.StringVar(
+            value=self.preferences.get("template_dir", "")
+        )
+
+        self.destination_var = tk.StringVar(
+            value=self.preferences.get("destination_dir", "")
+        )
+
+        self._path_row(
+            settings,
+            "PROJECT FOLDER",
+            self.template_var,
+            self.choose_template
+        )
+
+        self._path_row(
+            settings,
+            "PROJECT DESTINATION",
+            self.destination_var,
+            self.choose_destination
+        )
+
+        # ACTIVITY PANEL
+        activity = ctk.CTkFrame(
+            self,
+            corner_radius=9
+        )
+        activity.pack(
+            fill="both",
+            expand=True,
+            padx=18,
+            pady=(0, 14)
+        )
+
+        ctk.CTkLabel(
+            activity,
+            text="ACTIVITY / OPERATION LOG",
+            font=FONT_SECTION
+        ).pack(anchor="w", padx=14, pady=(12, 8))
+
+        self.output = ctk.CTkTextbox(
+            activity,
+            font=("Consolas", 10),
+            wrap="word",
+            corner_radius=7
+        )
+        self.output.pack(
+            fill="both",
+            expand=True,
+            padx=12,
+            pady=(0, 12)
+        )
+
+        self._write_output(
+            f"{APP_TITLE}\n"
+            f"SCRIPT: {SCRIPT_NAME}\n"
+            f"VERSION: {SCRIPT_VERSION}\n"
+            f"Ready.\n"
+            f"{'─' * 65}\n"
+        )
+
+    def _action_button(self, parent, text, command):
+        return ctk.CTkButton(
+            parent,
+            text=text,
+            command=command,
+            height=42,
+            corner_radius=8,
+            font=FONT_BUTTON,
+            fg_color=ACCENT,
+            hover_color=ACCENT_HOVER
+        )
+
+    def _path_row(self, parent, label, variable, command):
+        row = ctk.CTkFrame(
+            parent,
+            fg_color="transparent"
+        )
+        row.pack(fill="x", padx=12, pady=5)
+
+        ctk.CTkLabel(
+            row,
+            text=label,
+            width=155,
+            anchor="w",
+            font=("Segoe UI", 10, "bold")
+        ).pack(side="left", padx=(2, 8))
+
+        ctk.CTkEntry(
+            row,
+            textvariable=variable,
+            height=32
+        ).pack(side="left", fill="x", expand=True)
+
+        ctk.CTkButton(
+            row,
+            text="BROWSE",
+            width=90,
+            height=32,
+            command=command,
+            fg_color=ACCENT,
+            hover_color=ACCENT_HOVER
+        ).pack(side="right", padx=(8, 2))
+
+    # -- OUTPUT -------------------------------------------------------------
+
+    def _write_output(self, text):
+        self.output.configure(state="normal")
+        self.output.insert("end", str(text) + "\n")
+        self.output.see("end")
+        self.output.configure(state="disabled")
+
+    def _log_start(self, operation):
+        self._write_output("")
+        self._write_output("=" * 65)
+        self._write_output(f"SCRIPT: {SCRIPT_NAME}")
+        self._write_output(f"OPERATION: {operation}")
+        self._write_output(f"STARTED: {display_timestamp()}")
+        self._write_output("=" * 65)
+
+    def _log_result(self, result):
+        for key, value in result.items():
+            self._write_output(f"{str(key).upper()}: {value}")
+
+        self._write_output("")
+
+    def _save_current_preferences(self):
+        self.preferences["template_dir"] = self.template_var.get().strip()
+        self.preferences["destination_dir"] = self.destination_var.get().strip()
+        save_preferences(self.preferences)
+
+    # -- APPEARANCE ---------------------------------------------------------
+
+    def change_appearance(self, value):
+        ctk.set_appearance_mode(value)
+        self.preferences["appearance"] = value
+        save_preferences(self.preferences)
+
+    # -- CONFIGURATION ------------------------------------------------------
+
+    def choose_template(self):
+        path = filedialog.askdirectory(
+            title="Select Project Folder Template",
+            initialdir=self.template_var.get() or str(BASE_DIR)
+        )
+
+        if path:
+            self.template_var.set(path)
+            self._save_current_preferences()
+
+    def choose_destination(self):
+        path = filedialog.askdirectory(
+            title="Select Project Destination",
+            initialdir=self.destination_var.get() or str(BASE_DIR)
+        )
+
+        if path:
+            self.destination_var.set(path)
+            self._save_current_preferences()
+
+    # -- FILE PICKERS -------------------------------------------------------
+
+    def choose_source_file(self):
+        initial = self.preferences.get("last_source", "")
+
+        path = filedialog.askopenfilename(
+            title="Select Source Excel Workbook",
+            initialdir=(
+                str(Path(initial).parent)
+                if initial and Path(initial).exists()
+                else str(BASE_DIR)
+            ),
+            filetypes=[
+                ("Excel Workbooks", "*.xlsx *.xlsm *.xls"),
+                ("All Files", "*.*")
+            ]
+        )
+
+        if path:
+            self.preferences["last_source"] = path
+            save_preferences(self.preferences)
+
+        return Path(path) if path else None
+
+    def choose_project_folder(self):
+        initial = self.preferences.get("last_project", "")
+
+        path = filedialog.askdirectory(
+            title="Select Existing Project Folder",
+            initialdir=initial if initial and Path(initial).exists() else str(BASE_DIR)
+        )
+
+        if path:
+            self.preferences["last_project"] = path
+            save_preferences(self.preferences)
+
+        return Path(path) if path else None
+
+    # -- CREATE PROJECT -----------------------------------------------------
+
+    def create_project_dialog(self):
+
+        source = self.choose_source_file()
+
+        if not source:
+            return
+
+        template = Path(self.template_var.get().strip())
+        destination = Path(self.destination_var.get().strip())
+
+        if not template.is_dir():
+            messagebox.showerror(
+                "Missing Template",
+                "Select a valid PROJECT FOLDER template."
+            )
+            return
+
+        if not destination.is_dir():
+            messagebox.showerror(
+                "Missing Destination",
+                "Select a valid PROJECT DESTINATION."
+            )
+            return
+
+        dialog = ctk.CTkInputDialog(
+            text="Enter the new project name:",
+            title="CREATE PROJECT"
+        )
+        project_name = dialog.get_input()
+
+        if not project_name:
+            return
+
+        prefix_dialog = ctk.CTkInputDialog(
+            text="Enter the CONTROL replacement prefix:",
+            title="CONTROL PREFIX"
+        )
+        control_prefix = prefix_dialog.get_input()
+
+        if control_prefix is None:
+            return
+
+        try:
+            self._save_current_preferences()
+            self._log_start("CREATE PROJECT")
+
+            self._write_output(f"SOURCE: {source}")
+            self._write_output(f"PROJECT: {project_name}")
+            self._write_output("Creating project...")
+
+            self.update_idletasks()
+
+            result = create_project(
+                source,
+                template,
+                destination,
+                project_name,
+                control_prefix
+            )
+
+            self._log_result(result)
+
+            messagebox.showinfo(
+                "CREATE PROJECT",
+                "Project created successfully.\n\n"
+                f"Project: {result['project_dir']}\n"
+                f"Imported cases: {result['imported']}"
+            )
+
+        except Exception as exc:
+            self._write_output(f"ERROR: {exc}")
+            self._write_output(traceback.format_exc())
+
+            messagebox.showerror(
+                "CREATE PROJECT — ERROR",
+                str(exc)
+            )
+
+    # -- IMPORT CASES -------------------------------------------------------
+
+    def import_cases_dialog(self):
+
+        source = self.choose_source_file()
+
+        if not source:
+            return
+
+        project = self.choose_project_folder()
+
+        if not project:
+            return
+
+        confirmed = messagebox.askyesno(
+            "IMPORT CASES",
+            "You are about to add new CASO ID* values.\n\n"
+            "The program will:\n"
+            "• Create a timestamped backup.\n"
+            "• Skip duplicate case IDs.\n"
+            "• Modify CASO ID* only.\n"
+            "• Leave FECHA IMPORTACION unchanged.\n"
+            "• Leave CONTROL unchanged.\n\n"
+            "Continue?"
+        )
+
+        if not confirmed:
+            return
+
+        try:
+            self._log_start("IMPORT CASES")
+            self._write_output(f"SOURCE: {source}")
+            self._write_output(f"PROJECT: {project}")
+            self._write_output("Creating backup and importing cases...")
+
+            self.update_idletasks()
+
+            result = import_cases(source, project)
+
+            self._log_result(result)
+
+            messagebox.showinfo(
+                "IMPORT CASES",
+                "Import completed successfully.\n\n"
+                f"New cases: {result['imported']}\n"
+                f"Duplicates skipped: {result['duplicates']}\n"
+                f"Invalid skipped: {result['invalid']}\n\n"
+                f"Backup: {result['backup']}"
+            )
+
+        except Exception as exc:
+            self._write_output(f"ERROR: {exc}")
+            self._write_output(traceback.format_exc())
+
+            messagebox.showerror(
+                "IMPORT CASES — ERROR",
+                str(exc)
+            )
+
+    # -- OPEN EXCEL ---------------------------------------------------------
+
+    def open_excel_dialog(self):
+
+        project = self.choose_project_folder()
+
+        if not project:
+            return
+
+        try:
+            workbook = find_target_workbook(project)
+
+            if not workbook.exists():
+                raise FileNotFoundError(str(workbook))
+
+            # Open the existing workbook with the default Windows application.
+            # This action does not edit or save the workbook.
+            os.startfile(str(workbook))
+
+            self._write_output(
+                f"OPEN EXCEL: {workbook}\n"
+                "The existing workbook was opened without programmatic changes."
+            )
+
+        except Exception as exc:
+            self._write_output(f"ERROR: {exc}")
+
+            messagebox.showerror(
+                "OPEN EXCEL — ERROR",
+                str(exc)
+            )
+
+
+# === MAIN ===
+
+def main():
+    try:
+        app = ProjectManager()
+        app.mainloop()
+
+    except Exception as exc:
+        messagebox.showerror(
+            APP_TITLE,
+            f"Unable to start the application:\n\n{exc}"
+        )
+
+
+if __name__ == "__main__":
+    main()

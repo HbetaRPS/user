@@ -1,0 +1,901 @@
+# -*- coding: utf-8 -*-
+"""
+SCRIPT NAME:        rps-studio-new-project.py
+VERSION:            1.2.0
+STAGE:              Experimental
+PURPOSE:            Crea un proyecto de mail merge a partir del libro de Excel activo:
+                    copia la plantilla completa, genera un reporte del origen (fórmulas
+                    convertidas al texto visible) y modifica SOLO tres columnas del
+                    archivo principal: CASO ID*, FECHA IMPORTACION y CONTROL.
+AUTHOR:             Claude (Anthropic) para Hamilton Betancourt - Rush Paralegal Services
+ORIGINAL CREATION:  2026-10-29
+Modified by:        Chatgpt
+LAST MODIFIED:      2026-10-29
+CHANGE HISTORY:
+    1.2.0 (2026-10-29) Versión inicial.
+STATUS:             Pendiente de pruebas de aceptación.
+WARNINGS:
+    - Crea carpetas y archivos nuevos (proyecto, reporte, log). NO borra ni sobrescribe nada.
+    - Escribe en el libro principal del proyecto (copia de la plantilla), únicamente en
+      CASO ID*, FECHA IMPORTACION y CONTROL, y renombra su hoja principal.
+    - Requiere Excel de escritorio (COM). Usa una instancia PRIVADA e invisible de Excel;
+      no toca el libro activo del usuario.
+    - Si falla, los archivos parciales se CONSERVAN para recuperación.
+
+INSTALACIÓN:   py -m pip install pywin32
+USO NORMAL:    py "rps-studio-new-project.py" --source "C:\\ruta\\libro.xlsx"
+SIMULACIÓN:    py "rps-studio-new-project.py" --source "C:\\ruta\\libro.xlsx" --dry-run
+SIN VENTANA:   agregar --dest "C:\\carpeta" --name "Proyecto" --sheet "Hoja" --prefix "TST" [--yes]
+AUTOPRUEBA:    py "rps-studio-new-project.py" --self-test   (no requiere Excel)
+CÓDIGOS DE SALIDA: 0 = correcto | 1 = error | 2 = cancelado o parámetros inválidos
+"""
+
+import argparse
+import datetime as dt
+import os
+import queue
+import re
+import shutil
+import sys
+import threading
+import traceback
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+# ===== INPUT / SOURCE CONTROLS =====
+SCRIPT_NAME = "rps-studio-new-project.py"
+VERSION = "1.2.0"
+DEFAULT_TEMPLATE_DIR = r"C:\Users\Hamilton Betancourt\Documents\Database\RESA\Mociones\Templates\Project Folder"
+TEMPLATE_XLSX_NAME = "Project_template.xlsx"
+TEMPLATE_MAIN_SHEET_INDEX = 1                      # hoja principal de la plantilla (1 = primera)
+SOURCE_CASE_ALIASES = ("CASO_ID", "CASO ID", "CASO ID*")
+HEADER_CASO = "CASO ID*"
+HEADER_FECHA = "FECHA IMPORTACION"
+HEADER_CONTROL = "CONTROL"
+HEADER_SCAN_ROWS = 30                              # los encabezados deben estar en estas filas
+CONTROL_TOKEN = "CN"
+
+# ===== OUTPUT CONTROLS =====
+REPORT_SUBDIR = "Reporte"
+REPORT_TS_FORMAT = "%Y-%m-%d-%H%M%S"
+DATE_NUMBER_FORMAT = "mm/dd/yyyy"                  # visible: MM/DD/YYYY
+DATE_VISIBLE_FORMAT = "%m/%d/%Y"
+
+# ===== BEHAVIOR CONTROLS =====
+MAX_PATH_LEN = 240
+MAX_NAME_LEN = 100
+
+# ===== UI CONTROLS =====
+WINDOW_TITLE = "RPS Studio - New Project"
+WINDOW_SIZE = "760x640"
+
+# Constantes de Excel
+XL_VALUES = -4163
+XL_WHOLE = 1
+XL_BY_ROWS = 1
+XL_UP = -4162
+XL_FORMULA_CELLS = -4123
+XL_RIGHT = -4152
+XL_GENERAL = 1
+
+INVALID_NAME_CHARS = set('<>:"/\\|?*')
+INVALID_SHEET_CHARS = set('[]:*?/\\')
+RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
+
+
+# =====================================================================
+#  NÚCLEO (sin rutas fijas, sin UI)
+# =====================================================================
+class ProyectoError(Exception):
+    def __init__(self, stage, message):
+        super().__init__(message)
+        self.stage = stage
+
+
+@dataclass
+class Params:
+    source: str
+    template_dir: str
+    dest_dir: str
+    name: str
+    sheet_name: str
+    prefix: str
+
+
+@dataclass
+class Loc:
+    header_row: int
+    caso: int
+    fecha: int
+    control: int
+
+
+@dataclass
+class DestPlan:
+    sheet: str
+    first_row: int
+    control_changes: int
+    formulas_skipped: int
+
+
+@dataclass
+class ImportStats:
+    imported: int
+    control_changes: int
+    formulas_skipped: int
+    first_row: int
+    checks: list = field(default_factory=list)
+
+
+@dataclass
+class Result:
+    ok: bool = False
+    cancelled: bool = False
+    project_dir: Path = None
+    project_xlsx: Path = None
+    report_path: Path = None
+    detected: int = 0
+    imported: int = 0
+    error: str = ""
+
+    @property
+    def exit_code(self):
+        return 0 if self.ok else (2 if self.cancelled else 1)
+
+
+class Logger:
+    """Registro en memoria + sink (UI) + archivo (cuando exista la carpeta del proyecto)."""
+
+    def __init__(self, sink=None):
+        self.lines, self.sink, self.file = [], sink, None
+
+    def __call__(self, msg):
+        line = f"[{dt.datetime.now():%Y-%m-%d %H:%M:%S}] {msg}"
+        self.lines.append(line)
+        if self.sink:
+            self.sink(line)
+        if self.file:
+            with open(self.file, "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+
+    def attach_file(self, path):
+        self.file = Path(path)
+        with open(self.file, "w", encoding="utf-8-sig") as f:
+            f.write("\n".join(self.lines) + "\n")
+
+
+def norm(v):
+    if v is None:
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def column_list(x):
+    """Value2/Formula de un rango de una columna -> lista (maneja el caso de una sola celda)."""
+    return [x] if not isinstance(x, tuple) else [row[0] for row in x]
+
+
+def replace_control(text, prefix):
+    """Sustituye TODAS las apariciones de CN (sin distinguir mayúsculas) por el prefijo."""
+    return re.sub(re.escape(CONTROL_TOKEN), lambda m: prefix, text, flags=re.IGNORECASE)
+
+
+def plan_control_changes(values, formulas, prefix):
+    """Devuelve ([(indice, nuevo_texto)], celdas_con_formula_omitidas)."""
+    changes, skipped = [], 0
+    for i, (v, f) in enumerate(zip(values, formulas)):
+        if isinstance(f, str) and f.startswith("="):
+            skipped += 1
+            continue
+        if isinstance(v, str):
+            new = replace_control(v, prefix)
+            if new != v:
+                changes.append((i, new))
+    return changes, skipped
+
+
+def name_error(name):
+    if not name or not name.strip():
+        return "El nombre del proyecto está vacío."
+    if name != name.strip() or name.endswith("."):
+        return "El nombre del proyecto no puede empezar/terminar con espacio ni terminar en punto."
+    if any(ch in INVALID_NAME_CHARS for ch in name):
+        return 'El nombre del proyecto contiene caracteres no permitidos: < > : " / \\ | ? *'
+    if name.upper() in RESERVED_NAMES:
+        return "El nombre del proyecto es un nombre reservado de Windows."
+    if len(name) > MAX_NAME_LEN:
+        return f"El nombre del proyecto supera {MAX_NAME_LEN} caracteres."
+    return None
+
+
+def sheet_name_error(name):
+    if not name or not name.strip():
+        return "El nombre de la hoja de destino está vacío."
+    if len(name) > 31:
+        return "El nombre de la hoja no puede superar 31 caracteres."
+    if any(ch in INVALID_SHEET_CHARS for ch in name):
+        return "El nombre de la hoja contiene caracteres no permitidos: [ ] : * ? / \\"
+    if name.startswith("'") or name.endswith("'"):
+        return "El nombre de la hoja no puede empezar ni terminar con apóstrofo."
+    return None
+
+
+def report_file_name(p, stamp):
+    src = Path(p.source)
+    return f"{p.name}_{src.stem}_{stamp}{src.suffix}"
+
+
+def validate_params(p, stamp):
+    errs = []
+    if not p.source or not Path(p.source).is_file():
+        errs.append(f"El libro de origen no existe o no es un archivo: {p.source}")
+    tdir = Path(p.template_dir) if p.template_dir else None
+    if not tdir or not tdir.is_dir():
+        errs.append(f"La carpeta de plantilla no existe: {p.template_dir}")
+    elif not (tdir / TEMPLATE_XLSX_NAME).is_file():
+        errs.append(f"La plantilla no contiene {TEMPLATE_XLSX_NAME}.")
+    if not p.dest_dir or not Path(p.dest_dir).is_dir():
+        errs.append("Selecciona una carpeta de destino existente.")
+    e = name_error(p.name)
+    if e:
+        errs.append(e)
+    e = sheet_name_error(p.sheet_name)
+    if e:
+        errs.append(e)
+    if not p.prefix or not p.prefix.strip():
+        errs.append("El prefijo de reemplazo está vacío (o solo tiene espacios).")
+    if not errs:
+        project_dir = Path(p.dest_dir) / p.name
+        if project_dir.exists():
+            errs.append(f"Ya existe: {project_dir}. Elige otro nombre u otra carpeta.")
+        if (Path(p.template_dir) / f"{p.name}.xlsx").exists() and p.name != Path(TEMPLATE_XLSX_NAME).stem:
+            errs.append(f"La plantilla ya contiene un archivo llamado {p.name}.xlsx; elige otro nombre.")
+        longest = project_dir / REPORT_SUBDIR / report_file_name(p, stamp)
+        if len(str(longest)) > MAX_PATH_LEN:
+            errs.append(f"La ruta resultante es demasiado larga ({len(str(longest))} caracteres).")
+    return errs
+
+
+def run_project(p, excel, log, dry_run=False, confirm=None):
+    """Orquesta el proceso. `excel` es el adaptador; `log` y `confirm` los inyecta la UI."""
+    res = Result()
+    started = dt.datetime.now()
+    stage = "Inicio"
+    try:
+        p.prefix = (p.prefix or "").strip()
+        p.name = (p.name or "").strip()
+        p.sheet_name = (p.sheet_name or "").strip()
+        stamp = started.strftime(REPORT_TS_FORMAT)
+        log(f"Script generador: {SCRIPT_NAME} v{VERSION}")
+        log(f"Inicio: {started:%Y-%m-%d %H:%M:%S} | Modo: {'SIMULACIÓN (dry-run)' if dry_run else 'REAL'}")
+        log(f"Libro de origen: {p.source}")
+        log(f"Proyecto: {p.name} | Carpeta de destino: {p.dest_dir} | Hoja destino: {p.sheet_name}")
+
+        stage = "Validación de parámetros"
+        errs = validate_params(p, stamp)
+        if errs:
+            for e in errs:
+                log(f"ERROR: {e}")
+            res.cancelled = True
+            res.error = "\n".join(errs)
+            return res
+
+        template_dir = Path(p.template_dir)
+        template_xlsx = template_dir / TEMPLATE_XLSX_NAME
+        project_dir = Path(p.dest_dir) / p.name
+        project_xlsx = project_dir / f"{p.name}.xlsx"
+
+        stage = "Lectura del origen (solo lectura)"
+        src_sheet, alias, planned_cases = excel.plan_source(Path(p.source))
+        log(f"Origen: hoja '{src_sheet}', columna de caso '{alias}', identificadores no vacíos: {len(planned_cases)}")
+        if not planned_cases:
+            raise ProyectoError(stage, "El origen no tiene identificadores de caso no vacíos; no se crea nada.")
+
+        stage = "Revisión de la plantilla (solo lectura)"
+        dplan = excel.plan_destination(template_xlsx, len(planned_cases), p.prefix)
+        log(f"Plantilla: hoja principal '{dplan.sheet}', primera fila de inserción: {dplan.first_row}")
+        log(f"CONTROL: celdas a modificar: {dplan.control_changes} | celdas con fórmula omitidas: {dplan.formulas_skipped}")
+
+        summary = (
+            f"Se creará el proyecto '{p.name}' en:\n{project_dir}\n\n"
+            f"• Casos a importar en {HEADER_CASO}: {len(planned_cases)}\n"
+            f"• Hoja principal: '{dplan.sheet}' -> '{p.sheet_name}'\n"
+            f"• {HEADER_FECHA}: {dt.date.today():{DATE_VISIBLE_FORMAT}}\n"
+            f"• {HEADER_CONTROL}: {dplan.control_changes} celdas ('{CONTROL_TOKEN}' -> '{p.prefix}')\n"
+            f"• Se creará una copia del origen en {REPORT_SUBDIR}\\ (fórmulas convertidas a texto visible)\n\n"
+            "El libro de origen NO se modifica. Si algo falla, los archivos parciales se conservan.\n\n¿Continuar?"
+        )
+        if dry_run:
+            log("SIMULACIÓN: no se creó ni se escribió nada. Lo que se habría hecho:")
+            for line in summary.split("\n\n")[0:2]:
+                log(line.replace("\n", " | "))
+            log("Nota: en simulación el conteo usa los valores guardados del origen (sin recalcular).")
+            res.ok = True
+            res.detected = len(planned_cases)
+            return res
+        if confirm is not None and not confirm(summary):
+            log("Proceso cancelado por el usuario. No se escribió nada.")
+            res.cancelled = True
+            return res
+
+        # ---------------- EJECUCIÓN REAL ----------------
+        stage = "Creación de la estructura del proyecto"
+        shutil.copytree(template_dir, project_dir)          # falla si ya existe: no sobrescribe
+        res.project_dir = project_dir
+        log(f"Estructura copiada: {project_dir}")
+        main_copy = project_dir / TEMPLATE_XLSX_NAME
+        if project_xlsx != main_copy:
+            main_copy.rename(project_xlsx)
+        res.project_xlsx = project_xlsx
+        report_dir = project_dir / REPORT_SUBDIR
+        report_dir.mkdir(exist_ok=True)
+        log.attach_file(report_dir / f"{Path(SCRIPT_NAME).stem}_{stamp}.log")
+        log(f"Archivo principal: {project_xlsx.name}")
+
+        stage = "Reporte del origen"
+        report_path = report_dir / report_file_name(p, stamp)
+        if report_path.exists():
+            raise ProyectoError(stage, f"Ya existe el reporte {report_path.name}; no se sobrescribe.")
+        shutil.copy2(p.source, report_path)
+        res.report_path = report_path
+        log(f"Reporte creado (copia íntegra): {report_path.name}")
+        src_sheet, alias, cases, converted = excel.build_report(report_path)
+        res.detected = len(cases)
+        log(f"Reporte: {converted} celdas con fórmula convertidas a texto visible.")
+        log(f"Casos detectados en el reporte (hoja '{src_sheet}', columna '{alias}'): {len(cases)}")
+        if len(cases) != len(planned_cases):
+            log(f"AVISO: el conteo cambió tras recalcular ({len(planned_cases)} -> {len(cases)}). Se usa el del reporte.")
+        if not cases:
+            raise ProyectoError(stage, "El reporte no tiene identificadores de caso; no se importa nada.")
+
+        stage = "Importación (CASO ID*, FECHA IMPORTACION, CONTROL)"
+        import_date = dt.date.today()
+        stats = excel.import_cases(project_xlsx, p.sheet_name, cases, p.prefix, import_date)
+        res.imported = stats.imported
+        log(f"Importados: {stats.imported} desde la fila {stats.first_row} | Fecha: {import_date:{DATE_VISIBLE_FORMAT}}")
+        log(f"CONTROL: {stats.control_changes} celdas modificadas | {stats.formulas_skipped} con fórmula omitidas")
+        stage = "Validación final (solo las 3 columnas autorizadas)"
+        for desc, ok, detail in stats.checks:
+            log(f"Validación {'OK ' if ok else 'FALLÓ'} - {desc}: {detail}")
+        log("Alcance de validación: únicamente las tres columnas autorizadas (no se auditó el resto del libro).")
+
+        res.ok = True
+        log(f"Proyecto completado. Fin: {dt.datetime.now():%Y-%m-%d %H:%M:%S}")
+        return res
+
+    except ProyectoError as e:
+        log(f"ERROR en etapa '{e.stage}': {e}")
+        res.error = f"[{e.stage}] {e}"
+    except Exception as e:  # noqa: BLE001 - se registra con detalle
+        log(f"ERROR en etapa '{stage}': {e}")
+        for ln in traceback.format_exc().splitlines():
+            log("    " + ln)
+        res.error = f"[{stage}] {e}"
+    if res.project_dir:
+        log(f"El proyecto NO se considera completado. Archivos parciales conservados en: {res.project_dir}")
+    return res
+
+
+# =====================================================================
+#  ADAPTADOR DE EXCEL (COM)
+# =====================================================================
+def find_header(ws, text):
+    """Busca un encabezado exacto (sin distinguir mayúsculas). Escapa comodines de Excel (* ? ~)."""
+    pattern = text.replace("~", "~~").replace("*", "~*").replace("?", "~?")
+    cell = ws.Cells.Find(What=pattern, LookIn=XL_VALUES, LookAt=XL_WHOLE,
+                         SearchOrder=XL_BY_ROWS, MatchCase=False)
+    if cell is not None and cell.Row > HEADER_SCAN_ROWS:
+        return None
+    return cell
+
+
+def displayed_text(cell):
+    """Texto tal como lo ve el usuario. Si sale '####' (columna angosta) ajusta y restaura el ancho."""
+    t = cell.Text
+    if t and t.strip("#") == "":
+        col = cell.EntireColumn
+        ancho, oculta = col.ColumnWidth, col.Hidden
+        try:
+            col.Hidden = False
+            col.AutoFit()
+            t = cell.Text
+        finally:
+            col.ColumnWidth = ancho
+            col.Hidden = oculta
+    return t
+
+
+class WriteGuard:
+    """Única vía de escritura: rechaza cualquier columna que no sea una de las 3 autorizadas."""
+
+    def __init__(self, allowed_cols):
+        self.allowed, self.blocked, self.writes = set(allowed_cols), 0, 0
+
+    def set(self, rng, col, prop, value):
+        if col not in self.allowed or rng.Column != col or rng.Columns.Count != 1:
+            self.blocked += 1
+            raise ProyectoError("Escritura", f"Intento de escribir fuera de las columnas autorizadas (col {col}).")
+        setattr(rng, prop, value)
+        self.writes += 1
+
+
+class ExcelAdapter:
+    """Excel COM en una instancia privada e invisible (no toca el libro activo del usuario)."""
+
+    def __init__(self):
+        self.app = None
+        self._pythoncom = None
+
+    def __enter__(self):
+        try:  # import perezoso: la autoprueba y --help no requieren pywin32
+            import pythoncom
+            import win32com.client
+        except ImportError as e:
+            raise ProyectoError("Dependencias", "Falta pywin32. Instala con: py -m pip install pywin32") from e
+        pythoncom.CoInitialize()
+        self._pythoncom = pythoncom
+        try:
+            self.app = win32com.client.DispatchEx("Excel.Application")
+        except Exception as e:
+            pythoncom.CoUninitialize()
+            raise ProyectoError("Excel", f"No se pudo iniciar Excel de escritorio: {e}") from e
+        self.app.Visible = False
+        self.app.DisplayAlerts = False
+        self.app.ScreenUpdating = False
+        self.app.EnableEvents = False
+        try:
+            self.app.AutomationSecurity = 3      # desactiva macros al abrir archivos
+        except Exception:
+            pass
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            if self.app is not None:
+                self.app.Quit()
+        except Exception:
+            pass
+        self.app = None
+        if self._pythoncom:
+            self._pythoncom.CoUninitialize()
+        return False
+
+    # ---------- utilidades ----------
+    def _open(self, path, read_only):
+        try:
+            return self.app.Workbooks.Open(str(path), 0, read_only)
+        except Exception as e:
+            raise ProyectoError("Abrir libro", f"No se pudo abrir '{Path(path).name}' en Excel: {e}") from e
+
+    @staticmethod
+    def _close(wb):
+        try:
+            wb.Close(False)
+        except Exception:
+            pass
+
+    # ---------- origen ----------
+    def _read_cases(self, wb):
+        for ws in wb.Worksheets:
+            hits = {}
+            for alias in SOURCE_CASE_ALIASES:
+                c = find_header(ws, alias)
+                if c is not None:
+                    hits[(c.Row, c.Column)] = alias
+            if not hits:
+                continue
+            if len(hits) > 1:
+                raise ProyectoError("Origen", f"La hoja '{ws.Name}' tiene más de una columna de caso: {sorted(hits.values())}.")
+            (row, col), alias = next(iter(hits.items()))
+            last = ws.Cells(ws.Rows.Count, col).End(XL_UP).Row
+            cases = []
+            if last > row:
+                vals = column_list(ws.Range(ws.Cells(row + 1, col), ws.Cells(last, col)).Value2)
+                for i, v in enumerate(vals):
+                    if v is None or (isinstance(v, str) and not v.strip()):
+                        continue
+                    t = (displayed_text(ws.Cells(row + 1 + i, col)) or "").strip()
+                    if t:
+                        cases.append(t)
+            return ws.Name, alias, cases
+        raise ProyectoError("Origen", f"No se encontró ninguna columna de caso ({', '.join(SOURCE_CASE_ALIASES)}) "
+                                      f"en las primeras {HEADER_SCAN_ROWS} filas de ninguna hoja.")
+
+    def plan_source(self, path):
+        wb = self._open(path, True)
+        try:
+            return self._read_cases(wb)
+        finally:
+            self._close(wb)
+
+    # ---------- reporte ----------
+    def _capture(self, cell):
+        text = displayed_text(cell)
+        v = cell.Value2
+        right = (isinstance(v, (int, float)) and not isinstance(v, bool)
+                 and not str(text).startswith("#") and cell.HorizontalAlignment == XL_GENERAL)
+        return text, right
+
+    def _formulas_to_text(self, wb):
+        total = 0
+        for ws in wb.Worksheets:
+            try:
+                fr = ws.UsedRange.SpecialCells(XL_FORMULA_CELLS)
+            except Exception:
+                continue                                   # hoja sin fórmulas
+            items = {}                                     # (fila, col) -> (texto, alinear_derecha, es_ancla_spill)
+            for area in fr.Areas:
+                for cell in area.Cells:
+                    key = (cell.Row, cell.Column)
+                    text, right = self._capture(cell)
+                    anchor = False
+                    try:                                   # fórmulas de matriz dinámica (Excel 365)
+                        sp = cell.SpillingToRange
+                        anchor = True
+                        for ch in sp.Cells:
+                            ck = (ch.Row, ch.Column)
+                            if ck not in items and ck != key:
+                                items[ck] = (*self._capture(ch), False)
+                    except Exception:
+                        pass
+                    items[key] = (text, right, anchor)
+            for (r, c), (text, right, anchor) in sorted(items.items()):
+                cell = ws.Cells(r, c)
+                if anchor:
+                    cell.ClearContents()
+                elif cell.HasArray:
+                    cell.CurrentArray.ClearContents()
+                cell.NumberFormat = "@"
+                cell.Value2 = text
+                if right:
+                    cell.HorizontalAlignment = XL_RIGHT
+            total += len(items)
+        return total
+
+    def build_report(self, report_path):
+        wb = self._open(report_path, False)
+        try:
+            self.app.CalculateFull()                       # recalcular ANTES de capturar
+            converted = self._formulas_to_text(wb)
+            sheet, alias, cases = self._read_cases(wb)
+            wb.Save()
+            return sheet, alias, cases, converted
+        finally:
+            self._close(wb)
+
+    # ---------- destino ----------
+    def _locate(self, ws):
+        found, missing = {}, []
+        for key, header in (("caso", HEADER_CASO), ("fecha", HEADER_FECHA), ("control", HEADER_CONTROL)):
+            c = find_header(ws, header)
+            if c is None:
+                missing.append(header)
+            else:
+                found[key] = c
+        if missing:
+            raise ProyectoError("Destino", f"Faltan encabezados autorizados en la hoja '{ws.Name}': {', '.join(missing)}.")
+        rows = {c.Row for c in found.values()}
+        if len(rows) > 1:
+            raise ProyectoError("Destino", "Los tres encabezados autorizados no están en la misma fila.")
+        return Loc(rows.pop(), found["caso"].Column, found["fecha"].Column, found["control"].Column)
+
+    @staticmethod
+    def _insertion_row(ws, loc):
+        return 2
+
+    def _check_target_free(self, ws, loc, first, n):
+        if first + n - 1 > ws.Rows.Count:
+            raise ProyectoError("Destino", "No caben los casos en la hoja de destino.")
+        for col in (loc.caso, loc.fecha):
+            rng = ws.Range(ws.Cells(first, col), ws.Cells(first + n - 1, col))
+            if self.app.WorksheetFunction.CountA(rng) > 0:
+                raise ProyectoError(
+                    "Destino", f"No se puede determinar con seguridad dónde insertar: hay contenido (valores o fórmulas) "
+                               f"desde la fila {first} en {HEADER_CASO} o {HEADER_FECHA}.")
+
+    def _control_snapshot(self, ws, loc, prefix):
+        last = ws.Cells(ws.Rows.Count, loc.control).End(XL_UP).Row
+        first = loc.header_row + 1
+        if last < first:
+            return [], [], 0, first
+        rng = ws.Range(ws.Cells(first, loc.control), ws.Cells(last, loc.control))
+        values, formulas = column_list(rng.Value2), column_list(rng.Formula)
+        changes, skipped = plan_control_changes(values, formulas, prefix)
+        return values, changes, skipped, first
+
+    def plan_destination(self, xlsx_path, n_cases, prefix):
+        wb = self._open(xlsx_path, True)
+        try:
+            ws = wb.Worksheets(TEMPLATE_MAIN_SHEET_INDEX)
+            loc = self._locate(ws)
+            first = self._insertion_row(ws, loc)
+            self._check_target_free(ws, loc, first, n_cases)
+            _, changes, skipped, _ = self._control_snapshot(ws, loc, prefix)
+            return DestPlan(ws.Name, first, len(changes), skipped)
+        finally:
+            self._close(wb)
+
+    def import_cases(self, xlsx_path, sheet_name, cases, prefix, import_date):
+        wb = self._open(xlsx_path, False)
+        try:
+            ws = wb.Worksheets(TEMPLATE_MAIN_SHEET_INDEX)
+            if ws.Name != sheet_name:
+                if any(s.Name.lower() == sheet_name.lower() for s in wb.Worksheets if s.Name != ws.Name):
+                    raise ProyectoError("Destino", f"Ya existe otra hoja llamada '{sheet_name}'.")
+                ws.Name = sheet_name
+            loc = self._locate(ws)
+            n = len(cases)
+            first = self._insertion_row(ws, loc)
+            self._check_target_free(ws, loc, first, n)
+            before, changes, skipped, ctrl_first = self._control_snapshot(ws, loc, prefix)
+            guard = WriteGuard({loc.caso, loc.fecha, loc.control})
+
+            # --- CASO ID*: convertir a número real de Excel ---
+            r_caso = ws.Range(ws.Cells(first, loc.caso), ws.Cells(first + n - 1, loc.caso))
+
+            numeric_cases = []
+            for c in cases:
+                try:
+                    numeric_cases.append((float(c),))
+                except (TypeError, ValueError):
+                    raise ProyectoError(
+                        "Importación",
+                        f"El CASO ID no se puede convertir a número: {c!r}"
+                    )
+
+            guard.set(r_caso, loc.caso, "NumberFormat", "General")
+            guard.set(r_caso, loc.caso, "Value2", tuple(numeric_cases))
+
+            # --- FECHA IMPORTACION: fecha real de Excel, formato MM/DD/YYYY ---
+            serial = float((import_date - dt.date(1899, 12, 30)).days)
+            r_fecha = ws.Range(ws.Cells(first, loc.fecha), ws.Cells(first + n - 1, loc.fecha))
+            guard.set(r_fecha, loc.fecha, "NumberFormat", DATE_NUMBER_FORMAT)
+            guard.set(r_fecha, loc.fecha, "Value2", tuple((serial,) for _ in cases))
+
+            # --- CONTROL: solo celdas modificadas (las fórmulas no se tocan) ---
+            for idx, new in changes:
+                guard.set(ws.Cells(ctrl_first + idx, loc.control), loc.control, "Value2", new)
+
+            # --- Validación limitada a las 3 columnas ---
+            checks = []
+            back = column_list(r_caso.Value2)
+
+            bad = 0
+            for actual, original in zip(back, cases):
+                try:
+                    esperado = float(original)
+                    if actual is None or float(actual) != esperado:
+                        bad += 1
+                except (TypeError, ValueError):
+                    bad += 1
+
+            imported = sum(1 for v in back if v is not None and v != "")
+            checks.append((f"{HEADER_CASO} importados", imported == n and bad == 0,
+                           f"detectados={n}, importados={imported}, discrepancias={bad}"))
+            fb = column_list(r_fecha.Value2)
+            dates_ok = all(isinstance(v, (int, float)) and int(v) == int(serial) for v in fb)
+            shown = displayed_text(ws.Cells(first, loc.fecha))
+            expected_txt = import_date.strftime(DATE_VISIBLE_FORMAT)
+            checks.append((f"{HEADER_FECHA}", dates_ok and len(fb) == n and shown == expected_txt,
+                           f"{sum(1 for v in fb if v is not None)}/{n} con fecha; visible='{shown}'"))
+            if before:
+                expected = list(before)
+                for idx, new in changes:
+                    expected[idx] = new
+                rng = ws.Range(ws.Cells(ctrl_first, loc.control), ws.Cells(ctrl_first + len(before) - 1, loc.control))
+                after = column_list(rng.Value2)
+                diff = sum(1 for a, b in zip(after, expected) if norm(a) != norm(b))
+                checks.append((f"{HEADER_CONTROL} ('{CONTROL_TOKEN}' -> prefijo)", diff == 0,
+                               f"modificadas={len(changes)}, fórmulas omitidas={skipped}, discrepancias={diff}"))
+            else:
+                checks.append((f"{HEADER_CONTROL}", True, "sin filas que revisar"))
+            checks.append(("Escrituras fuera de las 3 columnas", guard.blocked == 0,
+                           f"intentos bloqueados={guard.blocked}, escrituras válidas={guard.writes}"))
+
+            failed = [c for c in checks if not c[1]]
+            if failed:
+                raise ProyectoError("Validación final", "Falló: " + "; ".join(f"{d} ({det})" for d, _, det in failed)
+                                    + ". El libro del proyecto NO se guardó con los cambios.")
+            wb.Save()
+            return ImportStats(imported, len(changes), skipped, first, checks)
+        finally:
+            self._close(wb)
+
+
+# =====================================================================
+#  INTERFAZ (tkinter) Y LÍNEA DE COMANDOS
+# =====================================================================
+class App:
+    def __init__(self, root, source, dry_run):
+        self.root, self.source = root, source
+        self.q = queue.Queue()
+        self.running = False
+        self.exit_code = 2                      # si cierran sin ejecutar: "cancelado", nunca éxito falso
+        self.last_dry = False
+        root.title(WINDOW_TITLE)
+        root.geometry(WINDOW_SIZE)
+        root.protocol("WM_DELETE_WINDOW", self._on_close)
+
+        self.v_template = tk.StringVar(value=DEFAULT_TEMPLATE_DIR)
+        self.v_dest, self.v_name = tk.StringVar(), tk.StringVar()
+        self.v_sheet, self.v_prefix = tk.StringVar(), tk.StringVar()
+        self.v_dry = tk.BooleanVar(value=dry_run)
+
+        frm = ttk.Frame(root, padding=10)
+        frm.pack(fill="both", expand=True)
+        frm.columnconfigure(1, weight=1)
+        ttk.Label(frm, text=f"Origen: {source}", wraplength=700).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
+        self._row(frm, 1, "Carpeta de plantilla:", self.v_template, self._pick_template)
+        self._row(frm, 2, "Carpeta de destino:", self.v_dest, self._pick_dest)
+        self._row(frm, 3, "Nombre del proyecto:", self.v_name)
+        self._row(frm, 4, "Hoja de destino:", self.v_sheet)
+        self._row(frm, 5, f"Prefijo (reemplaza '{CONTROL_TOKEN}'):", self.v_prefix)
+        ttk.Checkbutton(frm, text="Simulación (dry-run): no escribe nada", variable=self.v_dry).grid(row=6, column=1, sticky="w", pady=4)
+        self.btn = ttk.Button(frm, text="Crear proyecto", command=self._start)
+        self.btn.grid(row=7, column=1, sticky="w", pady=6)
+        self.bar = ttk.Progressbar(frm, mode="indeterminate")
+        self.bar.grid(row=8, column=0, columnspan=3, sticky="ew", pady=4)
+        box = ttk.Frame(frm)
+        box.grid(row=9, column=0, columnspan=3, sticky="nsew")
+        frm.rowconfigure(9, weight=1)
+        self.txt = tk.Text(box, height=18, wrap="word", state="disabled")
+        sb = ttk.Scrollbar(box, command=self.txt.yview)
+        self.txt.configure(yscrollcommand=sb.set)
+        self.txt.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        self.logger = Logger(sink=lambda line: self.q.put(("log", line)))
+        self.root.after(100, self._poll)
+
+    @staticmethod
+    def _row(frm, r, label, var, browse=None):
+        ttk.Label(frm, text=label).grid(row=r, column=0, sticky="w", pady=2)
+        ttk.Entry(frm, textvariable=var).grid(row=r, column=1, sticky="ew", padx=6, pady=2)
+        if browse:
+            ttk.Button(frm, text="Examinar...", command=browse).grid(row=r, column=2, pady=2)
+
+    def _pick_template(self):
+        d = filedialog.askdirectory(title="Carpeta de plantilla", initialdir=self.v_template.get() or None)
+        if d:
+            self.v_template.set(os.path.normpath(d))
+
+    def _pick_dest(self):
+        d = filedialog.askdirectory(title="Carpeta de destino del proyecto")
+        if d:
+            self.v_dest.set(os.path.normpath(d))
+
+    def _append(self, line):
+        self.txt.configure(state="normal")
+        self.txt.insert("end", line + "\n")
+        self.txt.see("end")
+        self.txt.configure(state="disabled")
+
+    def _on_close(self):
+        if self.running:
+            messagebox.showwarning(WINDOW_TITLE, "Hay un proceso en ejecución. Espera a que termine.")
+            return
+        self.root.destroy()
+
+    def _start(self):
+        p = Params(self.source, self.v_template.get().strip(), self.v_dest.get().strip(),
+                   self.v_name.get().strip(), self.v_sheet.get().strip(), self.v_prefix.get())
+        self.running = True
+        self.last_dry = self.v_dry.get()
+        self.btn.configure(state="disabled")
+        self.bar.start(12)
+        threading.Thread(target=self._worker, args=(p, self.last_dry), daemon=True).start()
+
+    def _ask_confirm(self, summary):
+        ev, box = threading.Event(), {}
+        self.q.put(("confirm", summary, ev, box))
+        ev.wait()
+        return box.get("ok", False)
+
+    def _worker(self, p, dry):
+        res = Result(error="Error no determinado.")
+        try:
+            with ExcelAdapter() as xl:
+                res = run_project(p, xl, self.logger, dry_run=dry, confirm=self._ask_confirm)
+        except ProyectoError as e:
+            self.logger(f"ERROR en etapa '{e.stage}': {e}")
+            res = Result(error=f"[{e.stage}] {e}")
+        except Exception as e:  # noqa: BLE001
+            self.logger(f"ERROR inesperado: {e}")
+            res = Result(error=str(e))
+        finally:
+            self.q.put(("done", res))
+
+    def _poll(self):
+        try:
+            while True:
+                item = self.q.get_nowait()
+                if item[0] == "log":
+                    self._append(item[1])
+                elif item[0] == "confirm":
+                    _, summary, ev, box = item
+                    box["ok"] = messagebox.askyesno(WINDOW_TITLE, summary, parent=self.root)
+                    ev.set()
+                elif item[0] == "done":
+                    self._done(item[1])
+        except queue.Empty:
+            pass
+        self.root.after(100, self._poll)
+
+    def _done(self, res):
+        self.running = False
+        self.bar.stop()
+        self.btn.configure(state="normal")        # se rehabilita siempre (equivale a finally)
+        self.exit_code = res.exit_code
+        if res.ok and self.last_dry:
+            messagebox.showinfo(WINDOW_TITLE, "Simulación terminada. No se escribió nada. Revisa el log.")
+        elif res.ok:
+            messagebox.showinfo(WINDOW_TITLE, f"Proyecto creado correctamente.\nCasos importados: {res.imported}")
+            os.startfile(str(res.project_xlsx))    # apertura final solo tras éxito y validaciones
+        elif res.cancelled:
+            if res.error:
+                messagebox.showwarning(WINDOW_TITLE, res.error)
+        else:
+            messagebox.showerror(WINDOW_TITLE, f"El proyecto NO se completó.\n\n{res.error}\n\nRevisa el log.")
+
+
+def run_self_test():
+    casos = {"CN": "TST", "CN001": "TST001", "1CN001": "1TST001", "ABC_CN_001": "ABC_TST_001",
+             "1CN001CN": "1TST001TST", "ABC001": "ABC001", "cn-01": "TST-01"}
+    for original, esperado in casos.items():
+        assert replace_control(original, "TST") == esperado, original
+    assert replace_control("CN", "\\1") == "\\1"
+    ch, sk = plan_control_changes(["CN1", '=A1&"CN"', None, 5.0], ["CN1", '=A1&"CN"', "", 5.0], "X")
+    assert ch == [(0, "X1")] and sk == 1
+    assert name_error("Proyecto 1") is None and name_error("a/b") and name_error("") and name_error("CON")
+    assert sheet_name_error("Hoja1") is None and sheet_name_error("a:b") and sheet_name_error("x" * 32)
+    assert norm(123.0) == "123" and norm("000123") == "000123" and norm(None) == ""
+    print("Autoprueba OK: reglas de CONTROL, nombres y normalización.")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="RPS Studio - New Project")
+    ap.add_argument("--source", help="Ruta del libro de Excel de origen (la pasa la macro VBA).")
+    ap.add_argument("--template", default=DEFAULT_TEMPLATE_DIR, help="Carpeta de plantilla.")
+    ap.add_argument("--dest")
+    ap.add_argument("--name")
+    ap.add_argument("--sheet")
+    ap.add_argument("--prefix")
+    ap.add_argument("--dry-run", action="store_true", help="Calcula y reporta; no escribe nada.")
+    ap.add_argument("--yes", action="store_true", help="Modo sin ventana: no pedir confirmación.")
+    ap.add_argument("--self-test", action="store_true")
+    args = ap.parse_args(argv)
+
+    if args.self_test:
+        return run_self_test()
+    if not args.source or not Path(args.source).is_file():
+        sys.stderr.write("ERROR: falta --source o el libro de origen no existe / no está guardado.\n")
+        return 2
+
+    if all([args.dest, args.name, args.sheet, args.prefix]):       # modo consola
+        p = Params(args.source, args.template, args.dest, args.name, args.sheet, args.prefix)
+        confirm = (lambda s: True) if args.yes else (lambda s: input(s + " (s/n): ").strip().lower() in ("s", "si", "sí", "y"))
+        try:
+            with ExcelAdapter() as xl:
+                res = run_project(p, xl, Logger(sink=print), dry_run=args.dry_run, confirm=confirm)
+        except ProyectoError as e:
+            sys.stderr.write(f"ERROR en etapa '{e.stage}': {e}\n")
+            return 1
+        if res.ok and not args.dry_run:
+            os.startfile(str(res.project_xlsx))
+        return res.exit_code
+
+    root = tk.Tk()                                                  # modo GUI
+    app = App(root, args.source, args.dry_run)
+    app.v_template.set(args.template)
+    root.mainloop()
+    return app.exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+

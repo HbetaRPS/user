@@ -1,0 +1,36 @@
+[2026-11-04 15:48:46] [INFO] SCRIPT: excel-link-attachment-downloader.py | VERSION: 2.0.0
+[2026-11-04 15:48:46] [INFO] EXCEL: C:\Users\Hamilton Betancourt\Documents\Database\RESA\x-Installation-x\documentos-digitales-y-notificaciones\EMAIL_EXTRACTOR_20261104_131825.xlsx
+[2026-11-04 15:48:46] [INFO] OUTPUT: C:\Users\Hamilton Betancourt\Documents\Database\RESA\x-Installation-x\documentos-digitales-y-notificaciones\download
+[2026-11-04 15:48:46] [INFO] OPERATION: PROCESS EXCEL URLS
+[2026-11-04 15:48:46] [ERROR] Missing required Excel headers:
+
+• CASO ID
+[2026-11-04 15:48:46] [ERROR] Traceback (most recent call last):
+  File "C:\Users\Hamilton Betancourt\Documents\Database\RESA\x-Installation-x\documentos-digitales-y-notificaciones\excel-link-attachment-downloader.py", line 1246, in _worker_main
+    header_map = get_header_map(worksheet)
+  File "C:\Users\Hamilton Betancourt\Documents\Database\RESA\x-Installation-x\documentos-digitales-y-notificaciones\excel-link-attachment-downloader.py", line 156, in get_header_map
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: Missing required Excel headers:
+
+• CASO ID
+
+[2026-11-04 15:51:14] [INFO] SCRIPT: excel-link-attachment-downloader.py | VERSION: 2.0.0
+[2026-11-04 15:51:14] [INFO] EXCEL: C:\Users\Hamilton Betancourt\Documents\Database\RESA\x-Installation-x\documentos-digitales-y-notificaciones\EMAIL_EXTRACTOR_20261104_131825.xlsx
+[2026-11-04 15:51:14] [INFO] OUTPUT: C:\Users\Hamilton Betancourt\Documents\Database\RESA\x-Installation-x\documentos-digitales-y-notificaciones\download
+[2026-11-04 15:51:14] [INFO] OPERATION: PROCESS EXCEL URLS
+[2026-11-04 15:51:14] [ERROR] Missing required Excel headers:
+
+• CASO ID
+[2026-11-04 15:51:14] [ERROR] Traceback (most recent call last):
+  File "C:\Users\Hamilton Betancourt\Documents\Database\RESA\x-Installation-x\documentos-digitales-y-notificaciones\excel-link-attachment-downloader.py", line 1246, in _worker_main
+    header_map = get_header_map(worksheet)
+  File "C:\Users\Hamilton Betancourt\Documents\Database\RESA\x-Installation-x\documentos-digitales-y-notificaciones\excel-link-attachment-downloader.py", line 156, in get_header_map
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: Missing required Excel headers:
+
+• CASO ID
+

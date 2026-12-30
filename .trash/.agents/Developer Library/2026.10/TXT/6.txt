@@ -1,0 +1,322 @@
+
+        padx=(0, 4)
+    )
+
+    grid_entries.append(entry)
+    grid_row_frames.append(row_frame)
+    grid_row_labels.append(label)
+
+    bind_grid_events(
+        entry,
+        index
+    )
+
+
+# =============================================================================
+# -- GRID ACTIONS
+# =============================================================================
+
+grid_actions = ctk.CTkFrame(
+    grid_panel,
+    fg_color="transparent"
+)
+
+grid_actions.grid(
+    row=2,
+    column=0,
+    sticky="ew",
+    padx=11,
+    pady=(0, 8)
+)
+
+ctk.CTkButton(
+    grid_actions,
+    text="COPY SELECTED",
+    command=copy_selected,
+    width=120,
+    height=28,
+    font=SMALL_FONT,
+    fg_color="#526879",
+    hover_color="#394D5D"
+).pack(
+    side="left",
+    padx=(0, 5)
+)
+
+ctk.CTkButton(
+    grid_actions,
+    text="PASTE",
+    command=paste_grid,
+    width=85,
+    height=28,
+    font=SMALL_FONT
+).pack(
+    side="left",
+    padx=5
+)
+
+ctk.CTkButton(
+    grid_actions,
+    text="CLEAR SELECTED",
+    command=clear_selected_rows,
+    width=120,
+    height=28,
+    font=SMALL_FONT,
+    fg_color="#526879",
+    hover_color="#394D5D"
+).pack(
+    side="left",
+    padx=5
+)
+
+ctk.CTkButton(
+    grid_actions,
+    text="CLEAR GRID",
+    command=clear_grid,
+    width=95,
+    height=28,
+    font=SMALL_FONT,
+    fg_color="#9B4D4D",
+    hover_color="#773838"
+).pack(
+    side="right"
+)
+
+
+# =============================================================================
+# -- EXECUTION CONTROLS
+# =============================================================================
+
+execution_panel = ctk.CTkFrame(
+    main_frame,
+    fg_color="transparent"
+)
+
+execution_panel.grid(
+    row=4,
+    column=0,
+    sticky="ew",
+    pady=(0, 6)
+)
+
+execution_panel.grid_columnconfigure(0, weight=1)
+
+run_button = ctk.CTkButton(
+    execution_panel,
+    text="SEARCH CASE IDs",
+    command=process_search,
+    height=43,
+    font=BUTTON_FONT,
+    fg_color="#245A81",
+    hover_color="#193F5C"
+)
+
+run_button.grid(
+    row=0,
+    column=0,
+    sticky="ew",
+    padx=(0, 5)
+)
+
+cancel_button = ctk.CTkButton(
+    execution_panel,
+    text="CANCEL",
+    command=cancel_search,
+    width=105,
+    height=43,
+    font=BUTTON_FONT,
+    fg_color="#9B4D4D",
+    hover_color="#773838",
+    state="disabled"
+)
+
+cancel_button.grid(
+    row=0,
+    column=1,
+    padx=(5, 0)
+)
+
+
+# =============================================================================
+# -- PROGRESS BAR
+# =============================================================================
+
+progress_bar = ctk.CTkProgressBar(
+    main_frame,
+    variable=progress_var,
+    height=7,
+    progress_color="#245A81"
+)
+
+progress_bar.grid(
+    row=5,
+    column=0,
+    sticky="ew",
+    pady=(0, 6)
+)
+
+
+# =============================================================================
+# -- STATUS BAR
+# =============================================================================
+
+status_frame = ctk.CTkFrame(
+    main_frame,
+    fg_color="transparent"
+)
+
+status_frame.grid(
+    row=6,
+    column=0,
+    sticky="ew"
+)
+
+status_frame.grid_columnconfigure(1, weight=1)
+
+ctk.CTkLabel(
+    status_frame,
+    text="●",
+    text_color="#269B68",
+    font=SMALL_FONT
+).grid(
+    row=0,
+    column=0,
+    padx=(2, 5)
+)
+
+ctk.CTkLabel(
+    status_frame,
+    textvariable=status_var,
+    font=SMALL_FONT,
+    text_color=("gray45", "gray65"),
+    anchor="w"
+).grid(
+    row=0,
+    column=1,
+    sticky="ew"
+)
+
+ctk.CTkLabel(
+    status_frame,
+    text=SCRIPT_NAME,
+    font=SMALL_FONT,
+    text_color=("gray55", "gray55")
+).grid(
+    row=0,
+    column=2,
+    sticky="e"
+)
+
+
+# =============================================================================
+# -- GLOBAL KEYBOARD EVENTS
+# =============================================================================
+
+root.bind_all(
+    "<Control-c>",
+    copy_selected,
+    add="+"
+)
+
+root.bind_all(
+    "<Control-C>",
+    copy_selected,
+    add="+"
+)
+
+root.bind_all(
+    "<Control-v>",
+    paste_grid,
+    add="+"
+)
+
+root.bind_all(
+    "<Control-V>",
+    paste_grid,
+    add="+"
+)
+
+root.bind_all(
+    "<B1-Motion>",
+    global_drag_motion,
+    add="+"
+)
+
+root.bind_all(
+    "<ButtonRelease-1>",
+    global_drag_release,
+    add="+"
+)
+
+root.bind_all(
+    "<Control-a>",
+    lambda event: copy_all(),
+    add="+"
+)
+
+
+# =============================================================================
+# -- SAFE CLOSE
+# =============================================================================
+
+def on_close():
+
+    if processing:
+
+        if not messagebox.askyesno(
+            "Close Application",
+            (
+                "A search is currently running.\n\n"
+                "Request cancellation and close the application?"
+            ),
+            parent=root
+        ):
+            return
+
+        cancel_event.set()
+
+        def wait_for_worker():
+
+            if worker_thread and worker_thread.is_alive():
+
+                root.after(
+                    200,
+                    wait_for_worker
+                )
+
+                return
+
+            save_preferences()
+            root.destroy()
+
+        root.after(
+            200,
+            wait_for_worker
+        )
+
+        return
+
+    save_preferences()
+
+    root.destroy()
+
+
+root.protocol(
+    "WM_DELETE_WINDOW",
+    on_close
+)
+
+root.after(
+    100,
+    lambda: update_status("Ready.")
+)
+
+root.mainloop()
+
+
+# =============================================================================
+# END OF SCRIPT
+# GASPAR OS | EXCEL CASE VLOOKUP | v1.2.0
+# AUTHOR: Hamilton R. Betancourt
+# AGENT: ChatGPT OpenAI
+# =============================================================================

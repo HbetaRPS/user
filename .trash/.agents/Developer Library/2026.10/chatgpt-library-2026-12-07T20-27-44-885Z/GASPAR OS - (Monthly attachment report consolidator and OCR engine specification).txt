@@ -1,0 +1,1995 @@
+# MASTER PROMPT | GASPAR OS — MONTHLY ATTACHMENT REPORT CONSOLIDATOR & OCR ENGINE
+
+**PROJECT ID:** GASPAR-MONTHLY-OCR-001  
+**APPLICATION:** MONTHLY ATTACHMENT REPORT CONSOLIDATOR  
+**PLATFORM:** Windows 10 / Windows 11  
+**LANGUAGE:** Python 3.13+  
+**GUI FRAMEWORK:** CustomTkinter  
+**EXCEL ENGINE:** openpyxl  
+**OCR ENGINE:** Tesseract OCR  
+**PDF ENGINE:** PyMuPDF  
+**IMAGE ENGINE:** Pillow  
+**DEFAULT EXECUTION MODE:** PROCESAR TODOS  
+**SECOND EXECUTION MODE:** SOLO MES MÁS RECIENTE  
+**OUTPUT:** One independent Excel workbook per Monthly Report  
+**DELIVERY TYPE:** Complete, executable Python application with GUI  
+**DEVELOPMENT STANDARD:** GASPAR OS — Production Ready
+
+---
+
+# 0. PRIMARY DEVELOPMENT DIRECTIVE
+
+Act as a SENIOR PYTHON SOFTWARE ENGINEER, SOFTWARE ARCHITECT, OCR ENGINEER, EXCEL AUTOMATION SPECIALIST, QA ENGINEER, and GASPAR OS APPLICATION DEVELOPER.
+
+Your assignment is to BUILD, TEST, AND DELIVER a complete Windows desktop application.
+
+The user is not requesting a conceptual design or a demonstration.
+
+The final deliverable must be an actual, executable Python program with a fully operational graphical user interface.
+
+The program must be capable of:
+
+1. Selecting a root directory.
+2. Scanning all nested folders recursively.
+3. Discovering standardized Monthly Attachment Reports.
+4. Identifying and ordering eligible reporting periods.
+5. Processing multiple reports sequentially.
+6. Reading every relevant row in each Monthly Report.
+7. Locating associated attachments.
+8. Extracting structured information from Excel attachments (ANEJO A).
+9. Performing OCR on PDF and image attachments (ANEJOS B).
+10. Generating two organized result worksheets.
+11. Creating one independent output workbook for every Monthly Report.
+12. Maintaining complete source traceability.
+13. Reporting processing progress and errors.
+14. Allowing safe cancellation.
+15. Generating a final execution summary.
+
+**Do not stop after creating the GUI. All GUI controls must perform their actual advertised operations.**
+
+Do not deliver buttons without functionality, simulated progress, mock extraction, placeholder OCR, incomplete event handlers, or nonfunctional workflows.
+
+The application must be usable by a Windows user without requiring manual code modifications.
+
+---
+
+# 1. DEVELOPER IDENTITY
+
+Every delivered Python script must contain:
+
+AUTHOR: Hamilton R. Betancourt  
+AGENT: ChatGPT OpenAI
+
+The source header must also identify:
+
+- Application name.
+- Filename.
+- Version.
+- Creation date.
+- Purpose.
+- Python compatibility.
+- Required dependencies.
+
+The AUTHOR and AGENT identities must remain distinct.
+
+Use clean, organized, professionally aligned code.
+
+Use section markers:
+
+# ============================================================
+# SECTION NAME
+# ============================================================
+
+# ------------------------------------------------------------
+# SUBSECTION NAME
+# ------------------------------------------------------------
+
+Avoid unnecessary abstractions, duplicated functions, global mutable state, and tightly coupled GUI/business logic.
+
+Prefer:
+- Dependency injection.
+- pathlib for filesystem operations.
+- Dataclasses for structured records.
+- Type hints.
+- Explicit exception handling.
+- Relative paths where appropriate.
+- Configurable dependencies.
+- Small, reusable functions.
+
+Keep scripts under 600 lines whenever reasonably possible, without sacrificing the requirement for a complete, executable application.
+
+---
+
+# 2. REQUIRED FINAL DELIVERABLE
+
+The primary deliverable must be:
+
+GASPAR_MONTHLY_ATTACHMENT_CONSOLIDATOR.py
+
+This must be a complete, self-contained Python application containing:
+
+- GUI.
+- Monthly discovery engine.
+- Excel A reader.
+- Attachment resolver.
+- ANEJO A extractor.
+- PDF/image OCR engine.
+- OCR field extractor.
+- Result workbook builder.
+- Processing supervisor.
+- Logging.
+- Error handling.
+- Configuration management.
+- Application startup.
+
+The application must not depend on source files that are not included in the delivery.
+
+External Python packages may be installed through a supplied installation procedure.
+
+Additional supporting files are permitted:
+
+- requirements.txt
+- install.ps1
+- README.md
+- config.json
+- test files
+
+However, the main application must remain one complete executable Python script.
+
+Do not require the user to assemble multiple Python modules manually.
+
+Do not omit sections for brevity.
+
+Do not write instructions such as "insert the previous function here."
+
+---
+
+# 3. SOURCE DIRECTORY — ROOT FOLDER
+
+The application must allow the user to select a ROOT FOLDER.
+
+This folder can contain an unlimited number of nested subfolders.
+
+Example:
+
+ROOT FOLDER/
+│
+├── 2026/
+│   ├── 2026-11/
+│   │   ├── 2026-11_MONTHLY_ATTACHMENT_REPORT.xlsx
+│   │   └── Attachments/
+│   │
+│   └── 2026-10/
+│       ├── 2026-10_MONTHLY_ATTACHMENT_REPORT.xlsx
+│       └── Documents/
+│
+├── Archived/
+│   ├── October/
+│   │   └── 2026-10_MONTHLY_ATTACHMENT_REPORT.xlsx
+│   │
+│   └── September/
+│       └── 2026-09_MONTHLY_ATTACHMENT_REPORT.xlsx
+│
+└── Other folders/
+
+The folder structure is illustrative.
+
+Do not assume the reporting month corresponds to the folder name.
+
+The Monthly Report filename is the authoritative source for its reporting period.
+
+---
+
+# 4. MONTHLY REPORT DISCOVERY ENGINE
+
+Search recursively throughout the selected root folder.
+
+Identify only files matching:
+
+YYYY-MM_MONTHLY_ATTACHMENT_REPORT.xlsx
+
+Examples:
+
+2026-11_MONTHLY_ATTACHMENT_REPORT.xlsx
+2026-10_MONTHLY_ATTACHMENT_REPORT.xlsx
+2026-09_MONTHLY_ATTACHMENT_REPORT.xlsx
+
+Validation rules:
+
+- Four-digit year.
+- Two-digit month.
+- Valid month from 01 through 12.
+- Exact standardized filename.
+- Supported Excel extension.
+
+Ignore:
+- Files beginning with ~$.
+- Temporary Excel files.
+- Generated RESULTADOS files.
+- Unrelated workbooks.
+- Invalid monthly filenames.
+
+Deduplicate discovered reports using normalized absolute paths.
+
+## 4.1 REPORT PERIOD
+
+Extract YYYY-MM from the filename.
+
+The current system calendar determines the maximum eligible period.
+
+Use the actual local system date at execution time.
+
+The eligibility rule is:
+
+REPORT PERIOD <= CURRENT SYSTEM YEAR-MONTH
+
+Do not process future months by default.
+
+Do not use:
+- File creation date.
+- File modification date.
+- Folder name.
+- Alphabetical order.
+
+The filename period is authoritative.
+
+## 4.2 REPORT ORDER
+
+Sort eligible reports in descending chronological order.
+
+Example:
+
+2026-11
+2026-10
+2026-09
+2026-08
+2026-07
+
+If multiple Monthly Reports have the same period but are located in different subfolders, process each independently.
+
+Use a deterministic secondary sorting rule, such as normalized full path, to ensure repeatable ordering within the same month.
+
+---
+
+# 5. PROCESSING MODES
+
+Implement two selectable execution modes.
+
+## MODE A — PROCESAR TODOS
+
+This must be the DEFAULT mode.
+
+Process every eligible Monthly Report found recursively.
+
+Order:
+- Newest eligible report first.
+- Continue toward older periods.
+- Process every report independently.
+
+## MODE B — SOLO MES MÁS RECIENTE
+
+Identify the most recent eligible YYYY-MM period.
+
+Process every discovered Monthly Report belonging to that period, including reports in different directories.
+
+Ignore older reporting periods in this mode.
+
+## IMPORTANT
+
+The application must never merge data from different Monthly Reports.
+
+Every report must have:
+- Its own processing session.
+- Its own attachment queue.
+- Its own extraction results.
+- Its own output workbook.
+- Its own processing status.
+
+A failure in one Monthly Report must not prevent subsequent reports from processing.
+
+The default selected mode must always be PROCESAR TODOS.
+
+---
+
+# 6. OUTPUT LOCATION AND NAMING
+
+Every Monthly Report must produce its own workbook in the SAME DIRECTORY as the original Monthly Report.
+
+This is the sibling-output requirement.
+
+Output naming:
+
+YYYY-MM-RESULTADOS.xlsx
+
+Example:
+
+ROOT/
+│
+├── Folder A/
+│   ├── 2026-11_MONTHLY_ATTACHMENT_REPORT.xlsx
+│   └── 2026-11-RESULTADOS.xlsx
+│
+├── Folder B/
+│   ├── 2026-10_MONTHLY_ATTACHMENT_REPORT.xlsx
+│   └── 2026-10-RESULTADOS.xlsx
+│
+└── Folder C/
+    ├── 2026-09_MONTHLY_ATTACHMENT_REPORT.xlsx
+    └── 2026-09-RESULTADOS.xlsx
+
+The output directory must be derived from the Monthly Report's parent directory.
+
+Never:
+- Place all outputs in a common output folder.
+- Create a combined workbook across months.
+- Move original reports.
+- Move original attachments.
+- Change the original folder hierarchy.
+
+## 6.1 SAFE REGENERATION
+
+When an output workbook already exists:
+
+1. Create the new workbook in a temporary file in the same directory.
+2. Complete extraction.
+3. Validate the new workbook.
+4. Close all file handles.
+5. Preserve the previous workbook through a documented backup policy.
+6. Replace the previous workbook atomically where supported.
+
+If the output file is open or locked by Excel:
+
+- Do not delete it.
+- Do not corrupt it.
+- Do not terminate the entire processing queue.
+- Report the failure.
+- Continue to the next Monthly Report.
+
+The application must never destroy a previously valid workbook before a replacement is successfully generated and validated.
+
+---
+
+# 7. EXCEL A — STANDARDIZED MONTHLY REPORT
+
+Excel A is the standardized Monthly Attachment Report.
+
+Expected columns:
+
+| DOMAIN | RECEIVED DATE | SENDER | DISPLAY NAME | EMAIL SUBJECT | ATTACHMENT NAME | DOCUMENT TYPE | FILE TYPE | SAVED FILE |
+
+Use header-based identification.
+
+Do not depend on fixed column positions.
+
+Normalize header names by:
+- Removing leading/trailing spaces.
+- Ignoring case.
+- Normalizing repeated whitespace.
+- Supporting accent-insensitive matching where applicable.
+
+Required columns:
+
+- DOMAIN
+- RECEIVED DATE
+- SENDER
+- ATTACHMENT NAME
+- SAVED FILE
+
+Read all data rows.
+
+For each row, create an internal source record containing:
+
+- Monthly Report filename.
+- Monthly Report full path.
+- Original Excel A row number.
+- DOMAIN.
+- RECEIVED DATE.
+- SENDER.
+- ATTACHMENT NAME.
+- SAVED FILE.
+- DOCUMENT TYPE.
+- FILE TYPE.
+
+Optional fields must not cause extraction failure.
+
+If a required header is missing, register the problem and mark the report appropriately.
+
+Do not silently assign incorrect columns.
+
+## 7.1 DATE HANDLING
+
+Convert RECEIVED DATE to:
+
+MM/DD/YYYY
+
+Support:
+- Excel serial dates.
+- datetime objects.
+- Standard date strings.
+- Recognizable localized date representations.
+
+Use explicit date interpretation rules.
+
+Do not assume ambiguous dates without documenting the configured interpretation.
+
+Preserve the original date internally.
+
+If a date is invalid, preserve its original representation and register a warning.
+
+---
+
+# 8. ATTACHMENT RESOLUTION ENGINE
+
+The SAVED FILE column is the primary source for attachment location.
+
+Support:
+
+- Absolute Windows paths.
+- Relative paths.
+- Paths containing spaces.
+- Unicode filenames.
+- Different path separators.
+
+For relative paths:
+
+1. Resolve relative to the Monthly Report directory.
+2. If unavailable, apply explicitly documented fallback resolution rules.
+3. Do not search the entire disk.
+4. Do not select a different file simply because its name looks similar.
+
+If an attachment cannot be located:
+
+- Record it as missing.
+- Preserve the originating metadata.
+- Log its original SAVED FILE value.
+- Continue processing other attachments.
+
+Detect the actual file type from the extension and, where necessary, validate using file signatures.
+
+Classification:
+
+ANEJO A:
+- .xlsx
+- .xlsm
+
+ANEJOS B:
+- .pdf
+- .jpg
+- .jpeg
+- .png
+
+Do not process the Monthly Report itself as an attachment.
+
+Unsupported file types must be reported.
+
+---
+
+# 9. ANEJO A — EXCEL ATTACHMENT EXTRACTION
+
+ANEJO A refers to an Excel attachment referenced by Excel A.
+
+Use openpyxl.
+
+Never modify the source attachment.
+
+Support:
+- .xlsx
+- .xlsm, preserving the original and reading data without saving over it.
+
+For .xlsm, use keep_vba=True if a workbook needs to be opened for preservation; do not write to the original.
+
+Use data_only=True when retrieving cached formula results where appropriate.
+
+Handle workbooks with:
+- Multiple worksheets.
+- Empty sheets.
+- Hidden sheets.
+- Blank rows.
+- Different column widths.
+- Variable numbers of records.
+
+The extraction engine must identify the appropriate worksheet containing the expected table, rather than blindly assuming the first worksheet is always correct.
+
+The primary header location is row 3.
+
+## 9.1 CONTROL IDENTIFICADO
+
+Read cell A2 from the identified data worksheet.
+
+Extract the value.
+
+Output field:
+
+CONTROL IDENTIFICADO
+
+Preserve this value for all extracted rows associated with that attachment.
+
+Do not mistake A2 for a table header.
+
+## 9.2 SOURCE HEADERS — ROW 3
+
+Expected headers:
+
+| # | Caso ID | Nombre | Seguro Social Deudor | Tribunal | Numero De Caso | Balance Pendiente al dia de hoy | Numero de cuenta | BALANCE EN LA CUENTA | DIRECCION | TELEFONO | Patrono | Nota | RUSH!!! PARALEGAL SERVICE INC. |
+
+Read the headers from row 3.
+
+Read data beginning at row 4.
+
+The actual worksheet may have:
+- Missing headers.
+- Additional headers.
+- Reordered headers.
+- Different capitalization.
+- Accent variations.
+- Extra columns.
+
+Normalize headers for identification without changing the original source.
+
+Identify the last populated row and column.
+
+Do not terminate extraction simply because an intermediate row is blank.
+
+## 9.3 OUTPUT FIELDS
+
+The worksheet must contain these columns in this order:
+
+A
+B
+C
+CONTROL IDENTIFICADO
+Caso ID
+Numero de Caso
+Numero de cuenta
+BALANCE EN LA CUENTA
+DIRECCION
+TELEFONO
+Patrono
+Nota
+
+After these required fields, include other valid source columns found in row 3.
+
+Finally include:
+
+DOMAIN
+RECEIVED DATE
+SENDER
+ATTACHMENT NAME
+
+Do not duplicate columns that have equivalent normalized names.
+
+## 9.4 EXCLUDED FIELDS
+
+The following columns must never appear in RESULTADOS EXCEL:
+
+- Seguro Social Deudor
+- #
+- RUSH!!! PARALEGAL SERVICE INC.
+
+Exclusion must be case-insensitive and accent-insensitive where appropriate.
+
+The Seguro Social Deudor field must not be copied, transformed, retained in output metadata, or written to logs.
+
+This is a strict privacy rule.
+
+## 9.5 RESERVED COLUMNS A, B, C
+
+The first three output columns must have literal headers:
+
+A
+B
+C
+
+They are permanently reserved.
+
+The headers are written in row 1.
+
+Every data cell in columns A, B, and C must remain empty.
+
+No values may be copied into these columns.
+
+This rule applies to BOTH output worksheets.
+
+## 9.6 MULTIPLE TABLE ROWS
+
+If an ANEJO A contains 20 valid data rows, extract all 20.
+
+Repeat the associated source metadata on each corresponding output row.
+
+Example:
+
+| A | B | C | CONTROL IDENTIFICADO | Caso ID | DOMAIN | RECEIVED DATE | SENDER | ATTACHMENT NAME |
+|---|---|---|---|---|---|---|---|---|
+| | | | 12345 | CM2011-003 | example.com | 11/10/2026 | sender | case.xlsx |
+| | | | 12345 | CM2011-004 | example.com | 11/10/2026 | sender | case.xlsx |
+
+The example is illustrative.
+
+Do not combine different table rows into one record.
+
+If the attachment contains a valid control identifier but no usable data rows, register the attachment in the processing log.
+
+---
+
+# 10. ANEJOS B — OCR PROCESSING ENGINE
+
+ANEJOS B are:
+
+- PDF
+- JPG
+- JPEG
+- PNG
+
+Use Tesseract OCR through pytesseract.
+
+Use:
+- PyMuPDF for PDF rendering.
+- Pillow for image loading and preprocessing.
+- pytesseract for OCR.
+- Python regular expressions and contextual extraction for field identification.
+
+OCR must operate page by page.
+
+For multipage PDFs:
+
+1. Open the PDF.
+2. Determine the number of pages.
+3. Render every page.
+4. Preprocess every rendered page.
+5. Run OCR.
+6. Preserve page-specific text.
+7. Extract fields across all pages.
+8. Consolidate values without losing their source context.
+
+Do not process only the first page.
+
+## 10.1 OCR PREPROCESSING
+
+Implement configurable preprocessing:
+
+- Orientation detection.
+- Rotation correction.
+- Grayscale conversion.
+- Contrast enhancement.
+- Thresholding.
+- Deskewing.
+- Resizing where beneficial.
+- Noise reduction where beneficial.
+
+Do not apply destructive preprocessing blindly.
+
+Retain the original image and the original OCR text.
+
+Record OCR confidence when available.
+
+Support Spanish and English.
+
+Default OCR languages:
+
+spa+eng
+
+If either language pack is missing:
+- Diagnose the missing language.
+- Inform the user.
+- Allow a configurable fallback.
+- Never silently claim the intended bilingual OCR was performed.
+
+Detect the Tesseract executable automatically when possible.
+
+Allow configuration of the executable path.
+
+---
+
+# 11. OCR TEXT NORMALIZATION
+
+Before field extraction, create a normalized matching representation of OCR text.
+
+Normalization must handle:
+
+- Uppercase/lowercase differences.
+- Accents.
+- Multiple spaces.
+- Line breaks.
+- OCR punctuation differences.
+- Common character recognition errors.
+- Hyphenation across lines.
+
+Preserve the original OCR text separately.
+
+Never replace the original source text with the normalized representation.
+
+The normalized text is for searching and pattern matching only.
+
+Use contextual matching.
+
+Do not extract unrelated numbers merely because they occur near a keyword.
+
+---
+
+# 12. OCR FIELD EXTRACTION — CIVIL NUM / CASO NUM
+
+Identify:
+
+- Civil Num
+- Civil Número
+- Civil No.
+- Caso Num
+- Caso Número
+- Caso No.
+
+Matching must be:
+- Case-insensitive.
+- Accent-insensitive.
+- Tolerant of reasonable punctuation variations.
+
+Examples:
+
+Civil Num: CM2011-003
+
+CASO NUM. CM2012-004
+
+Extract the value associated with the label.
+
+Output column:
+
+Civil Num
+
+If several identifiers exist:
+- Preserve all distinct identifiers.
+- Maintain order of appearance.
+- Do not discard values.
+- Remove only genuine duplicate OCR detections.
+
+Preserve the page and source sentence for each occurrence internally.
+
+---
+
+# 13. OCR FIELD EXTRACTION — TRIBUNAL
+
+Identify mentions of:
+
+Tribunal de
+
+Extract the municipality or town associated with the tribunal.
+
+Examples:
+
+Tribunal de Primera Instancia, Sala de Hatillo.
+
+Tribunal de Primera Instancia, Sala Superior de Arecibo.
+
+Tribunal de Primera Instancia de Mayagüez.
+
+Expected output:
+
+Hatillo
+Arecibo
+Mayagüez
+
+The extraction must distinguish the municipality from generic institutional terms such as:
+
+- Primera Instancia.
+- Sala Superior.
+- Sala Municipal.
+- Tribunal General.
+
+Use a recognized Puerto Rico municipality reference list to support identification.
+
+If several municipalities appear in different tribunal references, preserve every distinct municipality.
+
+If the location is uncertain, do not invent it.
+
+Preserve the original sentence for diagnostic review.
+
+Output column:
+
+Tribunal
+
+---
+
+# 14. OCR FIELD EXTRACTION — SOCIO
+
+Identify:
+
+- Socio.
+- El socio.
+- Número de socio.
+- Numero de socio.
+- Es el socio.
+- Identifica al socio.
+
+Examples:
+
+Es el socio 32832.
+
+El socio número 32832.
+
+Número de socio: 44120.
+
+Extract the associated identifier.
+
+Output column:
+
+Socio
+
+Preserve all distinct identifiers.
+
+Do not confuse:
+- Case numbers.
+- Account numbers.
+- Telephone numbers.
+- Monetary amounts.
+
+Use sentence-level contextual analysis.
+
+---
+
+# 15. OCR FIELD EXTRACTION — CUENTA
+
+Identify:
+
+- Cuenta.
+- Número de cuenta.
+- Numero de cuenta.
+- Cuenta número.
+- Su cuenta.
+- La cuenta.
+
+Examples:
+
+Cuenta con el número de cuenta 32832.
+
+La cuenta 32832 pertenece al socio.
+
+El número 32832 identifica su cuenta.
+
+Extract the associated account identifier.
+
+Output column:
+
+Cuenta
+
+Preserve all distinct account identifiers.
+
+Do not automatically classify every nearby number as an account number.
+
+Use contextual evidence.
+
+When the same number appears as both Socio and Cuenta, preserve both classifications only when supported by the original sentence or document context.
+
+---
+
+# 16. OCR FIELD EXTRACTION — PATRONO / DEPÓSITO DIRECTO
+
+Identify occurrences of:
+
+- Patrono.
+- Empleador.
+- Patronal.
+- Depósito directo.
+- Deposito directo.
+
+Extract the sentence containing the keyword and relevant following sentence(s).
+
+Example:
+
+"Recibe depósito directo en su cuenta, procedentes de A.A.A., los depósitos fluctúan entre las siguientes cantidades $433.06 y $924.43."
+
+Identify the relevant employer or payment source.
+
+The result must be based on actual contextual evidence.
+
+Do not assume that:
+- Every organization named in the document is the employer.
+- Every payment source is a patrono.
+- Every monetary amount is a payroll deposit.
+
+The Patrono field in RESULTADOS EXCEL must remain populated only from the source Excel A table.
+
+The OCR worksheet does not require an additional Patrono column unless explicitly included as an additional approved field in a future version.
+
+Preserve the extracted employer/deposit context internally and in diagnostic logs, without exposing unrelated personal information.
+
+---
+
+# 17. OCR FIELD EXTRACTION — MONETARY VALUES
+
+Identify every genuine occurrence of the dollar symbol:
+
+$
+
+Examples:
+
+$433.06
+$924.43
+$1,250.00
+$250
+
+Extract each distinct monetary amount independently.
+
+Preserve the order of appearance throughout the document.
+
+Do not confuse:
+- Case identifiers.
+- Account identifiers.
+- Telephone numbers.
+- Dates.
+- Other numeric references.
+
+Generate dynamic output columns.
+
+First monetary column:
+
+$Balance A
+
+Second monetary column:
+
+$Balance B
+
+Third monetary column:
+
+$Balance C
+
+Continue alphabetically as necessary, supporting additional columns beyond Z if required.
+
+Determine the maximum number of distinct monetary amounts among the OCR attachments in the current Monthly Report.
+
+Create the required columns consistently across RESULTADOS OCR.
+
+For each attachment:
+- Populate the monetary columns in order of appearance.
+- Leave unused monetary cells blank.
+- Preserve the original textual amount internally.
+- Convert valid values into numeric Excel cells when confidence is sufficient.
+- Apply currency formatting.
+
+Never fabricate a monetary value.
+
+Do not duplicate the same amount because OCR detected it through overlapping regions or repeated processing.
+
+If the same amount appears in different meaningful contexts, preserve it when it represents a genuinely separate occurrence.
+
+---
+
+# 18. MULTIPLE OCR VALUES — MANDATORY PRESERVATION RULE
+
+A single document may contain multiple:
+- Civil Num identifiers.
+- Caso Num identifiers.
+- Tribunal references.
+- Socio identifiers.
+- Cuenta identifiers.
+- Monetary values.
+
+All valid distinct values must be preserved.
+
+Do not retain only the first match.
+
+Do not discard subsequent matches.
+
+Do not select one value arbitrarily.
+
+For worksheet cells containing multiple values, use:
+
+VALUE 1; VALUE 2; VALUE 3
+
+Preserve the order of appearance.
+
+Remove genuine duplicate detections only.
+
+Internally, every extracted value must be represented as a structured occurrence containing:
+
+- Field type.
+- Extracted value.
+- Original sentence.
+- Page number.
+- Text position or occurrence order.
+- OCR confidence, when available.
+
+Maintain contextual relationships.
+
+Example:
+
+Sentence 1:
+"El socio 32832 mantiene la cuenta 12345."
+
+Sentence 2:
+"El socio 44120 mantiene la cuenta 99821."
+
+The extracted data must preserve the pairings:
+
+Socio:
+32832; 44120
+
+Cuenta:
+12345; 99821
+
+The internal extraction records must retain the original associations:
+
+32832 ↔ 12345
+44120 ↔ 99821
+
+Do not infer that all numbers appearing in the same document are related to each other.
+
+The worksheet may display multiple values in one cell, but the internal extraction representation must retain the contextual association of each occurrence.
+
+---
+
+# 19. RESULTADOS OCR — WORKSHEET STRUCTURE
+
+The worksheet name must be:
+
+RESULTADOS OCR
+
+The first three columns are mandatory:
+
+A
+B
+C
+
+All data cells in those columns must remain empty.
+
+Following the reserved columns, create:
+
+Civil Num
+Tribunal
+Socio
+Cuenta
+
+Then create dynamic monetary columns:
+
+$Balance A
+$Balance B
+$Balance C
+...
+$Balance N
+
+Finally include source metadata:
+
+DOMAIN
+RECEIVED DATE
+SENDER
+ATTACHMENT NAME
+
+RECEIVED DATE must be formatted MM/DD/YYYY.
+
+Every OCR record must retain the exact metadata from its originating Excel A row.
+
+Do not add an unrelated third worksheet.
+
+Do not merge different Monthly Reports.
+
+---
+
+# 20. OUTPUT WORKBOOK — GLOBAL RULES
+
+Each Monthly Report must generate exactly one workbook.
+
+Filename:
+
+YYYY-MM-RESULTADOS.xlsx
+
+Every workbook must contain exactly two worksheets:
+
+1. RESULTADOS EXCEL
+2. RESULTADOS OCR
+
+Do not create a third worksheet for:
+- Logs.
+- Configuration.
+- Summary.
+- OCR raw text.
+- Temporary information.
+
+These belong in external log files.
+
+## 20.1 EXCEL FORMATTING
+
+Apply professional workbook formatting.
+
+Requirements:
+
+- Bold column headers.
+- Readable font.
+- Appropriate column widths.
+- Frozen header row.
+- Auto filters.
+- Date format MM/DD/YYYY.
+- Currency formatting for monetary values.
+- Text wrapping for long descriptions.
+- Consistent vertical alignment.
+- Professional table styling.
+- Clear separation between source and extracted fields.
+
+Keep columns A, B, and C empty in all data rows.
+
+Do not change the required column names.
+
+Do not merge cells in a way that interferes with filtering or row-level data.
+
+## 20.2 EMPTY RESULT SETS
+
+If a Monthly Report contains no Excel attachments but contains OCR attachments, generate both worksheets.
+
+If it contains no OCR attachments but contains Excel attachments, generate both worksheets.
+
+If one extraction category has no valid records, preserve its headers and an empty data region.
+
+If both categories have no usable records, generate the workbook with the correct headers and document the situation in the external log.
+
+Never silently omit an entire output workbook for an otherwise valid Monthly Report.
+
+---
+
+# 21. DATA TRACEABILITY
+
+Every extracted record must retain:
+
+- Monthly Report filename.
+- Monthly Report full path.
+- Original Excel A row number.
+- DOMAIN.
+- RECEIVED DATE.
+- SENDER.
+- ATTACHMENT NAME.
+- SAVED FILE.
+- Attachment type.
+- Processing status.
+
+The required visible metadata columns are:
+
+DOMAIN
+RECEIVED DATE
+SENDER
+ATTACHMENT NAME
+
+Additional diagnostic information must be maintained in external logs.
+
+Preserve the exact relationship:
+
+MONTHLY REPORT
+    ↓
+EXCEL A ROW
+    ↓
+ATTACHMENT
+    ↓
+EXTRACTED RECORD
+    ↓
+OUTPUT WORKBOOK ROW
+
+One attachment referenced by multiple Excel A rows must be associated with each originating record independently.
+
+Do not deduplicate records across different source rows simply because they reference the same file.
+
+Any optimization that avoids reading the same physical attachment repeatedly must still produce the correct independent source associations.
+
+---
+
+# 22. PROCESSING SUPERVISOR
+
+Implement a central processing supervisor.
+
+Responsibilities:
+
+- Discover reports.
+- Apply the selected mode.
+- Sort reports.
+- Build independent report jobs.
+- Process each job sequentially.
+- Maintain progress.
+- Handle errors.
+- Support cancellation.
+- Generate final statistics.
+
+Each Monthly Report must be processed as an isolated unit.
+
+Recommended processing sequence:
+
+1. Validate report path.
+2. Open Excel A.
+3. Validate required headers.
+4. Read all source records.
+5. Resolve attachment paths.
+6. Classify attachments.
+7. Process ANEJO A documents.
+8. Process ANEJOS B.
+9. Consolidate extracted records.
+10. Build RESULTADOS EXCEL.
+11. Build RESULTADOS OCR.
+12. Validate workbook.
+13. Save temporary workbook.
+14. Perform safe replacement.
+15. Record final report status.
+16. Continue to next report.
+
+Use sequential processing by default.
+
+Avoid concurrent Excel COM sessions or simultaneous OCR operations that could exhaust system resources.
+
+The application must not depend on Microsoft Excel being installed for standard .xlsx processing.
+
+---
+
+# 23. GUI — CUSTOMTKINTER
+
+The application must have a fully functional graphical interface.
+
+Use CustomTkinter.
+
+Follow GASPAR OS Visual Identity Standard.
+
+## 23.1 VISUAL STANDARD
+
+Typography:
+
+- TITLE: Segoe UI 11 Bold.
+- SECTION: Segoe UI 12 Bold.
+- BODY: Segoe UI 11.
+- SMALL: Segoe UI 10.
+- BUTTON: Segoe UI 13 Bold.
+- MENU: Segoe UI 9.
+
+Visible application text must be uppercase.
+
+Primary colors:
+
+- #245A81
+- #193F5C
+
+Use explicit light/dark color definitions.
+
+Do not rely exclusively on default CTk blue colors.
+
+Support:
+
+- LIGHT
+- DARK
+- SYSTEM
+
+Persist the selected appearance mode.
+
+The application must have:
+- Compact header.
+- Clear application identity.
+- Rounded panels.
+- Consistent spacing.
+- Organized controls.
+- Readable status indicators.
+- Professional layout.
+
+## 23.2 MAIN WINDOW
+
+Application title:
+
+GASPAR OS | MONTHLY ATTACHMENT REPORT CONSOLIDATOR
+
+Header:
+- Application title.
+- Version.
+- Appearance selector.
+
+ROOT FOLDER panel:
+- Selected folder path.
+- BROWSE FOLDER button.
+- SCAN FOLDER button.
+
+PROCESSING MODE panel:
+
+- PROCESAR TODOS.
+- SOLO MES MÁS RECIENTE.
+
+Default selection:
+
+PROCESAR TODOS.
+
+DISCOVERED REPORTS panel:
+
+Display:
+- Monthly Report filename.
+- Reporting period.
+- Directory.
+- Eligibility.
+- Processing status.
+
+EXECUTION panel:
+
+Buttons:
+
+- START PROCESSING.
+- STOP PROCESSING.
+- OPEN ROOT FOLDER.
+- OPEN OUTPUT FOLDER.
+
+PROGRESS panel:
+
+Display:
+- Total reports.
+- Completed reports.
+- Failed reports.
+- Current report.
+- Current attachment.
+- Current operation.
+- Overall percentage.
+
+ACTIVITY panel:
+
+Provide a live, scrollable log view.
+
+Display:
+- Timestamp.
+- Severity.
+- Current operation.
+- Report.
+- Attachment.
+- Result.
+
+FINAL SUMMARY panel:
+
+Display:
+- Total discovered reports.
+- Eligible reports.
+- Reports processed.
+- Reports failed.
+- Excel attachments.
+- OCR attachments.
+- Missing attachments.
+- Unsupported attachments.
+- OCR failures.
+- Extracted Excel rows.
+- Extracted OCR records.
+- Generated workbooks.
+
+## 23.3 GUI CONTROL FUNCTIONALITY
+
+Every button must perform a real operation.
+
+BROWSE FOLDER:
+- Opens the native Windows directory selector.
+- Updates the selected root folder.
+
+SCAN FOLDER:
+- Performs actual recursive discovery.
+- Validates filenames.
+- Calculates eligible reports.
+- Applies selected processing mode.
+- Updates the report list.
+
+START PROCESSING:
+- Starts the actual processing engine.
+- Validates configuration.
+- Prevents duplicate concurrent executions.
+- Updates progress in real time.
+
+STOP PROCESSING:
+- Requests safe cancellation.
+- Stops starting new attachment jobs.
+- Allows an active operation to finish safely where possible.
+- Preserves any completed output.
+- Does not corrupt the current workbook.
+- Updates the status to CANCELLED or STOPPED.
+
+OPEN ROOT FOLDER:
+- Opens the selected directory in Windows Explorer.
+
+OPEN OUTPUT FOLDER:
+- Opens the directory of the currently selected report's result.
+- If no report is selected, use a clearly documented fallback, such as the root directory.
+
+APPEARANCE:
+- Changes the actual interface appearance.
+- Persists the selected mode.
+
+Do not use placeholder callbacks.
+
+---
+
+# 24. GUI THREADING AND RESPONSIVENESS
+
+Never execute long-running discovery, Excel reading, PDF rendering, or OCR operations directly on the GUI thread.
+
+Use:
+- threading.Thread.
+- queue.Queue.
+- Safe event communication.
+- Tkinter after() for GUI updates.
+
+Only the main GUI thread may modify widgets.
+
+The background processing engine must communicate through structured events.
+
+Example events:
+
+- DISCOVERY_STARTED
+- REPORT_FOUND
+- DISCOVERY_COMPLETED
+- REPORT_STARTED
+- ATTACHMENT_STARTED
+- ATTACHMENT_COMPLETED
+- OCR_STARTED
+- OCR_COMPLETED
+- OUTPUT_VALIDATED
+- OUTPUT_SAVED
+- REPORT_COMPLETED
+- REPORT_FAILED
+- PROCESSING_CANCELLED
+- PROCESSING_COMPLETED
+
+Do not use arbitrary sleeps to simulate progress.
+
+Progress must represent actual work performed.
+
+Ensure that exceptions from background workers are communicated to the GUI.
+
+The window must remain responsive throughout execution.
+
+---
+
+# 25. ERROR HANDLING
+
+Implement robust error isolation.
+
+Possible errors:
+
+- Invalid root directory.
+- No Monthly Reports found.
+- Invalid filename.
+- Future-dated report.
+- Missing required Excel A column.
+- Corrupted Monthly Report.
+- Corrupted attachment.
+- Missing attachment.
+- Unsupported attachment type.
+- Protected Excel workbook.
+- Invalid Excel worksheet.
+- Missing A2 value.
+- Missing row 3 headers.
+- PDF rendering failure.
+- Image loading failure.
+- Tesseract unavailable.
+- Missing Spanish language data.
+- OCR low confidence.
+- Output workbook locked.
+- Output replacement failure.
+- Insufficient permissions.
+- Disk space problems.
+- Unexpected application errors.
+
+Rules:
+
+1. A recoverable attachment error must not stop the report.
+2. A recoverable report error must not stop the overall queue.
+3. A fatal application error must be reported clearly.
+4. Do not silently discard records.
+5. Do not fabricate extracted values.
+6. Preserve the previous valid output when regeneration fails.
+7. Record the exact stage where a failure occurred.
+
+Provide useful error messages rather than raw tracebacks in the main interface.
+
+Retain detailed technical tracebacks in the diagnostic log.
+
+---
+
+# 26. LOGGING ENGINE
+
+Create an external LOGS directory under the application data directory or selected root according to a documented configuration.
+
+Use Python logging.
+
+Recommended logs:
+
+- application.log
+- processing_YYYY-MM.log
+- errors.log
+
+Every log entry should identify:
+
+- Timestamp.
+- Application name.
+- Version.
+- Report.
+- Attachment.
+- Processing stage.
+- Severity.
+- Message.
+
+Do not log Social Security numbers or other excluded sensitive source values.
+
+Record:
+- Reports discovered.
+- Reports skipped.
+- Reports processed.
+- Attachments found.
+- Attachments missing.
+- Excel rows extracted.
+- OCR documents processed.
+- OCR failures.
+- Output paths.
+- Replacement failures.
+- Cancellation status.
+
+---
+
+# 27. FINAL PROCESSING SUMMARY
+
+At the end of the execution, generate a summary in the GUI and logs.
+
+Example:
+
+GASPAR OS — PROCESSING SUMMARY
+
+MODE: PROCESAR TODOS
+
+REPORTS DISCOVERED: 12
+ELIGIBLE REPORTS: 10
+REPORTS COMPLETED: 9
+REPORTS FAILED: 1
+
+EXCEL ATTACHMENTS FOUND: 85
+OCR ATTACHMENTS FOUND: 47
+
+MISSING ATTACHMENTS: 3
+UNSUPPORTED ATTACHMENTS: 2
+OCR FAILURES: 4
+
+EXCEL ROWS EXTRACTED: 325
+OCR RECORDS EXTRACTED: 44
+
+OUTPUT WORKBOOKS GENERATED: 9
+
+FAILED REPORTS:
+- 2026-07_MONTHLY_ATTACHMENT_REPORT.xlsx
+
+The example is illustrative, not hardcoded.
+
+Statistics must come from actual processing results.
+
+---
+
+# 28. DEPENDENCIES AND WINDOWS INSTALLATION
+
+Required Python packages:
+
+customtkinter
+openpyxl
+pytesseract
+Pillow
+PyMuPDF
+python-dateutil
+
+Use Python standard library where possible for the remaining functionality.
+
+Create:
+
+requirements.txt
+
+Create:
+
+install.ps1
+
+The installation procedure must:
+
+1. Verify Python availability.
+2. Verify Python version.
+3. Create or use a virtual environment where appropriate.
+4. Install required dependencies.
+5. Verify package imports.
+6. Detect Tesseract OCR.
+7. Provide installation guidance if Tesseract is missing.
+8. Verify Spanish and English language packs.
+9. Explain how to launch the application.
+
+Do not require unnecessary administrative privileges.
+
+Avoid unsigned executables and unnecessary external installers.
+
+The application must detect missing dependencies and display actionable diagnostics.
+
+Do not crash with an obscure import error when a required dependency is missing.
+
+---
+
+# 29. TESSERACT CONFIGURATION
+
+The application must support:
+
+- Automatic executable discovery.
+- Explicit executable path.
+- Spanish language.
+- English language.
+- Configurable OCR page segmentation mode.
+- Configurable preprocessing.
+- Confidence tracking.
+
+Suggested default language:
+
+spa+eng
+
+Do not hardcode a machine-specific Tesseract path.
+
+Provide a configuration option in the application or configuration file.
+
+If OCR is unavailable, do not fabricate an OCR result.
+
+Record the failed document and preserve its source metadata in the execution diagnostics.
+
+---
+
+# 30. CONFIGURATION MANAGEMENT
+
+Create a JSON configuration file.
+
+Suggested settings:
+
+- last_root_folder
+- processing_mode
+- appearance_mode
+- tesseract_path
+- ocr_languages
+- ocr_psm
+- ocr_preprocessing
+- minimum_ocr_confidence
+- output_backup_enabled
+- output_replacement_enabled
+- log_level
+- date_format
+- date_locale
+- municipality_reference_source
+
+Use sensible defaults.
+
+The application must work with default settings without requiring manual JSON editing.
+
+Validate configuration values on startup.
+
+Recover gracefully from missing or malformed configuration files.
+
+Do not overwrite user settings unnecessarily.
+
+---
+
+# 31. PERFORMANCE AND RESOURCE MANAGEMENT
+
+The program must be designed for Windows desktop hardware with limited resources.
+
+Avoid:
+- Loading all PDFs into memory simultaneously.
+- Loading every image in the root folder.
+- Opening unnecessary Excel workbooks.
+- Keeping file handles open.
+- Retaining unnecessary image buffers.
+- Repeatedly OCR-processing the same page.
+- Uncontrolled concurrent processing.
+
+Process one Monthly Report at a time.
+
+Process one attachment at a time by default.
+
+Close resources immediately after use.
+
+Use context managers wherever supported.
+
+For large PDFs, process and release pages incrementally.
+
+For large Excel files, avoid unnecessary duplicate workbook loads.
+
+Provide progress updates at report, attachment, and OCR page levels.
+
+---
+
+# 32. TESTING AND QUALITY ASSURANCE
+
+Implement automated tests using unittest or pytest.
+
+Create synthetic fixtures to avoid exposing real personal information.
+
+Test:
+
+## DISCOVERY
+
+- Recursive discovery.
+- Exact filename matching.
+- Invalid filename rejection.
+- Invalid month rejection.
+- Future report exclusion.
+- Current month eligibility.
+- Descending chronology.
+- Same-month multiple reports.
+- Duplicate path prevention.
+
+## OUTPUT PATHS
+
+- Sibling directory.
+- Correct YYYY-MM-RESULTADOS.xlsx naming.
+- Separate outputs for same-month reports in different folders.
+- No shared output workbook.
+
+## EXCEL A
+
+- Header identification.
+- Missing required headers.
+- Date conversion.
+- Sender extraction.
+- Domain extraction.
+- Attachment metadata.
+- Saved file resolution.
+
+## ANEJO A
+
+- A2 control extraction.
+- Row 3 header extraction.
+- Row 4 data extraction.
+- Multiple data rows.
+- Multiple worksheets.
+- Additional source columns.
+- Excluded columns.
+- Reserved columns A/B/C.
+- Empty tables.
+- Missing attachments.
+
+## OCR
+
+- PDF rendering.
+- Multipage PDF.
+- JPG processing.
+- JPEG processing.
+- PNG processing.
+- Spanish accents.
+- Civil Num.
+- Caso Num.
+- Tribunal municipality.
+- Socio.
+- Cuenta.
+- Patrono/deposit context.
+- Multiple monetary values.
+- Dynamic monetary columns.
+- Multiple identifiers.
+- Duplicate OCR detection.
+- Contextual relationship preservation.
+- Low confidence.
+- Missing language packs.
+
+## WORKBOOK BUILDER
+
+- Exactly two worksheets.
+- Correct worksheet names.
+- Correct headers.
+- A/B/C empty data cells.
+- Correct date formatting.
+- Numeric monetary cells.
+- Source metadata.
+- No excluded columns.
+- Existing output protection.
+- Atomic replacement.
+
+## GUI
+
+- Startup.
+- Folder selector.
+- Discovery.
+- Processing mode selection.
+- Start.
+- Stop.
+- Appearance selection.
+- Live progress.
+- Error display.
+- Final summary.
+- GUI responsiveness.
+
+## RECOVERY
+
+- Missing attachments.
+- Corrupted documents.
+- Output file locked.
+- Disk errors.
+- Report-level failure isolation.
+- Safe cancellation.
+
+Never claim tests passed unless they were actually executed.
+
+---
+
+# 33. ACCEPTANCE CRITERIA
+
+The application is considered complete only if ALL of the following are satisfied:
+
+[ ] Complete Python application delivered.
+
+[ ] CustomTkinter GUI fully operational.
+
+[ ] User can select a root directory.
+
+[ ] Recursive discovery works at arbitrary folder depth.
+
+[ ] Exact Monthly Report naming convention is validated.
+
+[ ] Future months are excluded.
+
+[ ] PROCESAR TODOS is the default mode.
+
+[ ] SOLO MES MÁS RECIENTE works.
+
+[ ] Reports are processed newest to oldest.
+
+[ ] Multiple reports with the same period are handled independently.
+
+[ ] No records are mixed across reports.
+
+[ ] Every output is a sibling of its source report.
+
+[ ] Output naming is YYYY-MM-RESULTADOS.xlsx.
+
+[ ] Excel A metadata is correctly extracted.
+
+[ ] ANEJO A A2 is extracted.
+
+[ ] ANEJO A row 3 headers are identified.
+
+[ ] ANEJO A data begins at row 4.
+
+[ ] Excluded columns never appear in output.
+
+[ ] Reserved columns A/B/C contain headers only.
+
+[ ] PDF OCR processes all pages.
+
+[ ] JPG, JPEG, and PNG OCR works.
+
+[ ] Civil Num and Caso Num are recognized.
+
+[ ] Tribunal municipality is identified.
+
+[ ] Socio is extracted.
+
+[ ] Cuenta is extracted.
+
+[ ] Patrono/deposit context is recognized.
+
+[ ] All monetary amounts are preserved.
+
+[ ] Multiple identifiers are retained.
+
+[ ] Contextual associations are preserved.
+
+[ ] Both worksheets contain the correct metadata.
+
+[ ] Each workbook has exactly two worksheets.
+
+[ ] Output replacement is safe.
+
+[ ] The GUI remains responsive.
+
+[ ] Cancellation is safe.
+
+[ ] Errors are isolated.
+
+[ ] Final statistics are accurate.
+
+[ ] Installation instructions are complete.
+
+[ ] No required code is missing.
+
+---
+
+# 34. FINAL DELIVERY ASSURANCE
+
+Before delivery, perform the following verification stages.
+
+## STAGE 1 — STATIC VALIDATION
+
+- Compile the complete Python script.
+- Validate imports.
+- Validate syntax.
+- Validate references.
+- Validate configuration loading.
+- Validate event callbacks.
+- Validate file handling.
+- Validate all required functions.
+
+## STAGE 2 — API COMPATIBILITY
+
+Check the actual installed versions of:
+
+- Python.
+- CustomTkinter.
+- openpyxl.
+- pytesseract.
+- Pillow.
+- PyMuPDF.
+
+Verify the APIs used by the application against those installed versions.
+
+## STAGE 3 — FUNCTIONAL TESTING
+
+Where the environment permits:
+
+- Launch the GUI.
+- Test directory selection.
+- Test recursive discovery.
+- Test chronological ordering.
+- Process synthetic Excel attachments.
+- Process synthetic PDF documents.
+- Process synthetic images.
+- Validate both output worksheets.
+- Test multiple reports.
+- Test error isolation.
+- Test output replacement.
+
+## STAGE 4 — RUNTIME VALIDATION
+
+Validate application startup and execution.
+
+If the actual Windows/Tesseract environment is unavailable, explicitly identify those tests as pending.
+
+Do not claim Windows runtime verification if it was not performed.
+
+## STAGE 5 — DELIVERY ASSURANCE
+
+Deliver:
+
+1. Complete Python script.
+2. requirements.txt.
+3. install.ps1.
+4. README.md.
+5. Configuration file if required.
+6. Automated test files.
+7. Test results.
+8. Installation instructions.
+9. Execution instructions.
+10. Known limitations.
+
+All source files must be complete.
+
+Do not leave placeholders.
+
+Do not require the user to reconstruct missing components.
+
+---
+
+# 35. FINAL INSTRUCTION TO THE DEVELOPMENT AGENT
+
+BUILD THE ACTUAL APPLICATION.
+
+Do not respond with another architecture proposal.
+
+Do not merely explain how the user could build it.
+
+Do not deliver a GUI mockup.
+
+Do not deliver isolated extraction functions.
+
+Do not substitute simulated OCR for actual Tesseract processing.
+
+Do not omit the Monthly Report discovery engine.
+
+Do not omit safe output generation.
+
+Do not omit source traceability.
+
+Do not omit error handling.
+
+Do not omit the final workbook validation.
+
+The deliverable must be a complete, executable Python desktop application with a functional CustomTkinter GUI.
+
+**PRIORITY ORDER:**
+
+1. Data integrity.
+2. Correct source association.
+3. Extraction accuracy.
+4. Safe processing and recovery.
+5. OCR reliability.
+6. Complete GUI functionality.
+7. Performance.
+8. Visual presentation.
+
+The final product must be reliable enough to process real monthly document collections without mixing records, silently losing information, or destroying existing results.
+
+**FINAL DELIVERABLE:**
+
+GASPAR_MONTHLY_ATTACHMENT_CONSOLIDATOR.py
+
+**AUTHOR:** Hamilton R. Betancourt  
+**AGENT:** ChatGPT OpenAI  
+**PROJECT:** GASPAR OS  
+**STATUS TARGET:** PRODUCTION READY

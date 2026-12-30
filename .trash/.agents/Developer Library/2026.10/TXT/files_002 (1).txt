@@ -1,0 +1,71 @@
+: 100%;
+  padding: 7px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.gaspar-settings-toggle:hover {
+  background: var(--background-modifier-hover);
+}
+
+.gaspar-settings-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gaspar-settings-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.gaspar-settings-label {
+  font-size: 0.9em;
+}
+
+.gaspar-settings-editor {
+  margin-top: 8px;
+}
+
+.gaspar-settings-editor h3 {
+  margin-bottom: 6px;
+}
+
+.gaspar-settings-description {
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+/* === SCRIPT EDITOR ROWS === */
+.gaspar-settings-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gaspar-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gaspar-script-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.gaspar-remove-button {
+  flex: 0 0 30px;
+  padding: 2px;
+}
+
+.gaspar-add-button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+================================================================================

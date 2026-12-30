@@ -1,0 +1,47 @@
+LIBRARY ORGANIZER — EXECUTION AUDIT
+Date: 2026-12-07
+Scope: Recursive ChatGPT Library inventory, program-family identification, and safe grouping.
+
+INVENTORY
+- Recursive listing completed across 6 pages.
+- Files: 502
+- Folders: 51
+- Loose files at Library root: 0
+- Extension counts:
+  TXT 112; PY 151; PNG 88; MD 49; ZIP 37; XLSX 13; PDF 12; PYW 12; BAS 8; JSON 7; HTML 2; WEBP 2; CSV 2; PS1 2; DOCX 2; MHT 1; JS 1; TOML 1.
+- Counts are files by current basename extension; they are not unique program counts.
+
+CHANGES CONFIRMED BY LIBRARY
+1) Moved 7 Outlook-related Python files into /Programs/Outlook Classic Downloaders:
+   - OUTLOOK_URL_PDF_DOWNLOADER.py
+   - outlook_coml_html_downloader.py
+   - Outlook_ContactGroup_Manager.py
+   - OUTLOOK_URL_PDF_DOWNLOADER_v1.0.3(1).pyw
+   - OUTLOOK_URL_PDF_DOWNLOADER_v1.0.3.pyw
+   - OUTLOOK_URL_PDF_DOWNLOADER(1).pyw
+   - OUTLOOK_URL_PDF_DOWNLOADER.pyw
+2) Moved GASPAR_MONTHLY_ATTACHMENT_CONSOLIDATOR_v1.0.3.py into /Programs/GASPAR Monthly Attachment Consolidator.
+3) Moved GASPAR_OCR_FORENSIC_EXTRACTOR.pyw into /Programs/GASPAR OCR Forensic Extractor.
+4) Moved Notificaciones_input_script_HEADER_AWARE.py, Notificaciones_input_script.py, and Notificaciones_Maestro_Renamer.py into /Programs/OCR Rename Notificaciones.
+5) Created /Programs/C-ROOT Master and moved 13 related launcher revisions there: master.py, master(2).py, master(4).py, master_v2.py through master_v9.py, master_MASTER_COMPATIBLE.py, master_ponchador_integrated.py. The C-ROOT MASTER headers and shared launcher architecture were inspected in representative versions.
+6) Created /Programs/GASPAR PDF Image Merger and moved gaspar-pdf-image-merger.py and gaspar-pdf-image-merger.PYW.
+
+TOTAL
+- 27 file moves confirmed (7 + 1 + 1 + 3 + 13 + 2).
+- 2 folders created.
+- 0 files deleted.
+- 0 files overwritten.
+- Original filenames and extensions preserved.
+
+PENDING / NOT MOVED
+- /PY and /PYW still contain scripts requiring content-level attribution. Examples include file-vlookup versions, batch_sanitizer, RUA tools, ponchador variants, OCR_SCANNER_PARTE_DEMANDANTE, Nitro rename utilities, DATABANK variants, and other generic masters.
+- C-ROOT launcher files were grouped as a version family; the historical source directory tree and all referenced runtime dependencies were not reconstructed because their full package correspondence was not established.
+- No ZIP archives were extracted or duplicated.
+- No duplicate files were deleted. Same-size/version-suffixed files remain candidates only; no byte-level hash comparison was performed.
+- Generic chart images were not renamed because their semantic association was not established in this run.
+
+VALIDATION
+- All 27 move operations returned status=succeeded and exact destination paths.
+- Final recursive listing completed with no warnings.
+- Final inventory: 502 files, 51 folders, 0 loose root files.
+- No Python import/runtime tests were run; organization is not a claim of executable validation.

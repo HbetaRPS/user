@@ -1,0 +1,62 @@
+PRIMERO
+
+
+DEBES PREPARAR EL MERGE
+
+
+
+----- 
+
+
+MERGE LISTO ? 
+
+PARA EL MERGE LISTO NECESITABAS EXTRAER EL TXT DE DIRECCION ES SKIP (YA ESO NO ES NECESARIO U URGENTE)  
+
+---- 
+
+
+CON EL MERGE LISTO Y LOS BALANCES ACTUALIZADOS 
+
+-- CREA EL WORD DE TU RANGE 
+REVISA QUE LAS FIRMAS NO SE CORRAN Y QUE EL PARRAFO SE CORTE ENTRE LAS HOJAS
+----- 
+
+IMPRIME EN FILE -> EXPORT TO PDF -> PARA QUE EL ARCHIVO MANTENGA LOS BOOKMARKS DE LOS HEADERS (QUE SON LOS CASO ID)
+con nitro pdf puedes hacer el split segun los bookmarks
+
+ya tienes las mociones listas y separadas
+
+exporta las portadas con favor devolver copia en el merge de portadas, usando el mismo range, recuerda que puedes eliminar todas las segundas hojas con el Macro de vba editor en word - es importante que lo hagas asi, porque nuevamente vas a File -> export, y exportas con los bookmarks por caso id
+
+los divides nuevamente con el split de nitro pdf
+-- 
+
+Ya tienes mociones y portadas
+
+Ahora necesitas usar el find my files (encuentra mi orden)
+
+
+Copia y pega tu range de el merge en el EO, y vas a marcar x en PORTADAS, GESTIONES, SKIP, DTRH, PACER, NUM
+
+El siguiente paso se va a modificar para que sea automatic, pero este es el proceso actual
+
+Primero debes marcar solamente skip pacer y dtrh, estos los vas a exporter en un TEMP folder llamado Sanitize
+
+En ese temp folder as exportas y luego utilizas el powershell python script - sanitize, que te permite eliminar cualquier rastro de los primeros 5 num de SSN- Esto es bien importante. 
+
+Tendras un nuevo sub folder llamado SANITIZE con los resultados
+
+Ya puedes marcar el resto en find my files
+
+Ahora en find my files vas a buscar en 4 folders, SANITIZE, portadas, mociones, y Anejos Notas
+
+
+los resultados van en un tempo folder FDP-xxx
+
+estos los vas a unir en nitro pdf combine files, debes agarrarlos todos desde el archive #1 o se te salen de orden.
+
+En nitro pf haces combine y ya puedes imprimir la factoria. 
+
+
+
+Recuerda el codigo

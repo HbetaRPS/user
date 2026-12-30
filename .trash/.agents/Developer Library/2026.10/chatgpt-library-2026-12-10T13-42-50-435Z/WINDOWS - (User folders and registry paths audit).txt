@@ -1,0 +1,362 @@
+Windows PowerShell
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+PS C:\Users\Hamilton Betancourt> $docs = [Environment]::GetFolderPath('MyDocuments')
+PS C:\Users\Hamilton Betancourt> $desktop = [Environment]::GetFolderPath('Desktop')
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> [PSCustomObject]@{
+>>     DocumentsActivo = $docs
+>>     DesktopActivo   = $desktop
+>> } | Format-List
+
+
+DocumentsActivo : C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\OneDrive - ROOT ARCHIVE\.bak
+                  9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL COMPUTER\Documents
+DesktopActivo   : C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\Desktop
+
+
+
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> "`n--- Registro de ubicaciones de Windows ---"
+
+--- Registro de ubicaciones de Windows ---
+PS C:\Users\Hamilton Betancourt> Get-ItemProperty `
+>>   'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' |
+>>   Select-Object Personal, Desktop, '{754AC886-DF64-4CBA-86B5-F7FBF4FBCEF5}' |
+>>   Format-List
+
+
+Personal                               : C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\OneDrive - ROOT
+                                         ARCHIVE\.bak 9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL
+                                         COMPUTER\Documents
+Desktop                                : C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\Desktop
+{754AC886-DF64-4CBA-86B5-F7FBF4FBCEF5} :
+
+
+
+PS C:\Users\Hamilton Betancourt> $reg = Get-ItemProperty `
+>>   'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> "PERSONAL (Documents):"
+PERSONAL (Documents):
+PS C:\Users\Hamilton Betancourt> $reg.Personal
+C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\OneDrive - ROOT ARCHIVE\.bak 9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL COMPUTER\Documents
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> "DESKTOP:"
+DESKTOP:
+PS C:\Users\Hamilton Betancourt> $reg.Desktop
+C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\Desktop
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> "`n--- Rutas de OneDrive ---"
+
+--- Rutas de OneDrive ---
+PS C:\Users\Hamilton Betancourt> Get-ChildItem Env:OneDrive* | Format-Table Name, Value -AutoSize
+
+Name               Value
+----               -----
+OneDrive           C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals
+OneDriveCommercial C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals
+
+
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> "`n--- Comprobar si existe la carpeta Documents alternativa ---"
+
+--- Comprobar si existe la carpeta Documents alternativa ---
+PS C:\Users\Hamilton Betancourt> Test-Path 'C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\Documents'
+False
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> $candidates = @(
+>>     'C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\Documents',
+>>     'C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\Desktop',
+>>     'C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\OneDrive - ROOT ARCHIVE\.bak 9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL COMPUTER\Documents'
+>> )
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> foreach ($p in $candidates) {
+>>     [PSCustomObject]@{
+>>         Exists = Test-Path -LiteralPath $p
+>>         Path   = $p
+>>         Items  = if (Test-Path -LiteralPath $p) {
+>>             @(Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue).Count
+>>         } else {
+>>             $null
+>>         }
+>>     }
+>> } | Format-Table -AutoSize
+At line:11 char:3
++ } | Format-Table -AutoSize
++   ~
+An empty pipe element is not allowed.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : EmptyPipeElement
+
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> $profile = $env:USERPROFILE
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> $paths = @(
+>>     "$profile\Documents",
+>>     "$profile\OneDrive - Rush Paralegals\Documents",
+>>     "$profile\OneDrive - Rush Paralegals\OneDrive - ROOT ARCHIVE\.bak 9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL COMPUTER\Documents"
+>> )
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> foreach ($p in $paths) {
+>>     Write-Host "`nRUTA: $p"
+>>     if (Test-Path -LiteralPath $p) {
+>>         Get-Item -LiteralPath $p |
+>>             Select-Object FullName, Attributes
+>>         Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue |
+>>             Select-Object -First 12 Name, Mode
+>>     } else {
+>>         Write-Host "NO EXISTE"
+>>     }
+>> }
+
+RUTA: C:\Users\Hamilton Betancourt\Documents
+
+
+RUTA: C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\Documents
+NO EXISTE
+
+RUTA: C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\OneDrive - ROOT ARCHIVE\.bak 9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL COMPUTER\Documents
+FullName
+--------
+C:\Users\Hamilton Betancourt\Documents
+
+
+
+
+C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\OneDrive - ROOT ARCHIVE\.bak 9-14-2026\9-3-2026\Personal One...
+
+
+
+
+
+
+
+
+
+
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> $paths = @(
+>>     "$env:USERPROFILE\Documents",
+>>     "$env:OneDrive\Desktop",
+>>     "$env:OneDrive\OneDrive - ROOT ARCHIVE\.bak 9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL COMPUTER\Documents"
+>> )
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> foreach ($p in $paths) {
+>>     Write-Host "`n===== $p ====="
+>>
+>>     if (Test-Path -LiteralPath $p) {
+>>         $items = @(Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue)
+>>
+>>         Write-Host "Existe. Elementos inmediatos: $($items.Count)"
+>>
+>>         $items | Select-Object -First 15 @{
+>>             Name = 'Tipo'
+>>             Expression = { if ($_.PSIsContainer) { 'Carpeta' } else { 'Archivo' } }
+>>         }, Name
+>>     } else {
+>>         Write-Host "NO EXISTE"
+>>     }
+>> }
+
+===== C:\Users\Hamilton Betancourt\Documents =====
+Existe. Elementos inmediatos: 4
+
+
+===== C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\Desktop =====
+Existe. Elementos inmediatos: 33
+
+===== C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\OneDrive - ROOT ARCHIVE\.bak 9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL COMPUTER\Documents =====
+Existe. Elementos inmediatos: 8
+Tipo    Name
+----    ----
+Carpeta My Music
+Carpeta My Pictures
+Carpeta My Videos
+Carpeta Rush Paralegals - Rush Collections
+Carpeta COOPERATIVAS
+Carpeta Gasparin 2
+Carpeta HIDE
+Archivo C- Downloads - Shortcut L.lnk
+Archivo C- Downloads - Shortcut R.lnk
+Archivo Databank - Shortcut.lnk
+Archivo desktop.ini
+Archivo FIRMAS LCDS. VALLE Y RC; LEGAL STUDIO.docx
+Archivo Gaspar - Shortcut (3).lnk
+Archivo Gaspar - Shortcut.lnk
+Archivo Gasparin 2 - Shortcut.lnk
+Archivo Gaspar_launcher.py.lnk
+Archivo Investigador ROBOCOOP - Shortcut (2).lnk
+Archivo Investigador ROBOCOOP - Shortcut.lnk
+Archivo Licenciado Mailman - Shortcut (2).lnk
+Carpeta Copilot
+Carpeta Custom Office Templates
+Carpeta hbetancourt@rushparalegals
+Carpeta My Data Sources
+Carpeta Rush Paralegals - Rush Collections
+Carpeta Sound Recordings
+Carpeta WindowsPowerShell
+Archivo desktop.ini
+
+
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> $paths = @(
+>>     "$env:USERPROFILE\Documents",
+>>     "$env:OneDrive\OneDrive - ROOT ARCHIVE\.bak 9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL COMPUTER\Documents"
+>> )
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> foreach ($p in $paths) {
+>>     Write-Host "`n===== $p ====="
+>>
+>>     if (Test-Path -LiteralPath $p) {
+>>         Get-Item -LiteralPath $p |
+>>             Format-List FullName, Attributes, LinkType, Target
+>>
+>>         Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue |
+>>             Select-Object Mode, Name, Length
+>>     }
+>> }
+
+===== C:\Users\Hamilton Betancourt\Documents =====
+
+
+FullName   : C:\Users\Hamilton Betancourt\Documents
+Attributes : Directory
+LinkType   :
+Target     : {}
+
+
+
+
+
+===== C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\OneDrive - ROOT ARCHIVE\.bak 9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL COMPUTER\Documents =====
+Mode   Name                               Length
+----   ----                               ------
+d--hsl My Music
+d--hsl My Pictures
+d--hsl My Videos
+d----- Rush Paralegals - Rush Collections
+
+
+
+
+FullName   : C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\OneDrive - ROOT ARCHIVE\.bak
+             9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL COMPUTER\Documents
+Attributes : 1049617
+LinkType   :
+Target     : {}
+
+
+
+
+Mode   Name                               Length
+----   ----                               ------
+dar--l Copilot
+dar--l Custom Office Templates
+dar--l hbetancourt@rushparalegals
+dar--l My Data Sources
+dar--l Rush Paralegals - Rush Collections
+dar--l Sound Recordings
+dar--l WindowsPowerShell
+-a-hs- desktop.ini                        418
+
+
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> $local = "$env:USERPROFILE\Documents"
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> Write-Host "`n===== DOCUMENTS LOCAL ====="
+
+===== DOCUMENTS LOCAL =====
+PS C:\Users\Hamilton Betancourt> Get-ChildItem -LiteralPath $local -Force |
+>>     Select-Object Name, Mode, Length, LastWriteTime |
+>>     Format-Table -AutoSize
+
+Name                               Mode   Length LastWriteTime
+----                               ----   ------ -------------
+My Music                           d--hsl        2/27/2026 8:40:44 AM
+My Pictures                        d--hsl        2/27/2026 8:40:44 AM
+My Videos                          d--hsl        2/27/2026 8:40:44 AM
+Rush Paralegals - Rush Collections d-----        10/13/2026 8:56:04 AM
+
+
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> Write-Host "`n===== DOCUMENTS ACTIVO: SUBCARPETAS Y ARCHIVOS ====="
+
+===== DOCUMENTS ACTIVO: SUBCARPETAS Y ARCHIVOS =====
+PS C:\Users\Hamilton Betancourt> $active = [Environment]::GetFolderPath('MyDocuments')
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> Get-ChildItem -LiteralPath $active -Force -ErrorAction SilentlyContinue |
+>>     Select-Object Name, Mode, Length, LastWriteTime |
+>>     Format-Table -AutoSize
+
+Name                               Mode   Length LastWriteTime
+----                               ----   ------ -------------
+Copilot                            dar--l        9/8/2026 10:51:34 AM
+Custom Office Templates            dar--l        9/8/2026 2:08:39 PM
+hbetancourt@rushparalegals         dar--l        10/13/2026 8:52:51 AM
+My Data Sources                    dar--l        9/8/2026 10:51:33 AM
+Rush Paralegals - Rush Collections dar--l        10/13/2026 8:55:16 AM
+Sound Recordings                   dar--l        9/8/2026 2:08:39 PM
+WindowsPowerShell                  dar--l        9/8/2026 10:51:33 AM
+desktop.ini                        -a-hs- 418    9/8/2026 10:51:33 AM
+
+
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> $ErrorActionPreference = 'Stop'
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> $regPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> Write-Host "`n=== DOCUMENTOS REGISTRADOS ==="
+
+=== DOCUMENTOS REGISTRADOS ===
+PS C:\Users\Hamilton Betancourt> Get-ItemProperty -Path $regPath |
+>>     Select-Object Personal, '{F42EE2D3-909F-4907-8871-4C22FC0BF756}' |
+>>     Format-List
+
+
+Personal                               : C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\OneDrive - ROOT
+                                         ARCHIVE\.bak 9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL
+                                         COMPUTER\Documents
+{F42EE2D3-909F-4907-8871-4C22FC0BF756} : C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\OneDrive - ROOT
+                                         ARCHIVE\.bak 9-14-2026\9-3-2026\Personal One Drive\Personal One dRIVE\LOCAL
+                                         COMPUTER\Documents
+
+
+
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> Write-Host "`n=== DOCUMENTOS LOCAL: C: ==="
+
+=== DOCUMENTOS LOCAL: C: ===
+PS C:\Users\Hamilton Betancourt> Get-ChildItem -LiteralPath "$env:USERPROFILE\Documents" -Force |
+>>     Select-Object Name, Mode, LastWriteTime |
+>>     Format-Table -AutoSize
+
+Name                               Mode   LastWriteTime
+----                               ----   -------------
+My Music                           d--hsl 2/27/2026 8:40:44 AM
+My Pictures                        d--hsl 2/27/2026 8:40:44 AM
+My Videos                          d--hsl 2/27/2026 8:40:44 AM
+Rush Paralegals - Rush Collections d----- 10/13/2026 8:56:04 AM
+
+
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> Write-Host "`n=== DESTINO LOCAL PROPUESTO ==="
+
+=== DESTINO LOCAL PROPUESTO ===
+PS C:\Users\Hamilton Betancourt> $target = "$env:USERPROFILE\Documents"
+PS C:\Users\Hamilton Betancourt> Write-Host $target
+C:\Users\Hamilton Betancourt\Documents
+PS C:\Users\Hamilton Betancourt> Write-Host "Existe: $(Test-Path -LiteralPath $target)"
+Existe: True
+PS C:\Users\Hamilton Betancourt>
+PS C:\Users\Hamilton Betancourt> Write-Host "`n=== ESTADO DE ONEDRIVE ==="
+
+=== ESTADO DE ONEDRIVE ===
+PS C:\Users\Hamilton Betancourt> Write-Host "Desktop: $env:OneDrive\Desktop"
+Desktop: C:\Users\Hamilton Betancourt\OneDrive - Rush Paralegals\Desktop
+PS C:\Users\Hamilton Betancourt> Write-Host "Existe: $(Test-Path -LiteralPath "$env:OneDrive\Desktop")"
+Existe: True
+PS C:\Users\Hamilton Betancourt>

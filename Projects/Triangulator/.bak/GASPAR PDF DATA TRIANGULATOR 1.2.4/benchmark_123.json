@@ -1,0 +1,493 @@
+{
+  "mode": "COMPARE BOTH",
+  "documents": [
+    {
+      "id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "path": "C:\\Users\\Hamilton Betancourt\\Documents\\Database\\Departamento\\Archivo\\Ordenes y Mandamientos\\ORDEN\\2026\\31200133 O.pdf"
+    },
+    {
+      "id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "path": "C:\\Users\\Hamilton Betancourt\\Documents\\Database\\Departamento\\Archivo\\Ordenes y Mandamientos\\ORDEN\\2026\\37785160-O.pdf"
+    }
+  ],
+  "native": {
+    "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11": {
+      "result": {
+        "Disponible": "SI",
+        "NUMERO SUPERIOR 1": "",
+        "NUMERO SUPERIOR 2": "",
+        "NUMERO CONTROL": "",
+        "DIAS": "30",
+        "TIPO DOCUMENTO": "ORDEN",
+        "CASO CIVIL": "EACI201502087",
+        "DEMANDADO": "de bienes",
+        "MUNICIPIO": "Caguas",
+        "PATRONO": "SI",
+        "CRIM": "SI",
+        "BANCA": "SI",
+        "CONGELACION": "30",
+        "HACIENDA": "SI",
+        "AAA": "SI",
+        "LUMA": "SI",
+        "TRABAJO": "",
+        "DTOP": "SI"
+      },
+      "evidence": {
+        "Disponible": {
+          "page": 1,
+          "start": 277,
+          "context": "MIDLAND\nFUNDING\nLLC.\n|\nDemandante\nSOBRE:\nVs.\nCOBRO\nDE\nDINERO\nEDWIN\nPEREIRA\nPEREZ\nDemandado\nORDEN\nConsiderada\nla\nmoción\nsolicitando\nse\nnos\npermita\ncontinuar\ncon\nla Ejecución\nde\nla Sentencia,\ndictada\nel\n4"
+        },
+        "TIPO DOCUMENTO": {
+          "page": 1,
+          "start": 268,
+          "context": "ALA\n0703\nMIDLAND\nFUNDING\nLLC.\n|\nDemandante\nSOBRE:\nVs.\nCOBRO\nDE\nDINERO\nEDWIN\nPEREIRA\nPEREZ\nDemandado\nORDEN\nConsiderada\nla\nmoción\nsolicitando\nse\nnos\npermita\ncontinuar\ncon\nla Ejecución\nde\nla Sentencia,\ndictad"
+        },
+        "CASO CIVIL": {
+          "page": 1,
+          "start": 119,
+          "context": "DO\nDE\nPUERTO\nRICO\nTRIBUNAL\nDE\nPRIMERA\nINSTANCIA\nSALA\nDE\nCAGUAS\nMIDLAND\nCREDIT\nMANAGEMENT\nCIVIL\nNÚM.\nEACI201502087\nPUERTO RICO,\nLLC\nCOMO\nAGENTE\nDE\n|\nSALA\n0703\nMIDLAND\nFUNDING\nLLC.\n|\nDemandante\nSOBRE:\nVs.\nCOBRO\nDE\nD"
+        },
+        "DEMANDADO": {
+          "page": 1,
+          "start": 670,
+          "context": "A\nefectos,\nse\naccede\na\nlo\nsolicitado\npor\nla parte\ndemandan\nSU\nCo;\nencia,\nALgu\nse proceda\nal\nembargo\nde bienes\ndel\ndemandado\nha\nde $3,895.01,\nmás\nla\nsuma\nde\n$1,049.32\npor\ncor\nvencidos\ny\nno pagados al tipo pacta"
+        },
+        "MUNICIPIO": {
+          "page": 1,
+          "start": 75,
+          "context": "ESTADO\nLIBRE\nASOCIADO\nDE\nPUERTO\nRICO\nTRIBUNAL\nDE\nPRIMERA\nINSTANCIA\nSALA\nDE\nCAGUAS\nMIDLAND\nCREDIT\nMANAGEMENT\nCIVIL\nNÚM.\nEACI201502087\nPUERTO RICO,\nLLC\nCOMO\nAGENTE\nDE\n|\nSALA\n0703\nMIDL"
+        },
+        "PATRONO": {
+          "page": 1,
+          "start": 277,
+          "context": "MIDLAND\nFUNDING\nLLC.\n|\nDemandante\nSOBRE:\nVs.\nCOBRO\nDE\nDINERO\nEDWIN\nPEREIRA\nPEREZ\nDemandado\nORDEN\nConsiderada\nla\nmoción\nsolicitando\nse\nnos\npermita\ncontinuar\ncon\nla Ejecución\nde\nla Sentencia,\ndictada\nel\n4"
+        },
+        "CRIM": {
+          "page": 1,
+          "start": 277,
+          "context": "MIDLAND\nFUNDING\nLLC.\n|\nDemandante\nSOBRE:\nVs.\nCOBRO\nDE\nDINERO\nEDWIN\nPEREIRA\nPEREZ\nDemandado\nORDEN\nConsiderada\nla\nmoción\nsolicitando\nse\nnos\npermita\ncontinuar\ncon\nla Ejecución\nde\nla Sentencia,\ndictada\nel\n4"
+        },
+        "BANCA": {
+          "page": 1,
+          "start": 277,
+          "context": "MIDLAND\nFUNDING\nLLC.\n|\nDemandante\nSOBRE:\nVs.\nCOBRO\nDE\nDINERO\nEDWIN\nPEREIRA\nPEREZ\nDemandado\nORDEN\nConsiderada\nla\nmoción\nsolicitando\nse\nnos\npermita\ncontinuar\ncon\nla Ejecución\nde\nla Sentencia,\ndictada\nel\n4"
+        },
+        "HACIENDA": {
+          "page": 1,
+          "start": 277,
+          "context": "MIDLAND\nFUNDING\nLLC.\n|\nDemandante\nSOBRE:\nVs.\nCOBRO\nDE\nDINERO\nEDWIN\nPEREIRA\nPEREZ\nDemandado\nORDEN\nConsiderada\nla\nmoción\nsolicitando\nse\nnos\npermita\ncontinuar\ncon\nla Ejecución\nde\nla Sentencia,\ndictada\nel\n4"
+        },
+        "AAA": {
+          "page": 1,
+          "start": 277,
+          "context": "MIDLAND\nFUNDING\nLLC.\n|\nDemandante\nSOBRE:\nVs.\nCOBRO\nDE\nDINERO\nEDWIN\nPEREIRA\nPEREZ\nDemandado\nORDEN\nConsiderada\nla\nmoción\nsolicitando\nse\nnos\npermita\ncontinuar\ncon\nla Ejecución\nde\nla Sentencia,\ndictada\nel\n4"
+        },
+        "LUMA": {
+          "page": 1,
+          "start": 277,
+          "context": "MIDLAND\nFUNDING\nLLC.\n|\nDemandante\nSOBRE:\nVs.\nCOBRO\nDE\nDINERO\nEDWIN\nPEREIRA\nPEREZ\nDemandado\nORDEN\nConsiderada\nla\nmoción\nsolicitando\nse\nnos\npermita\ncontinuar\ncon\nla Ejecución\nde\nla Sentencia,\ndictada\nel\n4"
+        },
+        "DTOP": {
+          "page": 1,
+          "start": 277,
+          "context": "MIDLAND\nFUNDING\nLLC.\n|\nDemandante\nSOBRE:\nVs.\nCOBRO\nDE\nDINERO\nEDWIN\nPEREIRA\nPEREZ\nDemandado\nORDEN\nConsiderada\nla\nmoción\nsolicitando\nse\nnos\npermita\ncontinuar\ncon\nla Ejecución\nde\nla Sentencia,\ndictada\nel\n4"
+        },
+        "DIAS": {
+          "page": 2,
+          "start": 1526,
+          "context": "en\nla\ncuenta\ndel\ndemandado\nal\nmomento\ndel\ndiligenciamiento de la Orden durante los próximos treinta\n30 días.\nDeOO\na\nun\nacuerdo\nde pago\nentre\nlas partes,\nse autoriza\na\nla\nmandant\nj\nla\nentidad bancaria pa"
+        },
+        "CONGELACION": {
+          "page": 2,
+          "start": 1526,
+          "context": "en\nla\ncuenta\ndel\ndemandado\nal\nmomento\ndel\ndiligenciamiento de la Orden durante los próximos treinta\n30 días.\nDeOO\na\nun\nacuerdo\nde pago\nentre\nlas partes,\nse autoriza\na\nla\nmandant\nj\nla\nentidad bancaria pa"
+        }
+      }
+    },
+    "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9": {
+      "result": {
+        "Disponible": "SI",
+        "NUMERO SUPERIOR 1": "",
+        "NUMERO SUPERIOR 2": "",
+        "NUMERO CONTROL": "",
+        "DIAS": "5",
+        "TIPO DOCUMENTO": "ORDEN",
+        "CASO CIVIL": "CM2015-3317",
+        "DEMANDADO": "ADA I OTERO GARCIA",
+        "MUNICIPIO": "Bayamon",
+        "PATRONO": "SI",
+        "CRIM": "SI",
+        "BANCA": "",
+        "CONGELACION": "",
+        "HACIENDA": "SI",
+        "AAA": "SI",
+        "LUMA": "SI",
+        "TRABAJO": "",
+        "DTOP": "SI"
+      },
+      "evidence": {}
+    }
+  },
+  "legacy": {
+    "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11": {
+      "id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "result": {
+        "Disponible": "SI",
+        "NUMERO SUPERIOR 1": "",
+        "NUMERO SUPERIOR 2": "",
+        "NUMERO CONTROL": "",
+        "DIAS": "30",
+        "TIPO DOCUMENTO": "ORDEN",
+        "CASO CIVIL": "EACI201502087",
+        "DEMANDADO": "de bienes",
+        "MUNICIPIO": "Caguas",
+        "PATRONO": "SI",
+        "CRIM": "SI",
+        "BANCA": "SI",
+        "CONGELACION": "30",
+        "HACIENDA": "SI",
+        "AAA": "SI",
+        "LUMA": "SI",
+        "TRABAJO": "",
+        "DTOP": "SI",
+        "Filename": "31200133 O.pdf",
+        "Estado": "ACEPTADO",
+        "Intentos OCR": 3,
+        "Diagnóstico": ""
+      },
+      "seconds": 27.938534499844536
+    },
+    "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9": {
+      "id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "result": {
+        "Disponible": "SI",
+        "NUMERO SUPERIOR 1": "",
+        "NUMERO SUPERIOR 2": "",
+        "NUMERO CONTROL": "",
+        "DIAS": "5",
+        "TIPO DOCUMENTO": "ORDEN",
+        "CASO CIVIL": "CM2015-3317",
+        "DEMANDADO": "ADA I OTERO GARCIA",
+        "MUNICIPIO": "Bayamon",
+        "PATRONO": "SI",
+        "CRIM": "SI",
+        "BANCA": "",
+        "CONGELACION": "",
+        "HACIENDA": "SI",
+        "AAA": "SI",
+        "LUMA": "SI",
+        "TRABAJO": "",
+        "DTOP": "SI",
+        "Filename": "37785160-O.pdf",
+        "Estado": "ACEPTADO",
+        "Intentos OCR": 4,
+        "Diagnóstico": ""
+      },
+      "seconds": 21.635205200174823
+    }
+  },
+  "comparison": [
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "Disponible",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "NUMERO SUPERIOR 1",
+      "native": "",
+      "legacy": "",
+      "status": "BOTH_EMPTY"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "NUMERO SUPERIOR 2",
+      "native": "",
+      "legacy": "",
+      "status": "BOTH_EMPTY"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "NUMERO CONTROL",
+      "native": "",
+      "legacy": "",
+      "status": "BOTH_EMPTY"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "DIAS",
+      "native": "30",
+      "legacy": "30",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "TIPO DOCUMENTO",
+      "native": "ORDEN",
+      "legacy": "ORDEN",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "CASO CIVIL",
+      "native": "EACI201502087",
+      "legacy": "EACI201502087",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "DEMANDADO",
+      "native": "de bienes",
+      "legacy": "de bienes",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "MUNICIPIO",
+      "native": "Caguas",
+      "legacy": "Caguas",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "PATRONO",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "CRIM",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "BANCA",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "CONGELACION",
+      "native": "30",
+      "legacy": "30",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "HACIENDA",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "AAA",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "LUMA",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "TRABAJO",
+      "native": "",
+      "legacy": "",
+      "status": "BOTH_EMPTY"
+    },
+    {
+      "document_id": "b4ce259c018eaea5907f893e347ad4f975d9d078a3000fe563ad6e27ac790d11",
+      "pdf": "31200133 O.pdf",
+      "field": "DTOP",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "Disponible",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "NUMERO SUPERIOR 1",
+      "native": "",
+      "legacy": "",
+      "status": "BOTH_EMPTY"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "NUMERO SUPERIOR 2",
+      "native": "",
+      "legacy": "",
+      "status": "BOTH_EMPTY"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "NUMERO CONTROL",
+      "native": "",
+      "legacy": "",
+      "status": "BOTH_EMPTY"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "DIAS",
+      "native": "5",
+      "legacy": "5",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "TIPO DOCUMENTO",
+      "native": "ORDEN",
+      "legacy": "ORDEN",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "CASO CIVIL",
+      "native": "CM2015-3317",
+      "legacy": "CM2015-3317",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "DEMANDADO",
+      "native": "ADA I OTERO GARCIA",
+      "legacy": "ADA I OTERO GARCIA",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "MUNICIPIO",
+      "native": "Bayamon",
+      "legacy": "Bayamon",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "PATRONO",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "CRIM",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "BANCA",
+      "native": "",
+      "legacy": "",
+      "status": "BOTH_EMPTY"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "CONGELACION",
+      "native": "",
+      "legacy": "",
+      "status": "BOTH_EMPTY"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "HACIENDA",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "AAA",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "LUMA",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "TRABAJO",
+      "native": "",
+      "legacy": "",
+      "status": "BOTH_EMPTY"
+    },
+    {
+      "document_id": "83df274f70b63e06fa9bca1bb7e3ac95e3812c8c46513d0810fe8b22730f56b9",
+      "pdf": "37785160-O.pdf",
+      "field": "DTOP",
+      "native": "SI",
+      "legacy": "SI",
+      "status": "MATCH"
+    }
+  ],
+  "metrics": {
+    "native_seconds": 46.26137700001709,
+    "script_sha256": "655830b721597c205f12240adb8004cdafe1fb41d26a1a19b5ae926fbb98c45f",
+    "version": "V8.3.2-BANCA-FRASE",
+    "python": "3.13.15",
+    "language": "spa+eng",
+    "ocr_config": "OEM 3; PSM (6, 4, 11, 3); DPI 250",
+    "seconds": 50.59479040000588,
+    "legacy_seconds": 50.75406669988297,
+    "pdf_count": 2,
+    "fields_match": 26,
+    "fields_both_empty": 10
+  }
+}

@@ -1,0 +1,351 @@
+
+Voy a darte el objetivo primero, luego mi descripcion del projecto, y al final mi ejecucion actual. quiero que me orientes sobre lo que estoy creando, me brindes alternativas, y me dejes saber si este scope es muy ambicioso o ya hay herramientas que lo cumplen exactamente.
+
+
+TITLE
+
+GASPAR EXPLORER
+
+Script Name: Gaspar explorer
+V: v0.0.1 (Concept) 
+Creation Time: 10/15/2026 10:16am
+creator: hbetancourt@rushparalegals.com 
+
+
+
+
+
+Quiero crear un specialized explorerque tenga un notepad y un terminal integrado
+
+Asi, en el notepad puedo, editar codigo
+Crear columnas para generar busquedas avanzadas en el indice del directorio
+Ejemplo, poner columna a columna b, return all maching a and B, or return all match a or b true (selectable mode) y, poner rows, para, find row 1,2,3,4,..... 
+
+las columnas y rows pueden ser variables, se construyen en el notepad mismo. 
+
+El terminal es para poder los runtime scripts que esten ocurriendo al momento de inicializar la busqueda o algun otro script
+
+El explorer funciona por su propio database, no elimina archivos, los remueve del view, usando un LMDB or DuckDB como repository y un SQLITE como batch relay, viewer relay, sq lite tiene varios tables, uno para view on, uno para "registry updates" de los scan del dir, y otro para otras utilidades que no he definido muy bien
+
+ojo, el programa si puede editar archivos en el view, inicializarlos. Puede moverlos entre folders de su view, pero estos son folders virtuales que no afectan el dir, los write de contenido interno si afectan el dir. siempre que ocurra un write, debe guardar una copia del archivo original en dir/"C:\Users\Hamilton Betancourt\Documents\hbetancourt@rushparalegals.com\xxxxxxxxxxxxxxxxxxxedenxxxxxxxxxxxxxxxxxxxxxx\dir_backups_explorer" las copias originales se vuelven ineditables por el programa, pero se pueden hacer callback para "restore backup" importante, restore backup no supersede, ni elimina el archivo nuevo, tampoco muevo de lugar el archivo stored en [dir/bakcup], el restore backup, crea una copia al lado del archivo nuevo, y te permite audicionar entre el backup y el nuevo, si se escoge el archivo nuevo por encima del backup, la segunda copia creada, la que esta al lado del nuevo, se elimina, si se escoge el archivo viejo por encima del nuevo, se envia el archivo viejo al [dir/backup] todos con timestamps para poder referenciarlos en caso. esto aplica para scripts y archivos ligeros de menos de 25mb, archivos mas pesados deberan ser reconsiderados en un futuro update. 
+
+
+
+
+Necesito un file explorer que solo vea
+
+
+db
+md
+py
+toml
+json
+
+y otros formatos que utilizamos en los md Y SCRIPTS PYTHON
+
+
+ese file explorer debe tener un txt editor coupled al lado izquierdo,y un terminal below. Darle control al terminal no lo borra.  el objetivo es, poder explorar, lanzar, y editar scripts desde una misma ventana. 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+El Gui
+
+
+En el centro se ve como el file explorer normal de windows
+Nombre oficial / técnico	Nombre conceptual	Uso y utilidad	Posición adaptable
+File Explorer Window	Ventana principal	Contiene toda la interfaz.	Raíz de la jerarquía; obtener sus límites actuales.
+Title Bar / Window Title	Barra de título	Identifica la ventana.	Parte superior; normalmente ocupa el ancho de la ventana.
+Window Controls	Controles de ventana	Minimizar, maximizar y cerrar.	Anclados arriba a la derecha; usar controles semánticos.
+Tab Strip	Franja de pestañas	Agrupa pestañas abiertas.	Debajo de la zona superior; ancho ligado a la ventana.
+Tab / Tab Item	Pestaña	Cambia de ubicación abierta.	Dentro de Tab Strip; posición cambia al agregar pestañas.
+New Tab Button	Nueva pestaña	Abre otra pestaña.	Al final de la franja de pestañas.
+Back Button	Atrás	Vuelve a la ubicación anterior.	Inicio de la zona de navegación.
+Forward Button	Adelante	Avanza en el historial.	Junto a Back Button.
+Up Button	Subir nivel	Abre la carpeta padre.	Junto a los botones de navegación.
+Refresh Button	Actualizar	Actualiza la vista.	Cerca de la barra de dirección, según la versión.
+Address Bar	Barra de dirección	Muestra o recibe una ruta.	Zona superior de navegación; ancho variable.
+Breadcrumb Bar	Ruta por segmentos	Permite saltar a carpetas superiores.	Dentro de Address Bar; los segmentos cambian con la ruta.
+Search Box	Campo de búsqueda	Busca archivos y carpetas.	Normalmente arriba a la derecha; anclaje derecho.
+Command Bar / Toolbar	Barra de comandos	Agrupa acciones de archivos.	Debajo de la zona de navegación; ancho del contenido.
+New Button	Crear	Crea carpetas y elementos.	Dentro de la barra de comandos.
+Cut / Copy / Paste	Portapapeles	Mueve o copia elementos.	Dentro de la barra de comandos o menú contextual.
+Rename Command	Cambiar nombre	Renombra un elemento.	Barra de comandos o menú contextual.
+Share Command	Compartir	Comparte un elemento.	Barra de comandos o menú contextual.
+Delete Command	Eliminar	Elimina un elemento.	Barra de comandos o menú contextual.
+Sort Menu	Ordenar	Cambia el orden de los elementos.	Barra de comandos; puede estar en un menú desplegable.
+View Menu	Cambiar vista	Modifica cómo se muestran los elementos.	Barra de comandos.
+Navigation Pane	Panel izquierdo	Accede a carpetas y unidades.	Anclado a la izquierda; ancho ajustable en muchas configuraciones.
+Tree View	Árbol de carpetas	Representa la jerarquía de ubicaciones.	Dentro de Navigation Pane.
+Content Pane / Items View	Panel de contenido	Muestra archivos y carpetas.	Área restante a la derecha del panel de navegación.
+File Item	Archivo	Permite seleccionar y abrir un archivo.	Dentro de Content Pane; depende del modo de vista y del orden.
+Folder Item	Carpeta	Permite navegar a una carpeta.	Dentro de Content Pane o del árbol de navegación.
+Column Headers	Encabezados	Identifican nombre, fecha, tipo y tamaño.	Parte superior de la vista cuando se usa Detalles.
+Sort Indicator	Indicador de orden	Muestra el orden de una columna.	Dentro del encabezado correspondiente.
+Selection	Elementos seleccionados	Define sobre qué elementos actuar.	Asociada al elemento, no a coordenadas fijas.
+Context Menu	Menú contextual	Muestra acciones relevantes.	Relativo al elemento o punto de clic; puede cambiar de ubicación para caber en pantalla.
+Details Pane	Panel de detalles	Muestra propiedades del elemento.	Lateral derecho cuando está habilitado.
+Preview Pane	Panel de vista previa	Previsualiza archivos compatibles.	Lateral derecho cuando está habilitado; puede compartir espacio con otros paneles según la versión.
+Status Bar	Barra de estado	Informa sobre elementos y selección.	Borde inferior de la ventana.
+Scroll Bar	Barra de desplazamiento	Desplaza el contenido.	Borde del área desplazable; su posición depende del contenido.
+File Picker	Selector de archivos	Selecciona archivos para abrir o guardar.	Ventana o diálogo independiente; recalcular su geometría.
+Tooltip	Texto emergente	Explica un control.	Cerca del cursor o control; ubicación dinámica.
+Ejemplo de localización adaptable: para encontrar Search Box, primero identificar la ventana de File Explorer y luego buscar un control de búsqueda dentro de ella. Si no está accesible semánticamente, localizar la zona superior derecha de la ventana y recalcular las coordenadas después de cada cambio de tamaño.
+2. Windows Terminal
+La referencia principal es la ventana de Terminal; después se identifica la pestaña y el panel de sesión correspondiente.
+Nombre oficial / técnico	Nombre conceptual	Uso y utilidad	Posición adaptable
+Terminal Window	Ventana principal	Contiene las sesiones de terminal.	Raíz de la jerarquía; obtener límites actuales.
+Title Bar	Barra de título	Identifica la ventana.	Borde superior; ancho de la ventana.
+Window Controls	Controles de ventana	Minimizar, maximizar y cerrar.	Arriba a la derecha.
+Tab Strip / Tab Row	Franja de pestañas	Agrupa sesiones abiertas.	Zona superior, debajo o integrada con la barra de título según configuración.
+Tab	Pestaña de sesión	Cambia de sesión.	Dentro de Tab Strip; su posición cambia con las pestañas abiertas.
+New Tab Button	Nueva pestaña	Abre otra sesión.	Próximo a la franja de pestañas.
+New Tab Dropdown	Selector de perfil	Elige el entorno que se abrirá.	Asociado al botón de nueva pestaña.
+Tab Close Button	Cerrar pestaña	Cierra una sesión.	Dentro de la pestaña correspondiente.
+Tab Context Menu	Menú de pestaña	Presenta acciones para la sesión.	Relativo a la pestaña seleccionada.
+Terminal Pane	Panel de terminal	Aloja una sesión de shell.	Región interna; sus límites dependen de la distribución de paneles.
+Pane Splitter	Separador	Ajusta el espacio entre paneles.	Frontera entre dos paneles; cambia con la distribución.
+Pane Focus	Panel activo	Determina dónde se envía la entrada.	Estado del panel; identificar mediante foco, no solo por posición.
+Terminal Surface	Superficie de terminal	Muestra texto de entrada y salida.	Ocupa el área disponible del panel.
+Text Buffer	Búfer de texto	Mantiene contenido de la sesión.	No tiene una posición física única; es contenido lógico.
+Scrollback Buffer	Historial de salida	Permite recorrer líneas anteriores.	Asociado a la superficie de terminal.
+Command Line	Línea de comandos	Recibe comandos del usuario.	Dentro de la superficie; depende del prompt y del contenido.
+Caret / Cursor	Cursor de entrada	Indica la posición de escritura.	Coordenada de carácter dentro de la superficie, no coordenada de pantalla fija.
+Text Selection	Texto seleccionado	Permite copiar salida.	Asociada al texto seleccionado.
+Scrollbar	Barra de desplazamiento	Recorre el historial disponible.	Borde del panel cuando se muestra.
+Command Palette	Paleta de comandos	Busca y ejecuta acciones.	Panel emergente; normalmente aparece dentro de la ventana.
+Settings Menu	Menú de configuración	Accede a opciones.	Asociado a la zona superior de Terminal.
+Settings UI	Interfaz de configuración	Edita perfiles y preferencias.	Puede ocupar una pestaña dentro de Terminal.
+Settings JSON	Archivo de configuración	Permite editar la configuración textual.	Archivo lógico; no tiene posición fija en la interfaz.
+Profile	Perfil de terminal	Define shell, argumentos y apariencia.	Objeto de configuración, no control posicional.
+Profile Dropdown	Selector de perfil	Permite elegir un perfil.	Anclado al botón que lo abre.
+Copy / Paste	Portapapeles	Copia o pega texto.	Acciones asociadas al panel activo o a su menú.
+Find Bar	Buscar en salida	Localiza texto de la sesión.	Panel superpuesto o zona interna, según versión.
+Color Scheme	Esquema de colores	Configura texto y fondo.	Configuración del perfil; no es una región de pantalla.
+Font Settings	Configuración de fuente	Cambia fuente y tamaño.	Configuración del perfil o de la interfaz.
+Progress Indicator	Indicador de progreso	Representa progreso comunicado por la sesión.	Normalmente asociado a la pestaña o ventana.
+Quake Mode Window	Ventana desplegable	Muestra Terminal mediante acceso rápido.	Geometría especial; calcular a partir de la ventana actual, no de la pantalla completa.
+
+------
+
+A la izquierda  se ve como notepad
+
+Nombre oficial / técnico	Nombre conceptual	Uso y utilidad	Posición adaptable
+Notepad Window	Ventana principal	Contiene la aplicación y el documento activo.	Raíz de la jerarquía; obtener límites actuales.
+Title Bar / Window Title	Barra de título	Identifica la ventana y el documento.	Borde superior; ancho de la ventana.
+Window Controls	Controles de ventana	Minimizar, maximizar y cerrar.	Anclados arriba a la derecha.
+Tab Strip	Franja de pestañas	Agrupa documentos abiertos.	Zona superior; puede integrarse con la barra de título.
+Tab / Tab Item	Pestaña de documento	Cambia entre documentos abiertos.	Dentro de Tab Strip; posición variable.
+New Tab Button	Nuevo documento	Crea una pestaña nueva.	Próximo a las pestañas existentes.
+Tab Close Button	Cerrar pestaña	Cierra el documento correspondiente.	Dentro de la pestaña activa.
+Menu Bar	Barra de menús	Agrupa comandos de la aplicación cuando está presente.	Zona superior de la interfaz.
+File Menu	Menú Archivo	Crear, abrir, guardar e imprimir.	Dentro de la zona de menús.
+Edit Menu	Menú Editar	Editar, seleccionar y buscar texto.	Dentro de la zona de menús.
+View Menu	Menú Ver	Controla opciones de visualización.	Dentro de la zona de menús.
+Settings	Configuración	Cambia preferencias de la aplicación.	Acceso de la interfaz; ubicación variable.
+Editor Pane	Panel de edición	Contiene el documento editable.	Ocupa el área central disponible.
+Text Area / Edit Control	Área editable	Recibe y modifica texto.	Dentro del editor; obtener sus límites actuales.
+Caret / Text Cursor	Cursor de inserción	Indica dónde se escribirá el texto.	Posición lógica dentro del documento; cambia al editar.
+Text Selection	Selección de texto	Identifica el texto afectado por una acción.	Asociada al rango seleccionado, no a una coordenada fija.
+Line	Línea de texto	Unidad lógica de texto.	Posición definida por línea y columna.
+Line Numbers	Números de línea	Facilita localizar líneas.	Margen del editor si está habilitado.
+Word Wrap	Ajuste de línea	Ajusta visualmente líneas largas al ancho disponible.	Depende del ancho del editor y de la configuración.
+Scroll Bar	Barra de desplazamiento	Recorre el documento.	Borde del área de edición.
+Find Bar / Find Panel	Panel de búsqueda	Busca coincidencias.	Panel emergente o zona interna, según versión.
+Search Field	Campo de búsqueda	Recibe el texto que se busca.	Dentro del panel de búsqueda.
+Find Next	Buscar siguiente	Navega a la siguiente coincidencia.	Botón dentro del panel de búsqueda.
+Find Previous	Buscar anterior	Navega a la coincidencia previa.	Botón dentro del panel de búsqueda.
+Replace Panel	Panel de reemplazo	Permite buscar y sustituir texto.	Dentro del editor o en un panel de búsqueda ampliado.
+Replace Field	Campo de reemplazo	Recibe el texto sustituto.	Dentro del panel de reemplazo.
+Replace All	Reemplazar todo	Sustituye todas las coincidencias aplicables.	Dentro del panel de reemplazo.
+Match Case	Distinguir mayúsculas	Restringe las coincidencias por capitalización.	Control de opción dentro del panel de búsqueda.
+Context Menu	Menú contextual	Muestra acciones sobre el texto o la selección.	Cerca del cursor o selección; puede reposicionarse para caber en pantalla.
+Undo	Deshacer	Revierte la última acción admitida.	Comando de menú, botón o atajo de teclado.
+Redo	Rehacer	Reaplica una acción deshecha.	Comando de menú o atajo, según versión.
+Cut / Copy / Paste	Portapapeles	Edita el texto seleccionado o inserta contenido.	Acciones de menú, teclado o menú contextual.
+Select All	Seleccionar todo	Selecciona el contenido completo.	Comando de menú o atajo de teclado.
+Status Bar	Barra de estado	Presenta información del documento.	Borde inferior si está habilitada.
+Line and Column Indicator	Posición del cursor	Muestra la línea y columna actuales.	Dentro de la barra de estado, si está disponible.
+Character Count	Recuento de caracteres	Informa sobre la extensión del texto cuando se admite.	Zona de estado o interfaz informativa, según versión.
+Zoom Control	Control de zoom	Ajusta la escala visual.	Zona inferior o menú de visualización, según versión.
+Text Encoding	Codificación	Identifica la codificación del archivo.	Información o configuración del documento; no necesariamente un control visible permanente.
+Line Ending Format	Fin de línea	Representa CRLF, LF u otro formato admitido.	Información o menú de configuración del documento.
+Font Settings	Fuente	Cambia tipografía y tamaño cuando está disponible.	Configuración o menú de opciones.
+Theme	Tema visual	Cambia el aspecto claro u oscuro.	Configuración de la aplicación.
+Open Dialog	Diálogo Abrir	Permite elegir un archivo.	Ventana independiente; calcular sus límites al abrirse.
+Save Dialog	Diálogo Guardar	Permite definir nombre y ubicación.	Ventana independiente; calcular sus límites al abrirse.
+File Name Field	Nombre de archivo	Introduce el nombre al guardar.	Dentro del diálogo de archivo.
+File Type Filter	Filtro de archivos	Filtra las extensiones mostradas.	Dentro del diálogo Abrir o Guardar.
+Tooltip	Texto emergente	Explica un control.	Cerca del control o del cursor.
+Ejemplo de localización adaptable: para reemplazar una frase, identificar la ventana de Notepad, abrir el panel de búsqueda y localizar los campos por su nombre o jerarquía. Es preferible utilizar el control de texto y sus operaciones de edición que calcular clics sobre el texto visible.
+4. Controles compartidos: equivalencias reales
+Esta tabla identifica las funciones que pueden modelarse de forma común en Gaspar, aunque cada aplicación implemente el control de manera distinta.
+Nombre oficial / técnico	Nombre conceptual	Uso y utilidad	Posición adaptable
+Window	Ventana	Contenedor de la aplicación.	Obtener límites y estado de la ventana.
+Window Controls	Controles de ventana	Minimizar, maximizar y cerrar.	Normalmente anclados en la esquina superior derecha.
+Title Bar	Barra de título	Identifica la ventana.	Zona superior; puede variar según la integración de pestañas.
+Tab / Tab Item	Pestaña	Cambia de contexto.	Buscar dentro del contenedor de pestañas.
+Tab Strip	Franja de pestañas	Agrupa contextos abiertos.	Relativa a la zona superior de la ventana.
+Button	Botón	Ejecuta una acción.	Preferir búsqueda por nombre y rol; usar límites actuales como alternativa.
+Dropdown Button	Botón desplegable	Abre opciones.	Relativo al control que lo contiene.
+Menu	Menú	Agrupa comandos.	Localizar después de abrirlo; no asumir posición fija.
+Menu Item	Opción de menú	Ejecuta una acción.	Dentro del menú activo.
+Context Menu	Menú contextual	Presenta acciones relacionadas con el contexto.	Cerca del elemento o cursor, sujeto a reposicionamiento automático.
+Scroll Bar	Barra de desplazamiento	Recorre contenido.	Borde del contenedor desplazable.
+Selection	Selección	Define los elementos afectados.	Asociada al objeto o al rango seleccionado.
+Caret / Text Cursor	Cursor de inserción	Indica dónde se recibe texto.	Posición lógica del documento o terminal.
+Search Field	Campo de búsqueda	Recibe un término de búsqueda.	Localizar dentro del panel de búsqueda activo.
+Copy	Copiar	Copia contenido.	Preferir la acción o atajo; no necesita coordenadas si se puede invocar directamente.
+Paste	Pegar	Inserta contenido.	Depende del control con foco.
+Cut	Cortar	Corta texto o prepara elementos para moverlos.	Acción contextual; comportamiento distinto según el tipo de contenido.
+Settings	Configuración	Modifica preferencias.	Buscar por nombre o mediante el menú correspondiente.
+Dialog Box	Diálogo	Solicita opciones o datos.	Ventana independiente o modal; recalcular al aparecer.
+Tooltip	Ayuda emergente	Explica un control.	Posición dinámica respecto al control o cursor.
+Keyboard Shortcut	Atajo de teclado	Ejecuta acciones rápidamente.	No requiere coordenadas, pero sí el foco correcto.
+Focus / Focused Control	Foco	Determina dónde llega la entrada.	Es un estado, no una posición; verificar antes de escribir.
+Pane	Panel	Región funcional de una interfaz.	Relativo a la ventana padre y a los paneles vecinos.
+Status Bar	Barra de estado	Informa sobre el contexto actual.	Generalmente anclada abajo, si existe.
+Text Content	Contenido textual	Texto que se muestra o edita.	Utilizar patrones, rangos, líneas o coordenadas de caracteres cuando estén disponibles.
+
+
+
+
+Abajo tiene un see through window que muestra el terminal cuandos se iniializa un script que abre el terminal 
+
+Nombre oficial / técnico	Nombre conceptual	Uso y utilidad	Posición adaptable
+Notepad Window	Ventana principal	Contiene la aplicación y el documento activo.	Raíz de la jerarquía; obtener límites actuales.
+Title Bar / Window Title	Barra de título	Identifica la ventana y el documento.	Borde superior; ancho de la ventana.
+Window Controls	Controles de ventana	Minimizar, maximizar y cerrar.	Anclados arriba a la derecha.
+Tab Strip	Franja de pestañas	Agrupa documentos abiertos.	Zona superior; puede integrarse con la barra de título.
+Tab / Tab Item	Pestaña de documento	Cambia entre documentos abiertos.	Dentro de Tab Strip; posición variable.
+New Tab Button	Nuevo documento	Crea una pestaña nueva.	Próximo a las pestañas existentes.
+Tab Close Button	Cerrar pestaña	Cierra el documento correspondiente.	Dentro de la pestaña activa.
+Menu Bar	Barra de menús	Agrupa comandos de la aplicación cuando está presente.	Zona superior de la interfaz.
+File Menu	Menú Archivo	Crear, abrir, guardar e imprimir.	Dentro de la zona de menús.
+Edit Menu	Menú Editar	Editar, seleccionar y buscar texto.	Dentro de la zona de menús.
+View Menu	Menú Ver	Controla opciones de visualización.	Dentro de la zona de menús.
+Settings	Configuración	Cambia preferencias de la aplicación.	Acceso de la interfaz; ubicación variable.
+Editor Pane	Panel de edición	Contiene el documento editable.	Ocupa el área central disponible.
+Text Area / Edit Control	Área editable	Recibe y modifica texto.	Dentro del editor; obtener sus límites actuales.
+Caret / Text Cursor	Cursor de inserción	Indica dónde se escribirá el texto.	Posición lógica dentro del documento; cambia al editar.
+Text Selection	Selección de texto	Identifica el texto afectado por una acción.	Asociada al rango seleccionado, no a una coordenada fija.
+Line	Línea de texto	Unidad lógica de texto.	Posición definida por línea y columna.
+Line Numbers	Números de línea	Facilita localizar líneas.	Margen del editor si está habilitado.
+Word Wrap	Ajuste de línea	Ajusta visualmente líneas largas al ancho disponible.	Depende del ancho del editor y de la configuración.
+Scroll Bar	Barra de desplazamiento	Recorre el documento.	Borde del área de edición.
+Find Bar / Find Panel	Panel de búsqueda	Busca coincidencias.	Panel emergente o zona interna, según versión.
+Search Field	Campo de búsqueda	Recibe el texto que se busca.	Dentro del panel de búsqueda.
+Find Next	Buscar siguiente	Navega a la siguiente coincidencia.	Botón dentro del panel de búsqueda.
+Find Previous	Buscar anterior	Navega a la coincidencia previa.	Botón dentro del panel de búsqueda.
+Replace Panel	Panel de reemplazo	Permite buscar y sustituir texto.	Dentro del editor o en un panel de búsqueda ampliado.
+Replace Field	Campo de reemplazo	Recibe el texto sustituto.	Dentro del panel de reemplazo.
+Replace All	Reemplazar todo	Sustituye todas las coincidencias aplicables.	Dentro del panel de reemplazo.
+Match Case	Distinguir mayúsculas	Restringe las coincidencias por capitalización.	Control de opción dentro del panel de búsqueda.
+Context Menu	Menú contextual	Muestra acciones sobre el texto o la selección.	Cerca del cursor o selección; puede reposicionarse para caber en pantalla.
+Undo	Deshacer	Revierte la última acción admitida.	Comando de menú, botón o atajo de teclado.
+Redo	Rehacer	Reaplica una acción deshecha.	Comando de menú o atajo, según versión.
+Cut / Copy / Paste	Portapapeles	Edita el texto seleccionado o inserta contenido.	Acciones de menú, teclado o menú contextual.
+Select All	Seleccionar todo	Selecciona el contenido completo.	Comando de menú o atajo de teclado.
+Status Bar	Barra de estado	Presenta información del documento.	Borde inferior si está habilitada.
+Line and Column Indicator	Posición del cursor	Muestra la línea y columna actuales.	Dentro de la barra de estado, si está disponible.
+Character Count	Recuento de caracteres	Informa sobre la extensión del texto cuando se admite.	Zona de estado o interfaz informativa, según versión.
+Zoom Control	Control de zoom	Ajusta la escala visual.	Zona inferior o menú de visualización, según versión.
+Text Encoding	Codificación	Identifica la codificación del archivo.	Información o configuración del documento; no necesariamente un control visible permanente.
+Line Ending Format	Fin de línea	Representa CRLF, LF u otro formato admitido.	Información o menú de configuración del documento.
+Font Settings	Fuente	Cambia tipografía y tamaño cuando está disponible.	Configuración o menú de opciones.
+Theme	Tema visual	Cambia el aspecto claro u oscuro.	Configuración de la aplicación.
+Open Dialog	Diálogo Abrir	Permite elegir un archivo.	Ventana independiente; calcular sus límites al abrirse.
+Save Dialog	Diálogo Guardar	Permite definir nombre y ubicación.	Ventana independiente; calcular sus límites al abrirse.
+File Name Field	Nombre de archivo	Introduce el nombre al guardar.	Dentro del diálogo de archivo.
+File Type Filter	Filtro de archivos	Filtra las extensiones mostradas.	Dentro del diálogo Abrir o Guardar.
+Tooltip	Texto emergente	Explica un control.	Cerca del control o del cursor.
+
+
+
+--------- 
+
+
+en general la ventana tiene todas las herramientas windows como 
+
+Nombre oficial / técnico	Nombre conceptual	Uso y utilidad	Posición adaptable
+Window	Ventana	Contenedor de la aplicación.	Obtener límites y estado de la ventana.
+Window Controls	Controles de ventana	Minimizar, maximizar y cerrar.	Normalmente anclados en la esquina superior derecha.
+Title Bar	Barra de título	Identifica la ventana.	Zona superior; puede variar según la integración de pestañas.
+Tab / Tab Item	Pestaña	Cambia de contexto.	Buscar dentro del contenedor de pestañas.
+Tab Strip	Franja de pestañas	Agrupa contextos abiertos.	Relativa a la zona superior de la ventana.
+Button	Botón	Ejecuta una acción.	Preferir búsqueda por nombre y rol; usar límites actuales como alternativa.
+Dropdown Button	Botón desplegable	Abre opciones.	Relativo al control que lo contiene.
+Menu	Menú	Agrupa comandos.	Localizar después de abrirlo; no asumir posición fija.
+Menu Item	Opción de menú	Ejecuta una acción.	Dentro del menú activo.
+Context Menu	Menú contextual	Presenta acciones relacionadas con el contexto.	Cerca del elemento o cursor, sujeto a reposicionamiento automático.
+Scroll Bar	Barra de desplazamiento	Recorre contenido.	Borde del contenedor desplazable.
+Selection	Selección	Define los elementos afectados.	Asociada al objeto o al rango seleccionado.
+Caret / Text Cursor	Cursor de inserción	Indica dónde se recibe texto.	Posición lógica del documento o terminal.
+Search Field	Campo de búsqueda	Recibe un término de búsqueda.	Localizar dentro del panel de búsqueda activo.
+Copy	Copiar	Copia contenido.	Preferir la acción o atajo; no necesita coordenadas si se puede invocar directamente.
+Paste	Pegar	Inserta contenido.	Depende del control con foco.
+Cut	Cortar	Corta texto o prepara elementos para moverlos.	Acción contextual; comportamiento distinto según el tipo de contenido.
+Settings	Configuración	Modifica preferencias.	Buscar por nombre o mediante el menú correspondiente.
+Dialog Box	Diálogo	Solicita opciones o datos.	Ventana independiente o modal; recalcular al aparecer.
+Tooltip	Ayuda emergente	Explica un control.	Posición dinámica respecto al control o cursor.
+Keyboard Shortcut	Atajo de teclado	Ejecuta acciones rápidamente.	No requiere coordenadas, pero sí el foco correcto.
+Focus / Focused Control	Foco	Determina dónde llega la entrada.	Es un estado, no una posición; verificar antes de escribir.
+Pane	Panel	Región funcional de una interfaz.	Relativo a la ventana padre y a los paneles vecinos.
+Status Bar	Barra de estado	Informa sobre el contexto actual.	Generalmente anclada abajo, si existe.
+Text Content	Contenido textual	Texto que se muestra o edita.	Utilizar patrones, rangos, líneas o coordenadas de caracteres cuando estén disponibles.
+
+
+
+------------- 
+
+
+
+Diseno graqfico
+
+Propiedad	Significado
+Editable Content	Permite modificar el contenido, como el texto de Notepad.
+Resizable	Permite cambiar el tamaño de una ventana, panel o control.
+Movable	Permite cambiar la posición del objeto, si la interfaz lo admite.
+Configurable	Permite modificar opciones, como fuente, perfil o vista.
+Selectable	Permite seleccionar el objeto o contenido.
+Focusable	Puede recibir el foco de teclado.
+Invokeable	Puede ejecutar una acción, como un botón.
+Scrollable	Permite desplazarse por contenido.
+
+En vez de guardar únicamente coordenadas, cada control podría tener una definición conceptual como esta:
+Campo	Ejemplo
+application	FileExplorer
+control_name	Search Box
+control_type	Edit
+parent	File Explorer Window
+locator_strategy	Semantic → Relative → Normalized
+anchor	Top-Right
+normalized_position	0.85, 0.08
+editable	True, si se verifica
+resizable	Según el control y la interfaz
+fallback	Volver a inspeccionar controles si cambia la geometría
+
+
+----- 
+
+
+
+
+

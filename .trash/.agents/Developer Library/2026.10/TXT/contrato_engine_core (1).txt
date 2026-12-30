@@ -1,0 +1,10 @@
+COLUMNS = [...]
+
+def extract(text):
+    ...
+
+def is_complete(result):
+    ...
+
+def validate(result):
+    ...

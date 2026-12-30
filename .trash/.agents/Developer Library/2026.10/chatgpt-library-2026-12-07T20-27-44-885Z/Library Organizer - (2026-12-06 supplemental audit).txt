@@ -1,0 +1,31 @@
+LIBRARY ORGANIZER — SUPPLEMENTAL AUDIT
+Date: 2026-12-06
+
+ADDITIONAL CONFIRMED CHANGES AFTER THE PRIMARY AUDIT
+
+4) Created /Programs/Outlook Classic Downloaders.
+   - Moved 14 Python scripts from /PY:
+     * Outlook_Classic_email_downloader.py and its UPDATED / v0.2.5 / v0.2.7 / v0.2.8 variants.
+     * Outlook_Classic_email_pdf_downloader.py, numbered copies (1)–(6), and v0.2.1 / v0.2.2 variants.
+   - Moved 7 matching TXT technical records from /TXT.
+   - Evidence: script headers explicitly identify Outlook Classic email export or one-PDF-per-email export; PDF variants share StoreID/store selection, folder traversal, SEARCH_KEY deduplication, newest-first scan and graceful stop behavior.
+   - Total moved: 21.
+
+CUMULATIVE CHANGES THIS RUN
+- 83 files moved into four program folders.
+- Four program folders created: OCR PDF to Excel (32 files), OCR Rename Notificaciones (24), GASPAR Word Mail Merge Generator (6), Outlook Classic Downloaders (21).
+- No files deleted or overwritten.
+- Names, extensions, version suffixes and duplicate suffixes preserved.
+- Destination listings verified: 32, 24, 6 and 21 files respectively.
+- /PY listing after the moves: 58 files remain; none was moved solely because of a generic filename.
+
+STILL PENDING
+- Email_reader.py and Email_reader_v3/v4/v5: related-looking but separate purpose/ownership requires further inspection.
+- Notificaciones_input_script.py, Notificaciones_input_script_HEADER_AWARE.py and Notificaciones_Maestro_Renamer.py: inspect imports and behavior before deciding whether they belong to OCR Rename Notificaciones or a distinct companion utility.
+- excel-link-attachment-downloader.py, email-to-excel-rosetta.py, Outlook contact tools and Outlook URL/PDF tools need separate grouping analysis.
+- master.py, master_v2.py through master_v9.py and other generic masters remain untouched pending evidence.
+- Generic images and ambiguous documents remain unchanged.
+
+LIMITATIONS
+- Move operations returned success and destination paths; final destination listings confirmed the expected item counts.
+- No runtime execution or import test was performed. Grouping is organizational, not a claim of application acceptance testing.

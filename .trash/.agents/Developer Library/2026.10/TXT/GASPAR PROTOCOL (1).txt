@@ -1,0 +1,242 @@
+# |DEV NOTE, CAN REMOVE "#|{}|" FROM OUTPUT|
+# |IF HEADER "CHANGE HISTORY" AND "BEHAVIOUR" > 5,000 CHARACTERS, PROVIDE SEPERATE FILE INCLUDING BOTH! !MANDATORY!| 
+# |IF DEPENCIES "DIPENDENCIES/DIRECT"> 2,100 CHARACTERS, PROVIDE SIBLING WORKER.PY FOR LOADING DIRECT DEPENDENCIES| 
+# |DEPENDENCIES SIBLING WORKER.PY - (REDUCED HEADER)"
+# |HEADER BEGINS HERE|
+# | if ""#{}" = Insert Note Response" if ""{}" = Insert Code"
+"""
+# =============================================================================
+# SCRIPT NAME: 
+# SCRIPT VERSION: v0.0.1
+# STAGE: Alpha
+#
+# PURPOSE:
+# Current Development template for GASPAR PROTOCOL workers.
+# Demonstrates the standard layout:
+# MANDATORY Reference template for GASPAR PROTOCOL workers. 
+#        - metadata header, change history and behaviour
+#        - core-isolated, dependency-injection layout.
+#        - the dependencies-shown-first,
+#        - Dependencies grouped by category: 
+#        - CONFIGURATION SOURCE (OPTIONAL)
+#        - INPUT / SOURCE, OUTPUT,
+#        - #=WARNING!= LAYER
+#        -  PROCESSING,
+#        - #=WARNING!= LAYER
+#        -  RUNTIME,
+#        - #TRIPLE #=WARNING!= LAYER
+#        -  CORE CONTRACTS
+#        - #TRIPLE #=WARNING!= LAYER
+#        -  CORE/PURE LOGIC
+#        - #=WARNING!= LAYER
+#        -  ADAPTERS
+#        - #=WARNING!= LAYER
+#        -  COMPOSITION ROOT
+# sign   - HAMILTON R. BETANCOURT 2026 
+#
+# ============================================================================="""
+#
+# AUTHOR:
+# hbetancourt@rushparalegals.com
+#
+# ORIGINAL CREATION:
+# 2026-10-16
+#
+# LAST MODIFIED:
+# {}
+
+#===============================================================================
+# CHANGE HISTORY:
+#===============================================================================
+
+# v0.0.1: AUTHOR #{if ai, add agent name, !MANDATORY!}
+#        - Initial template.
+
+#===============================================================================
+# BEHAVIOUR:
+#===============================================================================
+#
+# STATUS:
+# Alpha - template and local diagnostic use.
+#
+# WARNINGS:
+# {}
+
+# ARCHITECTURE RULE:
+# {}
+
+# WHERE TO EDIT WHAT:
+# {}
+
+# =============================================================================
+# |HEADER ENDS HERE|
+
+"""
+#===============================================================================
+# IMPORTS:
+#==============================================================================="""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+
+from dataclasses import dataclass, fields
+from datetime import datetime
+from pathlib import Path
+from typing import Callable, Optional
+
+# |DEPENDENCIES BEGIN HERE|
+"""
+# =============================================================================
+# DEPENDENCIES / CONFIGURATION
+# Edit values here. Never edit the CORE to change any of these.
+# ============================================================================="""
+
+# --- CONFIGURATION SOURCE ---------------------------------------------------
+
+CONFIG_FILE = {IF SIBLING = TRUE, {INPUT SIBLING_NAME.PY}, IF SIBLING = NONE, {PING FOR DEPENDENCIES HUB}, IF { DEPENDENCIES HUB = NOT FOUND, {INPUT = NONE}
+
+# None = use the defaults defined below.
+# Set config input here, replace = None "{}"
+
+# --- if "CONFIG_FILE = NONE" = BYPASSED = USE DIRECT CONFIGURATION CONTROLS ------------------
+#
+"""
+# =============================================================================
+# DEPENDENCIES / DIRECT
+# Edit values here. Never edit the CORE to change any of these.
+# ============================================================================="""
+
+# --- INPUT / SOURCE ---------------------------------------------------------
+
+ROOT_DIRECTORY = [defined by script objective]
+# None = use the current working directory.
+# To inspect another directory, replace None with a path string.
+
+
+# --- OUTPUT -----------------------------------------------------------------
+
+# None = use the Windows temporary directory.
+OUTPUT_DIRECTORY = [defined by script objective]
+OUTPUT_FILENAME_PREFIX = [defined by script objective]
+OUTPUT_ENCODING = [defined by script objective]
+"""
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUESTED!!!
+#==============================================================================="""
+
+# --- PROCESSING -------------------------------------------------------------
+
+# [defined by processing objective].
+
+
+# [defined by processing objective].
+
+
+# [defined by processing objective].
+
+
+# [can add more].
+
+""""
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUESTED!!!
+#==============================================================================="""
+
+# --- RUNTIME ----------------------------------------------------------------
+
+# [defined by runtime objective].
+
+
+# [defined by runtime objective].
+
+
+# [can add more].
+
+
+# --- SERVICE DEPENDENCIES ---------------------------------------------------
+# Lister, writer and opener are wired in build_services() (COMPOSITION ROOT).
+
+"""
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#==============================================================================="""
+
+
+"""
+# =============================================================================
+# CORE CONTRACTS
+# What the core accepts and returns. Defined by design; not config.
+# ============================================================================="""
+
+
+"""
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================
+
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#===============================================================================""
+
+
+"""
+# =============================================================================
+# CORE/PURE LOGIC
+# Pure logic. No physical paths, no file/OS calls, no config reading.
+# Everything it needs arrives through its parameters.
+# ============================================================================="""
+
+
+"""
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#==============================================================================="""
+
+"""
+# =============================================================================
+# ADAPTERS
+# All I/O lives here. Replace any adapter without touching the core as long
+# as the contract (see CORE CONTRACTS) is kept.
+# ============================================================================="""
+
+
+
+
+# --- Dry-run replacements (same contracts as the real adapters) -------------
+
+
+"""
+#===============================================================================
+# WARNING! YOU'RE ENTERING SOURCE CODE TERRITORY, DO NOT EDIT UNLESS REQUEST!!!
+#==============================================================================="""
+""""
+# =============================================================================
+# COMPOSITION ROOT
+# The only place that knows paths, config sources and which adapters are used.
+# ============================================================================="""
+
+
+
+#===============================================================================
+# HAMILTON R. BETANCOURT 2026
+#===============================================================================

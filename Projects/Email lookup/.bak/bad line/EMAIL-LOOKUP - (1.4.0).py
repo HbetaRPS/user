@@ -1,0 +1,3438 @@
+
+# =====================================================================
+# EMAIL-LOOKUP.py
+# VERSION: 1.4.0
+# AUTHOR: Hamilton R. Betancourt
+# AGENT: ChatGPT OpenAI
+# PROJECT: GASPAR OS
+#
+# PURPOSE:
+#   OUTLOOK GLOBAL EMAIL LOOKUP AND ATTACHMENT DOWNLOADER
+#
+# REQUIREMENTS:
+#   Python 3.10+
+#   Windows
+#   Outlook Classic
+#   tksheet 7.6.0
+#   openpyxl
+#   pywin32
+#
+# VERSION 1.3.0:
+#   - CONSOLIDATED MONTHLY REPORT ACROSS ALL DOMAINS
+#   - DOMAIN COLUMN IN CONSOLIDATED REPORT
+#   - SENDER FOLDER: LOCAL-PART@ - DISPLAY NAME
+#   - OUTLOOK STORE SELECTOR
+#   - RECURSIVE SCAN OF ALL STORE FOLDERS
+#   - GLOBAL NEWEST-TO-OLDEST SEARCH
+#   - SENDER DISPLAY NAME RESOLUTION
+#   - MONTH / DOMAIN / SENDER FOLDER STRUCTURE
+#   - IMAGE SUBFOLDER
+#   - ORIGINAL ATTACHMENT FILENAMES
+#   - DUPLICATE FILE SUFFIXES
+#   - MONTHLY DOMAIN EXCEL REPORTS
+#   - DOCUMENT TYPE CLASSIFICATION
+#   - SQLITE DOWNLOAD MANIFEST
+#   - DUPLICATE-PROOF REPORT RECORDS
+#   - PERSISTENT REPORT REBUILD
+#   - TKSHEET 7.6.0
+#
+# VERSION 1.4.0:
+#   - GLOBAL RECEIVED-TIME RANGE FILTER APPLIED PER OUTLOOK FOLDER
+#   - ORIGINAL EXCEL ATTACHMENT PLUS METADATA-ENRICHED COPY
+#   - EXCEL METADATA APPENDED TO THE FIRST WORKSHEET
+#   - SUBJECT / SENDER / RECEIVED DATE / SENDER DOMAIN FIELDS
+#   - MANIFEST TRACKS ORIGINAL AND EDITED FILE PATHS
+#
+# OUTPUT:
+#   SELECTED ROOT/
+#       YYYY - MM/
+#           MONTHLY_ATTACHMENT_REPORT.xlsx
+#           @domain.com/
+#               ATTACHMENT_REPORT.xlsx
+#               sender@ - Display Name/
+#                   document.pdf
+#                   spreadsheet.xlsx
+#                   images/
+#                       image.png
+#
+# =====================================================================
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import queue
+import re
+import sqlite3
+import shutil
+import threading
+import tkinter as tk
+
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import datetime, date, timedelta
+from pathlib import Path
+from typing import Any
+
+from tkinter import ttk, filedialog, messagebox
+
+
+# =====================================================================
+# -- DEPENDENCIES --
+# =====================================================================
+
+try:
+    import tksheet
+    from tksheet import Sheet
+
+    from openpyxl import Workbook, load_workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.utils import get_column_letter
+
+    import pythoncom
+    import win32com.client
+
+except ImportError as exc:
+
+    raise SystemExit(
+        f"EMAIL-LOOKUP | MISSING DEPENDENCY: {exc}\n\n"
+        "INSTALL:\n"
+        "py -m pip install tksheet==7.6.0 openpyxl pywin32"
+    )
+
+
+# =====================================================================
+# -- APPLICATION CONFIGURATION --
+# =====================================================================
+
+APP_NAME = "EMAIL-LOOKUP"
+APP_VERSION = "1.4.0"
+
+BASE_DIR = Path(__file__).resolve().parent
+
+LOG_FILE = BASE_DIR / "EMAIL-LOOKUP.log"
+
+DEFAULT_OUTPUT = (
+    Path.home()
+    / "Documents"
+    / "EMAIL-LOOKUP-DOWNLOADS"
+)
+
+MANIFEST_NAME = ".EMAIL-LOOKUP-MANIFEST.sqlite3"
+
+INITIAL_ROWS = 200
+
+HEADERS = [
+    "EMAIL / SENDER",
+    "FROM DATE",
+    "TO DATE",
+    "STATUS",
+    "EMAILS FOUND",
+    "ATTACHMENTS",
+]
+
+OL_MAIL_ITEM = 43
+
+OL_SMTP_ADDRESS = (
+    "http://schemas.microsoft.com/mapi/proptag/0x5D01001E"
+)
+
+IMAGE_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif",
+    ".bmp", ".tif", ".tiff", ".webp",
+    ".ico", ".heic", ".svg"
+}
+
+DOCUMENT_TYPES = {
+    ".pdf": "PDF DOCUMENT",
+
+    ".doc": "WORD DOCUMENT",
+    ".docx": "WORD DOCUMENT",
+    ".odt": "WORD DOCUMENT",
+    ".rtf": "WORD DOCUMENT",
+
+    ".xls": "SPREADSHEET",
+    ".xlsx": "SPREADSHEET",
+    ".xlsm": "SPREADSHEET",
+    ".xlsb": "SPREADSHEET",
+    ".csv": "SPREADSHEET",
+    ".ods": "SPREADSHEET",
+
+    ".ppt": "PRESENTATION",
+    ".pptx": "PRESENTATION",
+    ".odp": "PRESENTATION",
+
+    ".png": "IMAGE",
+    ".jpg": "IMAGE",
+    ".jpeg": "IMAGE",
+    ".gif": "IMAGE",
+    ".bmp": "IMAGE",
+    ".tif": "IMAGE",
+    ".tiff": "IMAGE",
+    ".webp": "IMAGE",
+    ".ico": "IMAGE",
+    ".heic": "IMAGE",
+    ".svg": "IMAGE",
+
+    ".msg": "EMAIL MESSAGE",
+    ".eml": "EMAIL MESSAGE",
+
+    ".zip": "ARCHIVE",
+    ".rar": "ARCHIVE",
+    ".7z": "ARCHIVE",
+    ".tar": "ARCHIVE",
+    ".gz": "ARCHIVE",
+
+    ".txt": "TEXT DOCUMENT",
+    ".log": "TEXT DOCUMENT",
+
+    ".html": "WEB DOCUMENT",
+    ".htm": "WEB DOCUMENT",
+
+    ".xml": "DATA DOCUMENT",
+    ".json": "DATA DOCUMENT",
+
+    ".mp3": "AUDIO",
+    ".wav": "AUDIO",
+    ".m4a": "AUDIO",
+
+    ".mp4": "VIDEO",
+    ".mov": "VIDEO",
+    ".avi": "VIDEO",
+    ".mkv": "VIDEO",
+}
+
+
+# =====================================================================
+# -- LOGGING --
+# =====================================================================
+
+logger = logging.getLogger(APP_NAME)
+logger.setLevel(logging.INFO)
+
+if not logger.handlers:
+
+    handler = logging.FileHandler(
+        LOG_FILE,
+        encoding="utf-8"
+    )
+
+    handler.setFormatter(
+        logging.Formatter(
+            "%(asctime)s | %(levelname)s | %(message)s"
+        )
+    )
+
+    logger.addHandler(handler)
+
+
+# =====================================================================
+# -- DATA STRUCTURES --
+# =====================================================================
+
+@dataclass
+class SearchRow:
+
+    row_number: int
+    sender: str
+    from_date: date | None
+    to_date: date | None
+
+    emails_found: int = 0
+    attachments_downloaded: int = 0
+    errors: int = 0
+
+
+@dataclass
+class StoreInfo:
+
+    name: str
+    store_id: str
+    display_name: str
+
+
+@dataclass
+class MailRecord:
+
+    received: datetime
+    mail: Any
+    folder_name: str
+
+
+# =====================================================================
+# -- GENERAL HELPERS --
+# =====================================================================
+
+def safe_filename(value: str) -> str:
+
+    value = re.sub(
+        r'[<>:"/\\|?*]',
+        "_",
+        str(value)
+    )
+
+    value = re.sub(
+        r"\s+",
+        " ",
+        value.strip()
+    )
+
+    value = value.rstrip(". ")
+
+    return value[:150] or "UNKNOWN"
+
+
+def unique_path(path: Path) -> Path:
+
+    if not path.exists():
+        return path
+
+    counter = 2
+
+    while True:
+
+        candidate = path.with_name(
+            f"{path.stem}_{counter}{path.suffix}"
+        )
+
+        if not candidate.exists():
+            return candidate
+
+        counter += 1
+
+
+def parse_date(value: Any) -> date | None:
+
+    if value is None:
+        return None
+
+    value = str(value).strip()
+
+    if not value:
+        return None
+
+    formats = (
+        "%m/%d/%Y",
+        "%m/%d/%y",
+        "%Y-%m-%d",
+        "%m-%d-%Y",
+        "%d/%m/%Y",
+        "%Y/%m/%d",
+    )
+
+    for fmt in formats:
+
+        try:
+            return datetime.strptime(
+                value,
+                fmt
+            ).date()
+
+        except ValueError:
+            continue
+
+    raise ValueError(
+        f"INVALID DATE: {value}. USE MM/DD/YYYY."
+    )
+
+
+def outlook_restrict_datetime(value: datetime) -> str:
+
+    # Outlook Items.Restrict expects a locale-readable date literal.
+    # The date is formatted explicitly in the common US Outlook format.
+    return value.strftime("%m/%d/%Y %I:%M %p")
+
+
+def normalize_received(value: Any) -> datetime:
+
+    if isinstance(value, datetime):
+
+        return value.replace(tzinfo=None)
+
+    return datetime(
+        value.year,
+        value.month,
+        value.day,
+        value.hour,
+        value.minute,
+        value.second
+    )
+
+
+def classify_document(filename: str) -> str:
+
+    extension = Path(filename).suffix.lower()
+
+    return DOCUMENT_TYPES.get(
+        extension,
+        "OTHER"
+    )
+
+
+def get_domain(sender: str) -> str:
+
+    sender = sender.strip().lower()
+
+    if "@" not in sender:
+        return "@unknown"
+
+    domain = sender.rsplit("@", 1)[1]
+
+    return "@" + safe_filename(domain).lower()
+
+
+# =====================================================================
+# -- OUTLOOK SENDER RESOLUTION --
+# =====================================================================
+
+def get_sender_smtp(mail: Any) -> str:
+
+    try:
+
+        address_type = str(
+            getattr(mail, "SenderEmailType", "")
+        ).upper()
+
+        address = str(
+            getattr(mail, "SenderEmailAddress", "") or ""
+        ).strip()
+
+        if address_type == "SMTP" and "@" in address:
+            return address.lower()
+
+        try:
+
+            sender = mail.Sender
+
+            if sender:
+
+                exchange_user = sender.GetExchangeUser()
+
+                if exchange_user:
+
+                    smtp = str(
+                        exchange_user.PrimarySmtpAddress or ""
+                    ).strip()
+
+                    if smtp:
+                        return smtp.lower()
+
+                distribution = (
+                    sender.GetExchangeDistributionList()
+                )
+
+                if distribution:
+
+                    smtp = str(
+                        distribution.PrimarySmtpAddress or ""
+                    ).strip()
+
+                    if smtp:
+                        return smtp.lower()
+
+        except Exception:
+            pass
+
+        try:
+
+            smtp = mail.PropertyAccessor.GetProperty(
+                OL_SMTP_ADDRESS
+            )
+
+            if smtp:
+                return str(smtp).strip().lower()
+
+        except Exception:
+            pass
+
+        return address.lower()
+
+    except Exception:
+        return ""
+
+
+def get_sender_display_name(mail: Any) -> str:
+
+    # Prefer Outlook's resolved sender display name.
+
+    try:
+
+        value = str(
+            getattr(mail, "SenderName", "") or ""
+        ).strip()
+
+        if value:
+            return value
+
+    except Exception:
+        pass
+
+    # Exchange fallback.
+
+    try:
+
+        sender = mail.Sender
+
+        if sender:
+
+            exchange_user = sender.GetExchangeUser()
+
+            if exchange_user:
+
+                value = str(
+                    exchange_user.Name or ""
+                ).strip()
+
+                if value:
+                    return value
+
+    except Exception:
+        pass
+
+    # Final fallback: use the local part of the email.
+
+    return "UNKNOWN"
+
+
+# =====================================================================
+# -- SQLITE MANIFEST --
+# =====================================================================
+
+class DownloadManifest:
+
+    def __init__(self, output_directory: Path):
+
+        self.path = (
+            output_directory / MANIFEST_NAME
+        )
+
+        self.connection = sqlite3.connect(
+            self.path,
+            timeout=30
+        )
+
+        self.connection.execute(
+            "PRAGMA journal_mode=WAL"
+        )
+
+        self.connection.execute(
+            "PRAGMA busy_timeout=30000"
+        )
+
+        self._initialize()
+
+    def _initialize(self):
+
+        self.connection.execute("""
+            CREATE TABLE IF NOT EXISTS downloads (
+
+                attachment_key TEXT PRIMARY KEY,
+
+                received TEXT NOT NULL,
+
+                sender TEXT NOT NULL,
+
+                display_name TEXT NOT NULL,
+
+                subject TEXT NOT NULL,
+
+                attachment_name TEXT NOT NULL,
+
+                document_type TEXT NOT NULL,
+
+                file_type TEXT NOT NULL,
+
+                saved_file TEXT NOT NULL,
+
+                edited_file TEXT NOT NULL DEFAULT '',
+
+                report_path TEXT NOT NULL,
+
+                folder_name TEXT NOT NULL,
+
+                created_at TEXT NOT NULL
+            )
+        """)
+
+        columns = {
+            row[1]
+            for row in self.connection.execute(
+                "PRAGMA table_info(downloads)"
+            ).fetchall()
+        }
+
+        if "edited_file" not in columns:
+            self.connection.execute(
+                "ALTER TABLE downloads ADD COLUMN edited_file TEXT NOT NULL DEFAULT ''"
+            )
+
+        self.connection.commit()
+
+    @staticmethod
+    def make_key(
+        store_id: str,
+        entry_id: str,
+        sender: str,
+        received: datetime,
+        subject: str,
+        attachment_index: int,
+        attachment_name: str
+    ) -> str:
+
+        identity = "|".join([
+            store_id,
+            entry_id,
+            sender,
+            received.isoformat(),
+            subject,
+            str(attachment_index),
+            attachment_name
+        ])
+
+        return hashlib.sha256(
+            identity.encode("utf-8", errors="replace")
+        ).hexdigest()
+
+    def exists(self, key: str) -> str | None:
+
+        result = self.connection.execute(
+            """
+            SELECT saved_file
+            FROM downloads
+            WHERE attachment_key = ?
+            """,
+            (key,)
+        ).fetchone()
+
+        if not result:
+            return None
+
+        saved_file = Path(result[0])
+
+        if saved_file.exists():
+            return str(saved_file)
+
+        return None
+
+    def update_edited_file(self, key: str, edited_file: str):
+
+        self.connection.execute(
+            "UPDATE downloads SET edited_file = ? WHERE attachment_key = ?",
+            (edited_file, key)
+        )
+        self.connection.commit()
+
+    def add(self, record: dict):
+
+        self.connection.execute(
+            """
+            INSERT OR IGNORE INTO downloads (
+                attachment_key,
+                received,
+                sender,
+                display_name,
+                subject,
+                attachment_name,
+                document_type,
+                file_type,
+                saved_file,
+                edited_file,
+                report_path,
+                folder_name,
+                created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                record["attachment_key"],
+                record["received"],
+                record["sender"],
+                record["display_name"],
+                record["subject"],
+                record["attachment_name"],
+                record["document_type"],
+                record["file_type"],
+                record["saved_file"],
+                record.get("edited_file", ""),
+                record["report_path"],
+                record["folder_name"],
+                datetime.now().isoformat()
+            )
+        )
+
+        self.connection.commit()
+
+    def get_all_report_groups(self):
+
+        cursor = self.connection.execute(
+            """
+            SELECT
+                report_path,
+                received,
+                sender,
+                display_name,
+                subject,
+                attachment_name,
+                document_type,
+                file_type,
+                saved_file
+            FROM downloads
+            ORDER BY received DESC
+            """
+        )
+
+        groups = defaultdict(list)
+
+        for record in cursor:
+
+            groups[record[0]].append(
+                record[1:]
+            )
+
+        return groups
+
+    def close(self):
+
+        if self.connection:
+
+            self.connection.commit()
+            self.connection.close()
+
+
+# =====================================================================
+# -- EXCEL REPORTS --
+# =====================================================================
+
+class DomainReportManager:
+
+    HEADERS = [
+        "RECEIVED DATE",
+        "SENDER",
+        "DISPLAY NAME",
+        "EMAIL SUBJECT",
+        "ATTACHMENT NAME",
+        "DOCUMENT TYPE",
+        "FILE TYPE",
+        "SAVED FILE",
+    ]
+
+    MONTHLY_HEADERS = ["DOMAIN", *HEADERS]
+
+    DOMAIN_WIDTHS = [
+        23, 35, 28, 55,
+        42, 24, 16, 75
+    ]
+
+    MONTHLY_WIDTHS = [22, *DOMAIN_WIDTHS]
+
+    @staticmethod
+    def _write_workbook(
+        destination: Path,
+        headers: list[str],
+        rows: list[list[Any]],
+        widths: list[int]
+    ):
+
+        destination.parent.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = "ATTACHMENTS"
+        sheet.append(headers)
+
+        for cell in sheet[1]:
+
+            cell.font = Font(
+                bold=True,
+                color="FFFFFF",
+                name="Segoe UI"
+            )
+
+            cell.fill = PatternFill(
+                "solid",
+                fgColor="193F5C"
+            )
+
+            cell.alignment = Alignment(
+                horizontal="center",
+                vertical="center"
+            )
+
+        for row in rows:
+            sheet.append(row)
+
+        for index, width in enumerate(widths, 1):
+
+            sheet.column_dimensions[
+                get_column_letter(index)
+            ].width = width
+
+        sheet.freeze_panes = "A2"
+        sheet.auto_filter.ref = sheet.dimensions
+        sheet.row_dimensions[1].height = 25
+
+        # Atomic replacement avoids leaving a partial workbook.
+        temporary = destination.with_name(
+            destination.stem + ".tmp.xlsx"
+        )
+
+        try:
+            workbook.save(temporary)
+            temporary.replace(destination)
+        finally:
+            try:
+                workbook.close()
+            except Exception:
+                pass
+
+    @classmethod
+    def save_all(
+        cls,
+        manifest: DownloadManifest,
+        events: queue.Queue
+    ):
+
+        domain_groups = manifest.get_all_report_groups()
+        monthly_groups = defaultdict(list)
+
+        # Rebuild monthly consolidated rows from the same SQLite
+        # records used by the per-domain reports.
+        for report_name, records in domain_groups.items():
+
+            domain_report = Path(report_name)
+            domain_name = domain_report.parent.name
+            month_folder = domain_report.parent.parent
+
+            for record in records:
+                monthly_groups[month_folder].append([
+                    domain_name,
+                    *record
+                ])
+
+        # -------------------------------------------------------------
+        # PER-DOMAIN REPORTS
+        # -------------------------------------------------------------
+
+        for report_name, records in domain_groups.items():
+
+            destination = Path(report_name)
+
+            cls._write_workbook(
+                destination=destination,
+                headers=cls.HEADERS,
+                rows=[list(record) for record in records],
+                widths=cls.DOMAIN_WIDTHS
+            )
+
+            events.put({
+                "event": "LOG",
+                "message": (
+                    f"DOMAIN REPORT UPDATED | {destination} | "
+                    f"ATTACHMENTS: {len(records)}"
+                )
+            })
+
+        # -------------------------------------------------------------
+        # CONSOLIDATED MONTHLY REPORTS (ALL DOMAINS)
+        # -------------------------------------------------------------
+
+        for month_folder, records in monthly_groups.items():
+
+            destination = (
+                month_folder
+                / f"{month_folder.name.replace(' - ', '-')}_MONTHLY_ATTACHMENT_REPORT.xlsx"
+            )
+
+            # Keep a deterministic newest-to-oldest ordering.
+            records.sort(
+                key=lambda item: str(item[1]),
+                reverse=True
+            )
+
+            cls._write_workbook(
+                destination=destination,
+                headers=cls.MONTHLY_HEADERS,
+                rows=records,
+                widths=cls.MONTHLY_WIDTHS
+            )
+
+            events.put({
+                "event": "LOG",
+                "message": (
+                    f"MONTHLY CONSOLIDATED REPORT UPDATED | "
+                    f"{destination} | "
+                    f"DOMAINS: {len({row[0] for row in records})} | "
+                    f"ATTACHMENTS: {len(records)}"
+                )
+            })
+
+# =====================================================================
+# -- OUTLOOK STORE CATALOG --
+# =====================================================================
+
+def enumerate_outlook_stores() -> list[StoreInfo]:
+
+    pythoncom.CoInitialize()
+
+    try:
+
+        outlook = win32com.client.Dispatch(
+            "Outlook.Application"
+        )
+
+        namespace = outlook.GetNamespace("MAPI")
+
+        stores = namespace.Stores
+
+        results = []
+
+        for index in range(1, stores.Count + 1):
+
+            try:
+
+                store = stores.Item(index)
+
+                name = str(
+                    getattr(
+                        store,
+                        "DisplayName",
+                        f"OUTLOOK STORE {index}"
+                    )
+                )
+
+                store_id = str(store.StoreID)
+
+                if store_id:
+
+                    results.append(
+                        StoreInfo(
+                            name=name,
+                            store_id=store_id,
+                            display_name=name
+                        )
+                    )
+
+            except Exception as exc:
+
+                logger.warning(
+                    "STORE ENUMERATION ERROR | %s",
+                    exc
+                )
+
+        return results
+
+    finally:
+
+        pythoncom.CoUninitialize()
+
+
+# =====================================================================
+# -- OUTLOOK DOWNLOAD ENGINE --
+# =====================================================================
+
+class OutlookDownloader:
+
+    def __init__(
+        self,
+        output_directory: Path,
+        events: queue.Queue,
+        stop_event: threading.Event,
+        rows: list[SearchRow],
+        selected_store_id: str,
+        global_from_date: date | None,
+        global_to_date: date | None
+    ):
+
+        self.output_directory = output_directory
+
+        self.events = events
+        self.stop_event = stop_event
+
+        self.rows = rows
+        self.selected_store_id = selected_store_id
+        self.global_from_date = global_from_date
+        self.global_to_date = global_to_date
+
+        self.outlook = None
+        self.namespace = None
+        self.selected_store = None
+
+        self.manifest = None
+
+        self.total_emails = 0
+        self.total_attachments = 0
+        self.total_messages_scanned = 0
+        self.total_folders_scanned = 0
+
+        self.sender_index = defaultdict(list)
+
+        for row in rows:
+
+            self.sender_index[
+                row.sender.lower()
+            ].append(row)
+
+    # =================================================================
+    # -- EVENTS --
+    # =================================================================
+
+    def emit(self, event: str, **data):
+
+        self.events.put({
+            "event": event,
+            **data
+        })
+
+    # =================================================================
+    # -- CONNECTION --
+    # =================================================================
+
+    def connect(self):
+
+        self.emit(
+            "LOG",
+            message="CONNECTING TO OUTLOOK CLASSIC..."
+        )
+
+        self.outlook = win32com.client.Dispatch(
+            "Outlook.Application"
+        )
+
+        self.namespace = self.outlook.GetNamespace("MAPI")
+
+        stores = self.namespace.Stores
+
+        for index in range(1, stores.Count + 1):
+
+            if self.stop_event.is_set():
+                break
+
+            store = stores.Item(index)
+
+            try:
+
+                if str(store.StoreID) == self.selected_store_id:
+
+                    self.selected_store = store
+                    break
+
+            except Exception:
+                continue
+
+        if self.selected_store is None:
+
+            raise RuntimeError(
+                "SELECTED OUTLOOK STORE NOT FOUND. "
+                "REFRESH THE STORE LIST."
+            )
+
+        self.emit(
+            "LOG",
+            message=(
+                "OUTLOOK CONNECTED | "
+                f"{self.selected_store.DisplayName}"
+            )
+        )
+
+    # =================================================================
+    # -- RECURSIVE FOLDER TRAVERSAL --
+    # =================================================================
+
+    def get_all_folders(self, root_folder):
+
+        stack = [root_folder]
+
+        while stack:
+
+            if self.stop_event.is_set():
+                break
+
+            folder = stack.pop()
+
+            yield folder
+
+            try:
+
+                children = folder.Folders
+
+                for index in range(
+                    children.Count,
+                    0,
+                    -1
+                ):
+
+                    try:
+
+                        stack.append(
+                            children.Item(index)
+                        )
+
+                    except Exception as exc:
+
+                        logger.warning(
+                            "SUBFOLDER ERROR | %s",
+                            exc
+                        )
+
+            except Exception as exc:
+
+                logger.warning(
+                    "FOLDER TRAVERSAL ERROR | %s",
+                    exc
+                )
+
+    # =================================================================
+    # -- GLOBAL MESSAGE COLLECTION --
+    # =================================================================
+
+    def collect_messages(self):
+
+        records = []
+
+        root_folder = (
+            self.selected_store.GetRootFolder()
+        )
+
+        self.emit(
+            "LOG",
+            message=(
+                "SCANNING ALL STORE FOLDERS | "
+                f"{root_folder.Name}"
+            )
+        )
+
+        for folder in self.get_all_folders(root_folder):
+
+            if self.stop_event.is_set():
+                break
+
+            self.total_folders_scanned += 1
+
+            folder_name = str(
+                getattr(
+                    folder,
+                    "FolderPath",
+                    getattr(folder, "Name", "UNKNOWN")
+                )
+            )
+
+            self.emit(
+                "FOLDER",
+                count=self.total_folders_scanned
+            )
+
+            try:
+
+                items = folder.Items
+
+                # Restrict the Outlook collection before iterating it.
+                # If a requested global restriction cannot be applied, skip
+                # that folder rather than silently scanning its full history.
+                restriction_parts = []
+
+                if self.global_from_date:
+                    start_dt = datetime.combine(
+                        self.global_from_date,
+                        datetime.min.time()
+                    )
+                    restriction_parts.append(
+                        "[ReceivedTime] >= '"
+                        + outlook_restrict_datetime(start_dt)
+                        + "'"
+                    )
+
+                if self.global_to_date:
+                    end_exclusive = datetime.combine(
+                        self.global_to_date + timedelta(days=1),
+                        datetime.min.time()
+                    )
+                    restriction_parts.append(
+                        "[ReceivedTime] < '"
+                        + outlook_restrict_datetime(end_exclusive)
+                        + "'"
+                    )
+
+                if restriction_parts:
+                    restriction = " AND ".join(restriction_parts)
+                    try:
+                        items = items.Restrict(restriction)
+                        self.emit(
+                            "LOG",
+                            message=(
+                                f"OUTLOOK DATE RESTRICTION | {folder_name} | "
+                                f"{restriction}"
+                            )
+                        )
+                    except Exception as exc:
+                        logger.exception(
+                            "OUTLOOK DATE RESTRICTION FAILED | %s",
+                            folder_name
+                        )
+                        self.emit(
+                            "LOG",
+                            message=(
+                                f"FOLDER SKIPPED: DATE RESTRICTION FAILED | "
+                                f"{folder_name} | {exc}"
+                            )
+                        )
+                        continue
+
+                try:
+                    items.Sort("[ReceivedTime]", True)
+                except Exception:
+                    pass
+
+                count = items.Count
+
+                for index in range(1, count + 1):
+
+                    if self.stop_event.is_set():
+                        break
+
+                    try:
+
+                        mail = items.Item(index)
+
+                        if int(
+                            getattr(mail, "Class", 0)
+                        ) != OL_MAIL_ITEM:
+                            continue
+
+                        received = normalize_received(
+                            mail.ReceivedTime
+                        )
+
+                        records.append(
+                            MailRecord(
+                                received=received,
+                                mail=mail,
+                                folder_name=folder_name
+                            )
+                        )
+
+                        self.total_messages_scanned += 1
+
+                        if self.total_messages_scanned % 250 == 0:
+
+                            self.emit(
+                                "SCAN_PROGRESS",
+                                scanned=self.total_messages_scanned,
+                                folders=self.total_folders_scanned
+                            )
+
+                    except Exception as exc:
+
+                        logger.warning(
+                            "MESSAGE COLLECTION ERROR | %s",
+                            exc
+                        )
+
+            except Exception as exc:
+
+                logger.warning(
+                    "FOLDER ACCESS ERROR | %s | %s",
+                    folder_name,
+                    exc
+                )
+
+        # GLOBAL CHRONOLOGICAL ORDER.
+
+        records.sort(
+            key=lambda record: record.received,
+            reverse=True
+        )
+
+        self.emit(
+            "SCAN_COMPLETE",
+            scanned=len(records),
+            folders=self.total_folders_scanned
+        )
+
+        return records
+
+    # =================================================================
+    # -- DATE MATCHING --
+    # =================================================================
+
+    @staticmethod
+    def matches_date(
+        received: datetime,
+        row: SearchRow
+    ) -> bool:
+
+        received_date = received.date()
+
+        if row.from_date and received_date < row.from_date:
+            return False
+
+        if row.to_date and received_date > row.to_date:
+            return False
+
+        return True
+
+    # =================================================================
+    # -- OUTPUT STRUCTURE --
+    # =================================================================
+
+    def get_sender_folder(
+        self,
+        received: datetime,
+        sender: str,
+        display_name: str
+    ) -> tuple[Path, Path]:
+
+        month_folder = (
+            self.output_directory
+            / received.strftime("%Y - %m")
+        )
+
+        domain_folder = (
+            month_folder
+            / get_domain(sender)
+        )
+
+        sender_local = (
+            sender.rsplit("@", 1)[0]
+            if "@" in sender
+            else sender
+        )
+
+        sender_folder_name = (
+            safe_filename(sender_local + "@")
+            + " - "
+            + safe_filename(display_name)
+        )
+
+        sender_folder = (
+            domain_folder
+            / sender_folder_name
+        )
+
+        sender_folder.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        return sender_folder, domain_folder
+
+    # =================================================================
+    # -- ATTACHMENT PATH --
+    # =================================================================
+
+    def build_attachment_path(
+        self,
+        attachment_name: str,
+        sender_folder: Path
+    ) -> Path:
+
+        original = Path(
+            attachment_name.replace("\\", "/")
+        ).name
+
+        original_path = Path(original)
+
+        stem = safe_filename(original_path.stem)
+
+        extension = re.sub(
+            r"[^A-Za-z0-9.]",
+            "",
+            original_path.suffix
+        )
+
+        filename = stem + extension
+
+        if extension.lower() in IMAGE_EXTENSIONS:
+
+            destination_folder = (
+                sender_folder / "images"
+            )
+
+        else:
+
+            destination_folder = sender_folder
+
+        destination_folder.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        return unique_path(
+            destination_folder / filename
+        )
+
+    # =================================================================
+    # -- EXCEL METADATA COPY --
+    # =================================================================
+
+    @staticmethod
+    def is_excel_attachment(path: Path) -> bool:
+        return path.suffix.lower() in {".xlsx", ".xlsm", ".xls", ".xlsb"}
+
+    def build_metadata_copy_path(self, original_path: Path) -> Path:
+        # Deterministic companion path prevents duplicate edited copies on reruns.
+        return original_path.with_name(
+            f"{original_path.stem} - EMAIL METADATA{original_path.suffix}"
+        )
+
+    def create_excel_metadata_copy(
+        self,
+        original_path: Path,
+        subject: str,
+        sender: str,
+        received: datetime
+    ) -> Path:
+
+        if not self.is_excel_attachment(original_path):
+            raise ValueError("ATTACHMENT IS NOT A SUPPORTED EXCEL WORKBOOK.")
+
+        edited_path = self.build_metadata_copy_path(original_path)
+        shutil.copy2(original_path, edited_path)
+
+        sender_domain = (
+            sender.rsplit("@", 1)[1].lower()
+            if "@" in sender else ""
+        )
+
+        metadata_headers = [
+            "SUBJECT",
+            "SENDER",
+            "RECEIVED DATE",
+            "SENDER DOMAIN",
+        ]
+
+        metadata_values = [
+            subject,
+            sender,
+            received,
+            sender_domain,
+        ]
+
+        excel = None
+        workbook = None
+
+        try:
+            excel = win32com.client.DispatchEx("Excel.Application")
+            excel.Visible = False
+            excel.DisplayAlerts = False
+            excel.ScreenUpdating = False
+            excel.EnableEvents = False
+
+            workbook = excel.Workbooks.Open(
+                str(edited_path.resolve()),
+                UpdateLinks=0,
+                ReadOnly=False,
+                AddToMru=False
+            )
+
+            if workbook.Worksheets.Count < 1:
+                raise RuntimeError("WORKBOOK HAS NO WORKSHEETS.")
+
+            sheet = workbook.Worksheets(1)
+            xl_formulas = -4123
+            xl_by_rows = 1
+            xl_by_columns = 2
+            xl_previous = 2
+            xl_part = 2
+
+            last_used_col_cell = sheet.Cells.Find(
+                What="*",
+                After=sheet.Cells(1, 1),
+                LookIn=xl_formulas,
+                LookAt=xl_part,
+                SearchOrder=xl_by_columns,
+                SearchDirection=xl_previous,
+                MatchCase=False
+            )
+
+            last_used_row_cell = sheet.Cells.Find(
+                What="*",
+                After=sheet.Cells(1, 1),
+                LookIn=xl_formulas,
+                LookAt=xl_part,
+                SearchOrder=xl_by_rows,
+                SearchDirection=xl_previous,
+                MatchCase=False
+            )
+
+            last_col = (
+                int(last_used_col_cell.Column)
+                if last_used_col_cell is not None else 0
+            )
+            last_row = (
+                int(last_used_row_cell.Row)
+                if last_used_row_cell is not None else 1
+            )
+
+            first_metadata_col = last_col + 1
+            header_range = sheet.Range(
+                sheet.Cells(1, first_metadata_col),
+                sheet.Cells(1, first_metadata_col + 3)
+            )
+            header_range.Value = (tuple(metadata_headers),)
+            header_range.Font.Bold = True
+            header_range.Interior.Color = 0x5C3F19
+            header_range.Font.Color = 0xFFFFFF
+
+            # Add metadata to every populated data row, without altering
+            # existing columns or rows. Row 1 remains the header row.
+            for row_index in range(2, last_row + 1):
+                source_range = sheet.Range(
+                    sheet.Cells(row_index, 1),
+                    sheet.Cells(row_index, max(last_col, 1))
+                )
+                if int(excel.WorksheetFunction.CountA(source_range)) == 0:
+                    continue
+
+                target_range = sheet.Range(
+                    sheet.Cells(row_index, first_metadata_col),
+                    sheet.Cells(row_index, first_metadata_col + 3)
+                )
+                target_range.Value = (tuple(metadata_values),)
+                target_range.Cells(1, 3).NumberFormat = "m/d/yyyy"
+
+            for offset, width in enumerate((42, 32, 18, 28)):
+                sheet.Columns(first_metadata_col + offset).ColumnWidth = width
+
+            workbook.Save()
+            workbook.Close(SaveChanges=True)
+            workbook = None
+
+            return edited_path
+
+        except Exception:
+            try:
+                if workbook is not None:
+                    workbook.Close(SaveChanges=False)
+            except Exception:
+                pass
+            try:
+                edited_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+            raise
+
+        finally:
+            if excel is not None:
+                try:
+                    excel.Quit()
+                except Exception:
+                    pass
+
+    # =================================================================
+    # -- ATTACHMENT DOWNLOAD --
+    # =================================================================
+
+    def download_attachments(
+        self,
+        mail,
+        row: SearchRow,
+        received: datetime,
+        sender: str,
+        display_name: str,
+        subject: str,
+        folder_name: str
+    ):
+
+        attachments = mail.Attachments
+
+        attachment_count = attachments.Count
+
+        self.total_emails += 1
+        row.emails_found += 1
+
+        self.emit(
+            "EMAIL",
+            row=row.row_number,
+            subject=subject,
+            attachments=attachment_count
+        )
+
+        if attachment_count == 0:
+            return
+
+        sender_folder, domain_folder = (
+            self.get_sender_folder(
+                received,
+                sender,
+                display_name
+            )
+        )
+
+        report_path = (
+            domain_folder / "ATTACHMENT_REPORT.xlsx"
+        )
+
+        try:
+
+            entry_id = str(
+                getattr(mail, "EntryID", "") or ""
+            )
+
+        except Exception:
+            entry_id = ""
+
+        for attachment_index in range(
+            1,
+            attachment_count + 1
+        ):
+
+            if self.stop_event.is_set():
+                return
+
+            original_name = ""
+
+            try:
+
+                attachment = attachments.Item(
+                    attachment_index
+                )
+
+                original_name = str(
+                    attachment.FileName or "ATTACHMENT"
+                )
+
+                key = DownloadManifest.make_key(
+                    self.selected_store_id,
+                    entry_id,
+                    sender,
+                    received,
+                    subject,
+                    attachment_index,
+                    original_name
+                )
+
+                # Avoid duplicate downloads on reruns.
+
+                existing = self.manifest.exists(key)
+
+                if existing:
+                    existing_path = Path(existing)
+                    if self.is_excel_attachment(existing_path):
+                        edited_path = self.build_metadata_copy_path(existing_path)
+                        if not edited_path.exists():
+                            try:
+                                edited_path = self.create_excel_metadata_copy(
+                                    existing_path, subject, sender, received
+                                )
+                                self.emit(
+                                    "LOG",
+                                    message=(
+                                        f"METADATA COPY CREATED | {edited_path}"
+                                    )
+                                )
+                            except Exception as metadata_exc:
+                                row.errors += 1
+                                self.emit(
+                                    "LOG",
+                                    message=(
+                                        f"EXCEL METADATA COPY ERROR | "
+                                        f"{existing_path.name} | {metadata_exc}"
+                                    )
+                                )
+                        if edited_path.exists():
+                            self.manifest.update_edited_file(
+                                key, str(edited_path)
+                            )
+                    self.emit(
+                        "LOG",
+                        message=(
+                            f"ALREADY REGISTERED | ROW {row.row_number} | "
+                            f"{original_name}"
+                        )
+                    )
+                    continue
+
+                destination = self.build_attachment_path(
+                    original_name,
+                    sender_folder
+                )
+
+                attachment.SaveAsFile(
+                    str(destination)
+                )
+
+                edited_file = ""
+                if self.is_excel_attachment(destination):
+                    try:
+                        edited_path = self.create_excel_metadata_copy(
+                            destination,
+                            subject,
+                            sender,
+                            received
+                        )
+                        edited_file = str(edited_path)
+                        self.emit(
+                            "LOG",
+                            message=(
+                                f"EXCEL METADATA COPY SAVED | {edited_path}"
+                            )
+                        )
+                    except Exception as metadata_exc:
+                        row.errors += 1
+                        logger.exception(
+                            "EXCEL METADATA COPY ERROR | %s",
+                            destination
+                        )
+                        self.emit(
+                            "LOG",
+                            message=(
+                                f"EXCEL METADATA COPY ERROR | "
+                                f"ORIGINAL PRESERVED | {destination.name} | "
+                                f"{metadata_exc}"
+                            )
+                        )
+
+                document_type = classify_document(
+                    original_name
+                )
+
+                file_type = (
+                    Path(original_name).suffix.lower()
+                    or "NO EXTENSION"
+                )
+
+                record = {
+                    "attachment_key": key,
+                    "received": received.isoformat(
+                        sep=" "
+                    ),
+                    "sender": sender,
+                    "display_name": display_name,
+                    "subject": subject,
+                    "attachment_name": original_name,
+                    "document_type": document_type,
+                    "file_type": file_type,
+                    "saved_file": str(destination),
+                    "edited_file": edited_file,
+                    "report_path": str(report_path),
+                    "folder_name": folder_name
+                }
+
+                self.manifest.add(record)
+
+                row.attachments_downloaded += 1
+                self.total_attachments += 1
+
+                self.emit(
+                    "ATTACHMENT",
+                    row=row.row_number,
+                    filename=destination.name,
+                    saved=str(destination),
+                    attachments=row.attachments_downloaded
+                )
+
+            except Exception as exc:
+
+                row.errors += 1
+
+                logger.exception(
+                    "ATTACHMENT DOWNLOAD ERROR"
+                )
+
+                self.emit(
+                    "LOG",
+                    message=(
+                        f"DOWNLOAD ERROR | "
+                        f"ROW {row.row_number} | "
+                        f"{original_name} | {exc}"
+                    )
+                )
+
+    # =================================================================
+    # -- GLOBAL MATCHING --
+    # =================================================================
+
+    def process_messages(self, records):
+
+        total = len(records)
+
+        self.emit(
+            "SEARCH_START",
+            total=total
+        )
+
+        for position, record in enumerate(records, 1):
+
+            if self.stop_event.is_set():
+                break
+
+            mail = record.mail
+            received = record.received
+
+            try:
+
+                sender = get_sender_smtp(mail)
+
+                if not sender:
+                    continue
+
+                matching_rows = self.sender_index.get(
+                    sender,
+                    []
+                )
+
+                if not matching_rows:
+                    continue
+
+                subject = str(
+                    getattr(mail, "Subject", "") or ""
+                )
+
+                display_name = get_sender_display_name(
+                    mail
+                )
+
+                for row in matching_rows:
+
+                    if not self.matches_date(received, row):
+                        continue
+
+                    if self.stop_event.is_set():
+                        break
+
+                    self.emit(
+                        "MATCH",
+                        row=row.row_number,
+                        sender=sender,
+                        subject=subject,
+                        received=received.strftime(
+                            "%Y-%m-%d %H:%M:%S"
+                        )
+                    )
+
+                    self.download_attachments(
+                        mail=mail,
+                        row=row,
+                        received=received,
+                        sender=sender,
+                        display_name=display_name,
+                        subject=subject,
+                        folder_name=record.folder_name
+                    )
+
+            except Exception as exc:
+
+                logger.exception(
+                    "MESSAGE PROCESSING ERROR"
+                )
+
+                self.emit(
+                    "LOG",
+                    message=f"MESSAGE ERROR | {exc}"
+                )
+
+            if position % 25 == 0 or position == total:
+
+                self.emit(
+                    "SEARCH_PROGRESS",
+                    position=position,
+                    total=total,
+                    emails=self.total_emails,
+                    attachments=self.total_attachments
+                )
+
+        self.emit(
+            "SEARCH_COMPLETE",
+            emails=self.total_emails,
+            attachments=self.total_attachments
+        )
+
+    # =================================================================
+    # -- ROW FINALIZATION --
+    # =================================================================
+
+    def finalize_rows(self):
+
+        for row in self.rows:
+
+            if self.stop_event.is_set():
+                status = "STOPPED"
+
+            elif row.errors:
+                status = "COMPLETED WITH ERRORS"
+
+            elif row.emails_found:
+                status = "COMPLETED"
+
+            else:
+                status = "NO EMAILS FOUND"
+
+            self.emit(
+                "ROW_COMPLETE",
+                row=row.row_number,
+                status=status,
+                emails=row.emails_found,
+                attachments=row.attachments_downloaded,
+                errors=row.errors
+            )
+
+    # =================================================================
+    # -- EXECUTION --
+    # =================================================================
+
+    def run(self):
+
+        pythoncom.CoInitialize()
+
+        try:
+
+            self.output_directory.mkdir(
+                parents=True,
+                exist_ok=True
+            )
+
+            self.manifest = DownloadManifest(
+                self.output_directory
+            )
+
+            self.emit(
+                "LOG",
+                message="GLOBAL STORE SEARCH INITIALIZED."
+            )
+
+            self.connect()
+
+            records = self.collect_messages()
+
+            if not self.stop_event.is_set():
+
+                self.process_messages(records)
+
+            else:
+
+                self.emit(
+                    "LOG",
+                    message="SEARCH STOPPED DURING COLLECTION."
+                )
+
+            self.finalize_rows()
+
+            # Rebuild per-domain and consolidated monthly reports
+            # from SQLite, preserving previous successful downloads.
+
+            DomainReportManager.save_all(
+                self.manifest,
+                self.events
+            )
+
+            self.emit(
+                "FINISHED",
+                emails=self.total_emails,
+                attachments=self.total_attachments,
+                scanned=self.total_messages_scanned,
+                folders=self.total_folders_scanned,
+                stopped=self.stop_event.is_set()
+            )
+
+        except Exception as exc:
+
+            logger.exception(
+                "GLOBAL PIPELINE FAILURE"
+            )
+
+            self.emit(
+                "FATAL",
+                message=str(exc)
+            )
+
+        finally:
+
+            if self.manifest:
+
+                try:
+                    self.manifest.close()
+                except Exception:
+                    pass
+
+            self.selected_store = None
+            self.namespace = None
+            self.outlook = None
+
+            pythoncom.CoUninitialize()
+
+
+# =====================================================================
+# -- GUI APPLICATION --
+# =====================================================================
+
+class EmailLookupApp:
+
+    def __init__(self, root: tk.Tk):
+
+        self.root = root
+
+        self.root.title(
+            f"{APP_NAME} | v{APP_VERSION}"
+        )
+
+        self.root.geometry("1350x850")
+        self.root.minsize(1050, 680)
+
+        self.events = queue.Queue()
+        self.stop_event = threading.Event()
+
+        self.worker = None
+
+        self.running = False
+        self.closing = False
+
+        self.stores = []
+        self.store_display_map = {}
+
+        self.selected_store = tk.StringVar()
+        self.store_status = tk.StringVar(
+            value="LOADING STORES"
+        )
+
+        self.output_directory = tk.StringVar(
+            value=str(DEFAULT_OUTPUT)
+        )
+
+        self.global_from_date = tk.StringVar(value="")
+        self.global_to_date = tk.StringVar(value="")
+
+        self.status_text = tk.StringVar(
+            value="READY"
+        )
+
+        self.progress_text = tk.StringVar(
+            value="0 / 0"
+        )
+
+        self.email_text = tk.StringVar(value="0")
+        self.attachment_text = tk.StringVar(value="0")
+        self.scanned_text = tk.StringVar(value="0")
+        self.folders_text = tk.StringVar(value="0")
+
+        self.total_messages = 0
+
+        self._build_style()
+        self._build_interface()
+
+        self.root.after(
+            100,
+            self._process_events
+        )
+
+        self.root.protocol(
+            "WM_DELETE_WINDOW",
+            self._on_close
+        )
+
+        self.root.after(
+            300,
+            self._refresh_stores
+        )
+
+        logger.info(
+            "%s v%s INITIALIZED",
+            APP_NAME,
+            APP_VERSION
+        )
+
+    # =================================================================
+    # -- STYLE --
+    # =================================================================
+
+    def _build_style(self):
+
+        self.root.configure(
+            background="#F0F2F5"
+        )
+
+        style = ttk.Style()
+
+        try:
+            style.theme_use("clam")
+        except Exception:
+            pass
+
+        style.configure(
+            "Tree.Horizontal.TProgressbar",
+            thickness=14,
+            background="#245A81",
+            troughcolor="#D9E0E7"
+        )
+
+    # =================================================================
+    # -- INTERFACE --
+    # =================================================================
+
+    def _build_interface(self):
+
+        main = tk.Frame(
+            self.root,
+            bg="#F0F2F5",
+            padx=16,
+            pady=12
+        )
+
+        main.pack(
+            fill="both",
+            expand=True
+        )
+
+        # HEADER
+
+        header = tk.Frame(
+            main,
+            bg="#193F5C",
+            padx=16,
+            pady=12
+        )
+
+        header.pack(
+            fill="x",
+            pady=(0, 10)
+        )
+
+        tk.Label(
+            header,
+            text="EMAIL-LOOKUP",
+            font=("Segoe UI", 16, "bold"),
+            fg="white",
+            bg="#193F5C"
+        ).pack(side="left")
+
+        tk.Label(
+            header,
+            text=(
+                f"VERSION {APP_VERSION} | "
+                "GLOBAL OUTLOOK ATTACHMENT SEARCH"
+            ),
+            font=("Segoe UI", 9),
+            fg="#D5E5F0",
+            bg="#193F5C"
+        ).pack(side="right")
+
+        # STORE PANEL
+
+        store_panel = tk.Frame(
+            main,
+            bg="white",
+            padx=12,
+            pady=10
+        )
+
+        store_panel.pack(
+            fill="x",
+            pady=(0, 10)
+        )
+
+        store_top = tk.Frame(
+            store_panel,
+            bg="white"
+        )
+
+        store_top.pack(fill="x")
+
+        tk.Label(
+            store_top,
+            text="OUTLOOK STORE SELECTION",
+            font=("Segoe UI", 11, "bold"),
+            fg="#193F5C",
+            bg="white"
+        ).pack(side="left")
+
+        self._button(
+            store_top,
+            "REFRESH STORES",
+            self._refresh_stores
+        )
+
+        store_bottom = tk.Frame(
+            store_panel,
+            bg="white"
+        )
+
+        store_bottom.pack(
+            fill="x",
+            pady=(8, 0)
+        )
+
+        self.store_combo = ttk.Combobox(
+            store_bottom,
+            textvariable=self.selected_store,
+            state="readonly",
+            font=("Segoe UI", 10),
+            width=75
+        )
+
+        self.store_combo.pack(
+            side="left",
+            fill="x",
+            expand=True,
+            ipady=5
+        )
+
+        self.store_combo.bind(
+            "<<ComboboxSelected>>",
+            self._on_store_selected
+        )
+
+        tk.Label(
+            store_bottom,
+            textvariable=self.store_status,
+            font=("Segoe UI", 9, "bold"),
+            fg="#245A81",
+            bg="white"
+        ).pack(
+            side="left",
+            padx=12
+        )
+
+        global_date_frame = tk.Frame(
+            store_panel,
+            bg="#EEF3F7",
+            padx=10,
+            pady=8
+        )
+        global_date_frame.pack(fill="x", pady=(10, 0))
+
+        tk.Label(
+            global_date_frame,
+            text="GLOBAL RECEIVED DATE RANGE",
+            font=("Segoe UI", 9, "bold"),
+            fg="#193F5C",
+            bg="#EEF3F7"
+        ).pack(side="left", padx=(0, 12))
+
+        tk.Label(
+            global_date_frame, text="FROM DATE",
+            font=("Segoe UI", 9, "bold"),
+            fg="#193F5C", bg="#EEF3F7"
+        ).pack(side="left", padx=(0, 5))
+
+        self.global_from_entry = tk.Entry(
+            global_date_frame,
+            textvariable=self.global_from_date,
+            width=13,
+            font=("Segoe UI", 10),
+            relief="solid", bd=1
+        )
+        self.global_from_entry.pack(side="left", ipady=4, padx=(0, 12))
+
+        tk.Label(
+            global_date_frame, text="TO DATE",
+            font=("Segoe UI", 9, "bold"),
+            fg="#193F5C", bg="#EEF3F7"
+        ).pack(side="left", padx=(0, 5))
+
+        self.global_to_entry = tk.Entry(
+            global_date_frame,
+            textvariable=self.global_to_date,
+            width=13,
+            font=("Segoe UI", 10),
+            relief="solid", bd=1
+        )
+        self.global_to_entry.pack(side="left", ipady=4, padx=(0, 12))
+
+        tk.Label(
+            global_date_frame,
+            text="MM/DD/YYYY | BLANK = NO LIMIT",
+            font=("Segoe UI", 8),
+            fg="#687888",
+            bg="#EEF3F7"
+        ).pack(side="left")
+
+        # TOOLBAR
+
+        toolbar = tk.Frame(
+            main,
+            bg="#F0F2F5"
+        )
+
+        toolbar.pack(
+            fill="x",
+            pady=(0, 10)
+        )
+
+        self._button(
+            toolbar,
+            "ADD 100 ROWS",
+            self._add_rows
+        )
+
+        self._button(
+            toolbar,
+            "DELETE SELECTED",
+            self._delete_selected
+        )
+
+        self._button(
+            toolbar,
+            "CLEAR INPUT",
+            self._clear_input
+        )
+
+        self._button(
+            toolbar,
+            "START DOWNLOAD",
+            self._start,
+            "#245A81",
+            "white"
+        )
+
+        self._button(
+            toolbar,
+            "STOP",
+            self._stop,
+            "#8B3434",
+            "white"
+        )
+
+        # DATA GRID
+
+        grid_panel = tk.Frame(
+            main,
+            bg="white",
+            padx=10,
+            pady=10
+        )
+
+        grid_panel.pack(
+            fill="both",
+            expand=True,
+            pady=(0, 10)
+        )
+
+        tk.Label(
+            grid_panel,
+            text="EMAIL SEARCH QUEUE",
+            font=("Segoe UI", 12, "bold"),
+            bg="white",
+            fg="#193F5C"
+        ).pack(
+            anchor="w",
+            pady=(0, 8)
+        )
+
+        initial_data = [
+            ["", "", "", "READY", "", ""]
+            for _ in range(INITIAL_ROWS)
+        ]
+
+        self.sheet = Sheet(
+            grid_panel,
+            data=initial_data,
+            headers=HEADERS,
+            show_x_scrollbar=True,
+            show_y_scrollbar=True,
+            height=320
+        )
+
+        self.sheet.pack(
+            fill="both",
+            expand=True
+        )
+
+        self.sheet.enable_bindings((
+            "single_select",
+            "row_select",
+            "column_select",
+            "drag_select",
+            "select_all",
+            "copy",
+            "cut",
+            "paste",
+            "delete",
+            "undo",
+            "edit_cell",
+            "right_click_popup_menu",
+            "rc_select",
+            "arrowkeys",
+            "tab",
+            "enter",
+            "column_width_resize",
+            "row_height_resize",
+        ))
+
+        self.sheet.set_column_widths([
+            310, 120, 120, 190, 110, 110
+        ])
+
+        # OUTPUT DIRECTORY
+
+        output_frame = tk.Frame(
+            main,
+            bg="#F0F2F5"
+        )
+
+        output_frame.pack(
+            fill="x",
+            pady=(0, 10)
+        )
+
+        tk.Label(
+            output_frame,
+            text="SELECTED ROOT / DOWNLOAD DIRECTORY",
+            font=("Segoe UI", 10, "bold"),
+            bg="#F0F2F5",
+            fg="#193F5C"
+        ).pack(anchor="w")
+
+        tk.Entry(
+            output_frame,
+            textvariable=self.output_directory,
+            font=("Segoe UI", 10),
+            relief="solid",
+            bd=1
+        ).pack(
+            side="left",
+            fill="x",
+            expand=True,
+            ipady=6,
+            pady=4
+        )
+
+        self._button(
+            output_frame,
+            "BROWSE",
+            self._browse
+        )
+
+        # PROGRESS PANEL
+
+        progress_panel = tk.Frame(
+            main,
+            bg="white",
+            padx=12,
+            pady=10
+        )
+
+        progress_panel.pack(
+            fill="x",
+            pady=(0, 10)
+        )
+
+        top = tk.Frame(
+            progress_panel,
+            bg="white"
+        )
+
+        top.pack(fill="x")
+
+        tk.Label(
+            top,
+            text="PIPELINE STATUS",
+            font=("Segoe UI", 11, "bold"),
+            bg="white",
+            fg="#193F5C"
+        ).pack(side="left")
+
+        tk.Label(
+            top,
+            textvariable=self.status_text,
+            font=("Segoe UI", 10, "bold"),
+            bg="white",
+            fg="#245A81"
+        ).pack(side="right")
+
+        self.progress = ttk.Progressbar(
+            progress_panel,
+            style="Tree.Horizontal.TProgressbar",
+            mode="determinate",
+            maximum=100
+        )
+
+        self.progress.pack(
+            fill="x",
+            pady=8
+        )
+
+        stats = tk.Frame(
+            progress_panel,
+            bg="white"
+        )
+
+        stats.pack(fill="x")
+
+        self._stat(
+            stats,
+            "MESSAGES SCANNED",
+            self.scanned_text
+        )
+
+        self._stat(
+            stats,
+            "FOLDERS SCANNED",
+            self.folders_text
+        )
+
+        self._stat(
+            stats,
+            "EMAILS FOUND",
+            self.email_text
+        )
+
+        self._stat(
+            stats,
+            "ATTACHMENTS",
+            self.attachment_text
+        )
+
+        self._stat(
+            stats,
+            "PROGRESS",
+            self.progress_text
+        )
+
+        # ACTIVITY LOG
+
+        log_panel = tk.Frame(
+            main,
+            bg="white",
+            padx=10,
+            pady=8
+        )
+
+        log_panel.pack(
+            fill="both",
+            expand=False
+        )
+
+        tk.Label(
+            log_panel,
+            text="ACTIVITY LOG",
+            font=("Segoe UI", 11, "bold"),
+            bg="white",
+            fg="#193F5C"
+        ).pack(anchor="w")
+
+        self.log_text = tk.Text(
+            log_panel,
+            height=6,
+            font=("Consolas", 9),
+            bg="#17212B",
+            fg="#D8E4EC",
+            insertbackground="white",
+            relief="flat",
+            wrap="word",
+            state="disabled"
+        )
+
+        self.log_text.pack(
+            fill="both",
+            expand=True,
+            pady=(6, 0)
+        )
+
+        self._log(
+            f"{APP_NAME} v{APP_VERSION} READY."
+        )
+
+        self._log(
+            "SELECT AN OUTLOOK STORE BEFORE STARTING."
+        )
+
+        self._log(
+            "ALL STORE FOLDERS WILL BE SCANNED WITH OPTIONAL GLOBAL DATE RESTRICTION."
+        )
+
+        self._log(
+            "EXCEL ATTACHMENTS: ORIGINAL + METADATA-ENRICHED COPY."
+        )
+
+        self._log(
+            "REPORTS: PER-DOMAIN + CONSOLIDATED MONTHLY EXCEL."
+        )
+
+    # =================================================================
+    # -- GUI HELPERS --
+    # =================================================================
+
+    def _button(
+        self,
+        parent,
+        label,
+        command,
+        background="#E1E7EC",
+        foreground="#193F5C"
+    ):
+
+        button = tk.Button(
+            parent,
+            text=label,
+            command=command,
+            font=("Segoe UI", 10, "bold"),
+            bg=background,
+            fg=foreground,
+            activebackground="#193F5C",
+            activeforeground="white",
+            relief="flat",
+            cursor="hand2",
+            padx=12,
+            pady=8
+        )
+
+        button.pack(
+            side="left",
+            padx=(0, 6)
+        )
+
+        return button
+
+    def _stat(self, parent, label, variable):
+
+        frame = tk.Frame(
+            parent,
+            bg="white"
+        )
+
+        frame.pack(
+            side="left",
+            padx=(0, 20)
+        )
+
+        tk.Label(
+            frame,
+            text=label,
+            font=("Segoe UI", 9),
+            fg="#687888",
+            bg="white"
+        ).pack(anchor="w")
+
+        tk.Label(
+            frame,
+            textvariable=variable,
+            font=("Segoe UI", 12, "bold"),
+            fg="#193F5C",
+            bg="white"
+        ).pack(anchor="w")
+
+    def _log(self, message: str):
+
+        timestamp = datetime.now().strftime(
+            "%H:%M:%S"
+        )
+
+        self.log_text.configure(
+            state="normal"
+        )
+
+        self.log_text.insert(
+            "end",
+            f"{timestamp} | {message}\n"
+        )
+
+        self.log_text.see("end")
+
+        self.log_text.configure(
+            state="disabled"
+        )
+
+        logger.info(message)
+
+    # =================================================================
+    # -- STORE SELECTION --
+    # =================================================================
+
+    def _refresh_stores(self):
+
+        if self.running:
+            return
+
+        self.store_status.set(
+            "LOADING STORES..."
+        )
+
+        self._log(
+            "REFRESHING OUTLOOK STORE LIST..."
+        )
+
+        try:
+
+            previous_id = self.store_display_map.get(
+                self.selected_store.get()
+            )
+
+            stores = enumerate_outlook_stores()
+
+            self.stores = stores
+            self.store_display_map = {}
+
+            values = []
+
+            for index, store in enumerate(stores, 1):
+
+                display = (
+                    f"{index:02d} | {store.display_name}"
+                )
+
+                values.append(display)
+
+                self.store_display_map[display] = (
+                    store.store_id
+                )
+
+            self.store_combo["values"] = values
+
+            selected = None
+
+            if previous_id:
+
+                for display, store_id in (
+                    self.store_display_map.items()
+                ):
+
+                    if store_id == previous_id:
+                        selected = display
+                        break
+
+            if selected is None and values:
+                selected = values[0]
+
+            if selected:
+
+                self.selected_store.set(selected)
+
+                self.store_status.set(
+                    f"{len(stores)} STORE(S) AVAILABLE"
+                )
+
+                self._on_store_selected()
+
+            else:
+
+                self.selected_store.set("")
+
+                self.store_status.set(
+                    "NO STORES FOUND"
+                )
+
+                self._log(
+                    "NO OUTLOOK STORES FOUND."
+                )
+
+        except Exception as exc:
+
+            self.store_status.set(
+                "STORE CONNECTION ERROR"
+            )
+
+            logger.exception(
+                "STORE REFRESH ERROR"
+            )
+
+            self._log(
+                f"STORE REFRESH ERROR | {exc}"
+            )
+
+            messagebox.showerror(
+                "OUTLOOK STORE ERROR",
+                str(exc)
+            )
+
+    def _on_store_selected(self, event=None):
+
+        display = self.selected_store.get()
+
+        store_id = self.store_display_map.get(
+            display
+        )
+
+        if not store_id:
+
+            self.store_status.set(
+                "INVALID STORE"
+            )
+
+            return
+
+        self.store_status.set(
+            "STORE SELECTED"
+        )
+
+        self._log(
+            f"SELECTED STORE | {display}"
+        )
+
+    def _get_selected_store_id(self):
+
+        store_id = self.store_display_map.get(
+            self.selected_store.get()
+        )
+
+        if not store_id:
+
+            raise ValueError(
+                "SELECT A VALID OUTLOOK STORE."
+            )
+
+        return store_id
+
+    # =================================================================
+    # -- TKSHEET 7.6.0 DATA ACCESS --
+    # =================================================================
+
+    def _get_sheet_data(self):
+
+        return self.sheet.get_sheet_data()
+
+    def _set_sheet_data(self, data):
+
+        self.sheet.set_sheet_data(
+            data,
+            reset_col_positions=False,
+            reset_row_positions=False
+        )
+
+        self.sheet.set_column_widths([
+            310, 120, 120, 190, 110, 110
+        ])
+
+    def _add_rows(self):
+
+        if self.running:
+            return
+
+        data = self._get_sheet_data()
+
+        data.extend([
+            ["", "", "", "READY", "", ""]
+            for _ in range(INITIAL_ROWS)
+        ])
+
+        self._set_sheet_data(data)
+
+        self._log(
+            f"ADDED {INITIAL_ROWS} ROWS."
+        )
+
+    def _delete_selected(self):
+
+        if self.running:
+            return
+
+        selected = self.sheet.get_selected_rows()
+
+        if not selected:
+
+            self._log(
+                "NO ROWS SELECTED."
+            )
+
+            return
+
+        data = self._get_sheet_data()
+
+        for index in sorted(selected, reverse=True):
+
+            if 0 <= index < len(data):
+                data.pop(index)
+
+        if not data:
+
+            data = [
+                ["", "", "", "READY", "", ""]
+                for _ in range(INITIAL_ROWS)
+            ]
+
+        self._set_sheet_data(data)
+
+        self._log(
+            f"DELETED {len(selected)} ROWS."
+        )
+
+    def _clear_input(self):
+
+        if self.running:
+            return
+
+        data = self._get_sheet_data()
+
+        for row in data:
+
+            while len(row) < len(HEADERS):
+                row.append("")
+
+            row[:] = [
+                "",
+                "",
+                "",
+                "READY",
+                "",
+                ""
+            ]
+
+        self._set_sheet_data(data)
+
+        self._log(
+            "INPUT QUEUE CLEARED."
+        )
+
+    # =================================================================
+    # -- INPUT VALIDATION --
+    # =================================================================
+
+    def _collect_rows(self):
+
+        data = self._get_sheet_data()
+
+        rows = []
+
+        for index, values in enumerate(data):
+
+            values = list(values)
+
+            while len(values) < 3:
+                values.append("")
+
+            sender = str(
+                values[0] or ""
+            ).strip().lower()
+
+            if not sender:
+                continue
+
+            if not re.fullmatch(
+                r"[^@\s]+@[^@\s]+\.[^@\s]+",
+                sender
+            ):
+
+                raise ValueError(
+                    f"ROW {index + 1}: INVALID EMAIL: {sender}"
+                )
+
+            from_date = parse_date(values[1])
+            to_date = parse_date(values[2])
+
+            if (
+                from_date
+                and to_date
+                and from_date > to_date
+            ):
+
+                raise ValueError(
+                    f"ROW {index + 1}: "
+                    "FROM DATE CANNOT BE AFTER TO DATE."
+                )
+
+            rows.append(
+                SearchRow(
+                    row_number=index + 1,
+                    sender=sender,
+                    from_date=from_date,
+                    to_date=to_date
+                )
+            )
+
+        return rows
+
+    # =================================================================
+    # -- OUTPUT DIRECTORY --
+    # =================================================================
+
+    def _browse(self):
+
+        selected = filedialog.askdirectory(
+            title="SELECT DOWNLOAD ROOT",
+            initialdir=self.output_directory.get()
+        )
+
+        if selected:
+            self.output_directory.set(selected)
+
+    # =================================================================
+    # -- START --
+    # =================================================================
+
+    def _start(self):
+
+        if self.running:
+            return
+
+        try:
+
+            rows = self._collect_rows()
+
+            global_from_date = parse_date(
+                self.global_from_date.get()
+            )
+            global_to_date = parse_date(
+                self.global_to_date.get()
+            )
+
+            if (
+                global_from_date
+                and global_to_date
+                and global_from_date > global_to_date
+            ):
+                raise ValueError(
+                    "GLOBAL FROM DATE CANNOT BE AFTER GLOBAL TO DATE."
+                )
+
+            store_id = self._get_selected_store_id()
+
+        except Exception as exc:
+
+            messagebox.showerror(
+                "INPUT VALIDATION",
+                str(exc)
+            )
+
+            return
+
+        if not rows:
+
+            messagebox.showwarning(
+                "EMPTY QUEUE",
+                "ADD AT LEAST ONE VALID EMAIL ADDRESS."
+            )
+
+            return
+
+        output_text = self.output_directory.get().strip()
+
+        if not output_text:
+
+            messagebox.showerror(
+                "OUTPUT DIRECTORY",
+                "SELECT A DOWNLOAD DIRECTORY."
+            )
+
+            return
+
+        output = Path(output_text)
+
+        try:
+
+            output.mkdir(
+                parents=True,
+                exist_ok=True
+            )
+
+        except Exception as exc:
+
+            messagebox.showerror(
+                "OUTPUT DIRECTORY",
+                str(exc)
+            )
+
+            return
+
+        self.stop_event.clear()
+        self.running = True
+
+        self.total_messages = 0
+
+        self.progress.configure(value=0)
+
+        self.progress_text.set("0 / 0")
+
+        self.email_text.set("0")
+        self.attachment_text.set("0")
+        self.scanned_text.set("0")
+        self.folders_text.set("0")
+
+        data = self._get_sheet_data()
+
+        for row in rows:
+
+            index = row.row_number - 1
+
+            data[index][3] = "QUEUED"
+            data[index][4] = ""
+            data[index][5] = ""
+
+        self._set_sheet_data(data)
+
+        self.status_text.set(
+            "CONNECTING TO OUTLOOK"
+        )
+
+        self._log(
+            f"STARTING SEARCH | ROWS: {len(rows)}"
+        )
+
+        self._log(
+            f"SELECTED STORE | {self.selected_store.get()}"
+        )
+
+        self._log(
+            "SEARCH SCOPE | ALL STORE FOLDERS WITH GLOBAL RECEIVED-TIME RESTRICTION."
+        )
+
+        self._log(
+            "GLOBAL DATE RANGE | "
+            f"{global_from_date or 'NO LOWER LIMIT'} TO "
+            f"{global_to_date or 'NO UPPER LIMIT'}"
+        )
+
+        self._log(
+            "SEARCH ORDER | NEWEST TO OLDEST."
+        )
+
+        self._log(
+            "OUTPUT | YYYY - MM / @DOMAIN / SENDER."
+        )
+
+        self._log(
+            "REPORT | ATTACHMENT_REPORT.XLSX PER DOMAIN."
+        )
+
+        engine = OutlookDownloader(
+            output_directory=output,
+            events=self.events,
+            stop_event=self.stop_event,
+            rows=rows,
+            selected_store_id=store_id,
+            global_from_date=global_from_date,
+            global_to_date=global_to_date
+        )
+
+        self.worker = threading.Thread(
+            target=engine.run,
+            name="EMAIL-LOOKUP-STORE-WORKER",
+            daemon=True
+        )
+
+        self.worker.start()
+
+    # =================================================================
+    # -- STOP --
+    # =================================================================
+
+    def _stop(self):
+
+        if not self.running:
+            return
+
+        self.stop_event.set()
+
+        self.status_text.set(
+            "STOPPING..."
+        )
+
+        self._log(
+            "STOP REQUESTED."
+        )
+
+    # =================================================================
+    # -- ROW UPDATE --
+    # =================================================================
+
+    def _update_row(
+        self,
+        row_number,
+        status,
+        emails=None,
+        attachments=None
+    ):
+
+        data = self._get_sheet_data()
+
+        index = row_number - 1
+
+        if not 0 <= index < len(data):
+            return
+
+        while len(data[index]) < len(HEADERS):
+            data[index].append("")
+
+        data[index][3] = status
+
+        if emails is not None:
+            data[index][4] = str(emails)
+
+        if attachments is not None:
+            data[index][5] = str(attachments)
+
+        self._set_sheet_data(data)
+
+    # =================================================================
+    # -- EVENT PROCESSING --
+    # =================================================================
+
+    def _process_events(self):
+
+        try:
+
+            while True:
+
+                event = self.events.get_nowait()
+
+                name = event.get("event")
+
+                if name == "LOG":
+
+                    self._log(
+                        event.get("message", "")
+                    )
+
+                elif name == "FOLDER":
+
+                    self.folders_text.set(
+                        str(event["count"])
+                    )
+
+                elif name == "SCAN_PROGRESS":
+
+                    self.scanned_text.set(
+                        str(event["scanned"])
+                    )
+
+                    self.folders_text.set(
+                        str(event["folders"])
+                    )
+
+                elif name == "SCAN_COMPLETE":
+
+                    self.scanned_text.set(
+                        str(event["scanned"])
+                    )
+
+                    self.folders_text.set(
+                        str(event["folders"])
+                    )
+
+                    self._log(
+                        f"COLLECTION COMPLETE | "
+                        f"FOLDERS: {event['folders']} | "
+                        f"MESSAGES: {event['scanned']}"
+                    )
+
+                elif name == "EMAIL":
+
+                    self._log(
+                        f"EMAIL FOUND | ROW {event['row']} | "
+                        f"{event['subject']} | "
+                        f"ATTACHMENTS: {event['attachments']}"
+                    )
+
+                elif name == "MATCH":
+
+                    self._update_row(
+                        event["row"],
+                        "MATCH FOUND"
+                    )
+
+                    self._log(
+                        f"MATCH | ROW {event['row']} | "
+                        f"{event['sender']} | "
+                        f"{event['received']} | "
+                        f"{event['subject']}"
+                    )
+
+                elif name == "ATTACHMENT":
+
+                    self._update_row(
+                        event["row"],
+                        "DOWNLOADING",
+                        attachments=event["attachments"]
+                    )
+
+                    self._log(
+                        f"DOWNLOADED | ROW {event['row']} | "
+                        f"{event['filename']} | "
+                        f"{event['saved']}"
+                    )
+
+                elif name == "SEARCH_START":
+
+                    self.total_messages = event["total"]
+
+                    self.progress.configure(
+                        maximum=max(1, self.total_messages),
+                        value=0
+                    )
+
+                    self.progress_text.set(
+                        f"0 / {self.total_messages}"
+                    )
+
+                    self.status_text.set(
+                        "SEARCHING CHRONOLOGICALLY"
+                    )
+
+                    self._log(
+                        f"GLOBAL SEARCH STARTED | "
+                        f"{self.total_messages} MESSAGES."
+                    )
+
+                elif name == "SEARCH_PROGRESS":
+
+                    self.progress.configure(
+                        value=event["position"]
+                    )
+
+                    self.progress_text.set(
+                        f"{event['position']} / {event['total']}"
+                    )
+
+                    self.email_text.set(
+                        str(event["emails"])
+                    )
+
+                    self.attachment_text.set(
+                        str(event["attachments"])
+                    )
+
+                elif name == "SEARCH_COMPLETE":
+
+                    self.progress.configure(
+                        value=self.total_messages
+                    )
+
+                    self.progress_text.set(
+                        f"{self.total_messages} / "
+                        f"{self.total_messages}"
+                    )
+
+                    self._log(
+                        "GLOBAL MATCHING COMPLETE."
+                    )
+
+                elif name == "ROW_COMPLETE":
+
+                    self._update_row(
+                        event["row"],
+                        event["status"],
+                        event["emails"],
+                        event["attachments"]
+                    )
+
+                    self._log(
+                        f"ROW {event['row']} | {event['status']} | "
+                        f"EMAILS: {event['emails']} | "
+                        f"ATTACHMENTS: {event['attachments']}"
+                    )
+
+                elif name == "FINISHED":
+
+                    self.running = False
+
+                    self.email_text.set(
+                        str(event["emails"])
+                    )
+
+                    self.attachment_text.set(
+                        str(event["attachments"])
+                    )
+
+                    self.scanned_text.set(
+                        str(event["scanned"])
+                    )
+
+                    self.folders_text.set(
+                        str(event["folders"])
+                    )
+
+                    self.status_text.set(
+                        "STOPPED" if event["stopped"]
+                        else "COMPLETED"
+                    )
+
+                    self._log(
+                        f"FINISHED | EMAILS: {event['emails']} | "
+                        f"NEW ATTACHMENTS: {event['attachments']} | "
+                        f"FOLDERS: {event['folders']} | "
+                        f"MESSAGES: {event['scanned']}"
+                    )
+
+                    self._log(
+                        "PER-DOMAIN AND CONSOLIDATED MONTHLY REPORTS UPDATED."
+                    )
+
+                    if self.closing:
+
+                        self.root.destroy()
+                        return
+
+                elif name == "FATAL":
+
+                    self.running = False
+
+                    self.status_text.set("FAILED")
+
+                    self._log(
+                        f"FATAL ERROR | {event['message']}"
+                    )
+
+                    messagebox.showerror(
+                        "EMAIL-LOOKUP ERROR",
+                        event["message"]
+                    )
+
+                    if self.closing:
+
+                        self.root.destroy()
+                        return
+
+        except queue.Empty:
+            pass
+
+        if not self.closing:
+
+            self.root.after(
+                100,
+                self._process_events
+            )
+
+    # =================================================================
+    # -- SHUTDOWN --
+    # =================================================================
+
+    def _on_close(self):
+
+        if self.running:
+
+            answer = messagebox.askyesno(
+                "EXIT EMAIL-LOOKUP",
+                "A SEARCH IS RUNNING.\n\n"
+                "STOP AND CLOSE WHEN THE WORKER FINISHES?"
+            )
+
+            if not answer:
+                return
+
+            self.closing = True
+            self.stop_event.set()
+
+            self.status_text.set(
+                "STOPPING BEFORE EXIT"
+            )
+
+            self._log(
+                "CLOSE REQUESTED | WAITING FOR WORKER."
+            )
+
+            return
+
+        self.root.destroy()
+
+
+# =====================================================================
+# -- ENTRY POINT --
+# =====================================================================
+
+def main():
+
+    logger.info(
+        "================================================"
+    )
+
+    logger.info(
+        "%s v%s STARTING",
+        APP_NAME,
+        APP_VERSION
+    )
+
+    root = tk.Tk()
+
+    app = EmailLookupApp(root)
+
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
+
+
+# =====================================================================
+# END OF FILE
+# EMAIL-LOOKUP.py | VERSION 1.3.0
+# =====================================================================

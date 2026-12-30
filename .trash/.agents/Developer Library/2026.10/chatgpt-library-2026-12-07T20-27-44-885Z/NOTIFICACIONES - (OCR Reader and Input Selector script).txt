@@ -1,0 +1,644 @@
+from __future__ import annotations
+
+# ============================================================
+# Notificaciones_input_script.py
+# OCR Reader + Input Selector  |  APPEND ONLY  |  0 FUZZY
+#
+# Flujo:
+#   1. Selecciona Excel
+#   2. Inicializa Tesseract
+#   3. Lee lookup DATA - Case Filings (solo lectura, exacto)
+#   4. OCR de PDFs en Path.cwd()  (2 workers, 250 DPI)
+#   5. Abre workbook UNA vez, append en E:N, guarda UNA vez
+#
+# NO renombra PDFs. NO toca A:D ni O.
+# ============================================================
+
+import sys
+
+try:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+import csv
+import gc
+import os
+import re
+import shutil
+import unicodedata
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from copy import copy
+from datetime import datetime
+from pathlib import Path
+
+import fitz  # PyMuPDF
+import openpyxl
+import pytesseract
+from PIL import Image
+
+import tkinter as tk
+from tkinter import filedialog
+
+
+# ============================================================
+# CONFIG
+# ============================================================
+
+OCR_WORKERS = 2
+DPI = 250
+MIN_NATIVE_TEXT_CHARS = 100   # si la página trae >= este texto nativo, no se hace OCR
+
+TARGET_SHEET = "input manual - script"
+DATA_SHEET = "DATA - Case Filings"
+
+TEMPLATE_HEADERS = [
+    "CASO NUM = TXT",           # A - no tocar
+    "CASO ID =TXLOOKUP",        # B - no tocar
+    "MOCION",                   # C - no tocar
+    "#MOCION",                  # D - no tocar
+    "CASO ID=SCRIPT",           # E
+    "INPUT COUNT",              # F
+    "CASO CIVIL OCR",           # G
+    "TRIBUNAL OCR",             # H
+    "DEMANDADO OCR",            # I
+    "OPERATING O MIDLAND OCR",  # J
+    "RECIBIDO",                 # K
+    "nombre del archivo",       # L
+    "file path",                # M
+    "FISICAS O SUMAC OCR",      # N
+    "alguna nota ?",            # O - no tocar
+]
+
+# Únicas columnas que este script puede escribir (E:N)
+COL_E, COL_F, COL_K, COL_N = 5, 6, 11, 14
+WRITE_COLUMNS = {
+    "CASO ID=SCRIPT": 5,
+    "INPUT COUNT": 6,
+    "CASO CIVIL OCR": 7,
+    "TRIBUNAL OCR": 8,
+    "DEMANDADO OCR": 9,
+    "OPERATING O MIDLAND OCR": 10,
+    "RECIBIDO": 11,
+    "nombre del archivo": 12,
+    "file path": 13,
+    "FISICAS O SUMAC OCR": 14,
+}
+
+RECIBIDO_FORMAT = "m/d/yyyy h:mm AM/PM"   # usa "m/d/yyyy" si no quieres ver la hora
+
+
+# ============================================================
+# NORMALIZACION
+# ============================================================
+
+def normalize_case(value):
+    """G = OCR del caso con SOLO '-' removido. Nada más."""
+    if value is None:
+        return ""
+    return str(value).replace("-", "")
+
+
+def normalize_text(text: str) -> str:
+    """Solo para búsquedas de extracción (mayúsculas, sin \\r/nbsp). Conserva saltos de línea."""
+    text = unicodedata.normalize("NFC", text or "")
+    text = text.replace("\r", "").replace("\xa0", " ")
+    return text.upper()
+
+
+def normalize_header(value) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip().casefold()
+
+
+# ============================================================
+# TESSERACT
+# ============================================================
+
+def configure_tesseract():
+    candidates = []
+    which = shutil.which("tesseract")
+    if which:
+        candidates.append(Path(which))
+    candidates.extend([
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Tesseract-OCR" / "tesseract.exe",
+        Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
+        Path(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"),
+    ])
+    for candidate in candidates:
+        if candidate.is_file():
+            pytesseract.pytesseract.tesseract_cmd = str(candidate)
+            print(f"Tesseract: {candidate}")
+            return
+    raise FileNotFoundError(
+        "No se encontró tesseract.exe.\nInstálelo o agréguelo al PATH."
+    )
+
+
+# ============================================================
+# OCR (todas las páginas: OPERATING puede estar en cualquiera)
+# ============================================================
+
+def render_page(doc, page_number, dpi=DPI):
+    page = doc.load_page(page_number)
+    matrix = fitz.Matrix(dpi / 72, dpi / 72)
+    pix = page.get_pixmap(matrix=matrix, alpha=False)
+    return Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+
+
+def ocr_image(image):
+    return pytesseract.image_to_string(image, config="--psm 6")
+
+
+def content_pass(pdf_path: Path) -> str:
+    pages_text = []
+    with fitz.open(pdf_path) as doc:
+        for page_number in range(len(doc)):
+            native = doc.load_page(page_number).get_text("text") or ""
+            text = native
+            if len(native.strip()) < MIN_NATIVE_TEXT_CHARS:
+                image = None
+                try:
+                    image = render_page(doc, page_number, DPI)
+                    text = native + "\n" + ocr_image(image)
+                finally:
+                    if image is not None:
+                        image.close()
+            pages_text.append(text)
+    return "\n".join(pages_text)
+
+
+# ============================================================
+# EXTRACCION (sin fuzzy)
+# ============================================================
+
+_CASE_TOKEN = r"[A-Z]{1,5}[ \t-]{0,10}[A-Z]{0,4}[ \t-]{0,10}\d{4}[ \t]*-?[ \t]*\d{1,8}"
+
+_NUM = r"N[UÚÙÜ]M(?:ERO)?\.?"          # NUM, NÚM, NUM., NÚM., NUMERO, NÚMERO
+
+_CASE_LABEL = re.compile(
+    r"\b(?:"
+    rf"CASO\s+CIVIL(?:\s+{_NUM})?"     # CASO CIVIL / CASO CIVIL NUM / CASO CIVIL NÚM.
+    rf"|CASO\s+{_NUM}"                 # CASO NUM / CASO NÚM.
+    rf"|CIVIL\s+{_NUM}"                # CIVIL NUM / CIVIL NÚM.
+    r")[\s:.#\-]*(" + _CASE_TOKEN + r")"
+)
+
+_CASE_FALLBACK = re.compile(r"\b([A-Z]{1,6}-?\d{4}-?\d{2,8})\b")
+
+
+def extract_case(text: str) -> str:
+    normalized = normalize_text(text)
+
+    match = _CASE_LABEL.search(normalized)
+    if match:
+        return match.group(1).strip()
+
+    match = _CASE_FALLBACK.search(normalized)
+    if match:
+        return match.group(1).strip()
+
+    return ""
+
+
+_NAME_PATTERNS = [
+    r"NOMBRE\s+DE\s+DEUDOR[ \t]*[:\-]?[ \t]*(.+)",
+    r"NOMBRE\s+DEUDOR[ \t]*[:\-]?[ \t]*(.+)",
+    r"DEMANDAD[OA]S?[ \t]*[:\-][ \t]*(.+)",
+    r"DEUDOR[ \t]*[:\-]?[ \t]*(.+)",
+]
+_NAME_SPLIT = r"\s{2,}|CASO\s+NUM|CASO\s+CIVIL|TRIBUNAL"
+_LABEL_LINE = re.compile(r"^\s*(?:PARTE\s+)?DEMANDAD[OA]S?\s*$")
+_BAD_NAME = re.compile(r"MIDLAND|OPERATING|DEMANDANTE|PETICIONARI")
+
+
+def extract_name(text: str) -> str:
+    normalized = normalize_text(text)
+
+    for pattern in _NAME_PATTERNS:
+        match = re.search(pattern, normalized)
+        if match:
+            value = re.split(_NAME_SPLIT, match.group(1).strip(), maxsplit=1)[0].strip()
+            if value and not _BAD_NAME.search(value):
+                return value
+
+    # Fallback: línea inmediatamente antes de una línea que solo dice "DEMANDADO/A"
+    lines = [l.strip() for l in normalized.splitlines()]
+    for i, line in enumerate(lines):
+        if _LABEL_LINE.match(line):
+            j = i - 1
+            while j >= 0 and not lines[j]:
+                j -= 1
+            if j >= 0:
+                value = re.split(_NAME_SPLIT, lines[j], maxsplit=1)[0].strip(" ,.:;-")
+                if value and not _BAD_NAME.search(value):
+                    return value
+    return ""
+
+
+def extract_tribunal(text: str) -> str:
+    normalized = normalize_text(text)
+
+    patterns = [
+        r"TRIBUNAL\s+DE\s+PRIMERA\s+INSTANCIA[\s,.\-]*SALA\s+(?:SUPERIOR\s+|MUNICIPAL\s+)?DE\s+([A-Z0-9ÁÉÍÓÚÑ .'\-]+)",
+        r"SALA\s+(?:SUPERIOR\s+|MUNICIPAL\s+)?DE\s+([A-Z0-9ÁÉÍÓÚÑ .'\-]+)",
+    ]
+
+    for pattern in patterns:
+        match = re.search(pattern, normalized)
+        if match:
+            value = re.split(
+                r"\n|CASO\s+|NOMBRE\s+|DEMANDADO\s+",
+                match.group(1).strip(),
+                maxsplit=1,
+            )[0]
+            value = value.strip(" ,.-")
+            if value:
+                return value
+    return ""
+
+
+def extract_operating_or_midland(text: str) -> str:
+    """Cualquier 'OPERATING' en TODO el OCR -> OPERATING; si no, MIDLAND."""
+    return "OPERATING" if "OPERATING" in normalize_text(text) else "MIDLAND"
+
+
+def extract_fisicas_or_sumac(caso_civil_ocr: str) -> str:
+    return "SUMAC" if "CV" in (caso_civil_ocr or "").upper() else "FISICA"
+
+
+def build_three_folder_path(pdf_path: Path) -> str:
+    """3 carpetas inmediatamente superiores al PDF, sin drive: A/B/C."""
+    parent = pdf_path.resolve().parent
+    parts = parent.parts
+    if parent.anchor and parts and parts[0] == parent.anchor:
+        parts = parts[1:]
+    return "/".join(parts[-3:])
+
+
+# ============================================================
+# SELECT EXCEL
+# ============================================================
+
+def select_excel() -> Path:
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    try:
+        selected = filedialog.askopenfilename(
+            title="Seleccione el Excel destino para INPUT MANUAL - SCRIPT",
+            filetypes=[
+                ("Excel files", "*.xlsx *.xlsm *.xltx *.xltm"),
+                ("All files", "*.*"),
+            ],
+        )
+    finally:
+        root.destroy()
+
+    if not selected:
+        raise SystemExit("No se seleccionó ningún Excel. Proceso cancelado.")
+    return Path(selected).resolve()
+
+
+# ============================================================
+# DATA - CASE FILINGS  (lookup EXACTO: normalize_case en ambos lados)
+# ============================================================
+
+def load_data_case_filings(excel_path: Path) -> dict:
+    """
+    Devuelve {normalize_case(Caso Num): Caso ID}.
+    Se lee con data_only=True porque Caso ID suele ser fórmula.
+    Si algo falta, devuelve {} y E queda vacío.
+    """
+    lookup = {}
+
+    try:
+        wb = openpyxl.load_workbook(
+            excel_path, read_only=True, data_only=True, keep_links=False
+        )
+    except Exception as exc:
+        print(f"WARNING: no se pudo leer DATA: {exc}")
+        return lookup
+
+    try:
+        if DATA_SHEET not in wb.sheetnames:
+            print(f"DATA: hoja '{DATA_SHEET}' no existe. CASO ID=SCRIPT quedará vacío.")
+            return lookup
+
+        ws = wb[DATA_SHEET]
+        num_col = id_col = None
+        header_found = False
+
+        for r_idx, row in enumerate(ws.iter_rows(values_only=True)):
+            if not header_found:
+                if r_idx >= 20:
+                    break
+                names = [normalize_header(c) for c in row]
+                if "caso num" in names and "caso id" in names:
+                    num_col = names.index("caso num")
+                    id_col = names.index("caso id")
+                    header_found = True
+                continue
+
+            if len(row) <= max(num_col, id_col):
+                continue
+
+            caso_num, caso_id = row[num_col], row[id_col]
+            if caso_num in (None, "") or caso_id in (None, ""):
+                continue
+
+            if isinstance(caso_num, float) and caso_num.is_integer():
+                caso_num = int(caso_num)
+            if isinstance(caso_id, float) and caso_id.is_integer():
+                caso_id = int(caso_id)
+
+            key = normalize_case(caso_num).strip()
+            if key:
+                lookup.setdefault(key, caso_id)   # primer match con Caso ID gana
+
+        if not header_found:
+            print("DATA: faltan 'Caso Num' y/o 'Caso ID'. CASO ID=SCRIPT quedará vacío.")
+            return {}
+
+        print(f"DATA: {len(lookup):,} casos cargados.")
+        return lookup
+    finally:
+        wb.close()
+
+
+def lookup_caso_id(caso_civil_ocr: str, lookup: dict):
+    """Solo match exacto tras normalize_case en ambos lados. Sin fuzzy."""
+    if not lookup or not caso_civil_ocr:
+        return ""
+    return lookup.get(normalize_case(caso_civil_ocr).strip(), "")
+
+
+# ============================================================
+# PROCESS PDF (todo en memoria, un solo OCR por PDF)
+# ============================================================
+
+def process_pdf_manual_script(pdf_path: Path, lookup: dict) -> dict:
+    row = {
+        "caso_id_script": "",
+        "caso_civil_ocr": "",
+        "tribunal_ocr": "",
+        "demandado_ocr": "",
+        "operating_or_midland": "",
+        "received": datetime.now(),
+        "filename": pdf_path.name,
+        "file_path": build_three_folder_path(pdf_path),
+        "fisicas_or_sumac": "",
+        "error": None,
+    }
+
+    try:
+        text = content_pass(pdf_path)
+
+        caso_civil_ocr = normalize_case(extract_case(text))   # G: SOLO quita '-'
+
+        row["caso_civil_ocr"] = caso_civil_ocr
+        row["tribunal_ocr"] = extract_tribunal(text)
+        row["demandado_ocr"] = extract_name(text)
+        row["caso_id_script"] = lookup_caso_id(caso_civil_ocr, lookup)
+        row["operating_or_midland"] = extract_operating_or_midland(text)
+        row["fisicas_or_sumac"] = extract_fisicas_or_sumac(caso_civil_ocr)
+        row["received"] = datetime.now()
+
+    except Exception as exc:
+        row["error"] = f"{type(exc).__name__}: {exc}"
+
+    return row
+
+
+# ============================================================
+# EXCEL APPEND-ONLY (workbook abierto y guardado UNA vez)
+# ============================================================
+
+def ensure_target_sheet(wb):
+    if TARGET_SHEET in wb.sheetnames:
+        return wb[TARGET_SHEET]
+
+    ws = wb.create_sheet(TARGET_SHEET)
+    for column, header in enumerate(TEMPLATE_HEADERS, start=1):
+        ws.cell(row=1, column=column, value=header)
+    for cell in ws[1]:
+        cell.font = openpyxl.styles.Font(bold=True)
+    ws.freeze_panes = "A2"
+    return ws
+
+
+def scan_sheet(ws):
+    """
+    Una sola pasada sobre E:N:
+      - última fila con contenido en E:N
+      - máximo INPUT COUNT numérico (col F)
+    Se usa E:N (no max_row) para que fórmulas prellenadas en A:D
+    hacia abajo no empujen los appends lejos.
+    """
+    last_row = 1
+    max_count = 0
+
+    for r_idx, vals in enumerate(
+        ws.iter_rows(min_row=2, min_col=COL_E, max_col=COL_N, values_only=True),
+        start=2,
+    ):
+        if any(v is not None and str(v).strip() != "" for v in vals):
+            last_row = r_idx
+
+        f = vals[COL_F - COL_E]
+        if isinstance(f, bool) or f is None:
+            continue
+        try:
+            if isinstance(f, (int, float)):
+                number = int(f)
+            else:
+                s = str(f).strip()
+                if s.startswith("="):
+                    continue
+                number = int(float(s))
+            max_count = max(max_count, number)
+        except (ValueError, TypeError):
+            continue
+
+    return last_row, max_count
+
+
+def copy_style_e_to_n(ws, source_row, target_row):
+    """Copia solo formato (no valores) y solo en E:N."""
+    for column in range(COL_E, COL_N + 1):
+        source = ws.cell(row=source_row, column=column)
+        target = ws.cell(row=target_row, column=column)
+        if source.has_style:
+            target._style = copy(source._style)
+
+
+def append_results_to_excel(excel_path: Path, results) -> int:
+    suffix = excel_path.suffix.lower()
+
+    wb = openpyxl.load_workbook(
+        excel_path,
+        read_only=False,
+        data_only=False,
+        keep_vba=suffix in (".xlsm", ".xltm"),
+        keep_links=True,
+    )
+
+    try:
+        ws = ensure_target_sheet(wb)
+
+        last_row, max_count = scan_sheet(ws)
+        next_row = last_row + 1
+        next_count = max_count + 1
+        style_source = last_row if last_row >= 2 else None
+
+        for result in results:
+            if style_source is not None:
+                copy_style_e_to_n(ws, style_source, next_row)
+
+            values = {
+                "CASO ID=SCRIPT": result["caso_id_script"],
+                "INPUT COUNT": next_count,
+                "CASO CIVIL OCR": result["caso_civil_ocr"],
+                "TRIBUNAL OCR": result["tribunal_ocr"],
+                "DEMANDADO OCR": result["demandado_ocr"],
+                "OPERATING O MIDLAND OCR": result["operating_or_midland"],
+                "RECIBIDO": result["received"],
+                "nombre del archivo": result["filename"],
+                "file path": result["file_path"],
+                "FISICAS O SUMAC OCR": result["fisicas_or_sumac"],
+            }
+
+            for name, value in values.items():
+                ws.cell(row=next_row, column=WRITE_COLUMNS[name], value=value)
+
+            ws.cell(row=next_row, column=COL_K).number_format = RECIBIDO_FORMAT
+
+            next_row += 1
+            next_count += 1
+
+        wb.save(excel_path)
+        return len(results)
+    finally:
+        wb.close()
+
+
+def dump_csv_fallback(results) -> Path:
+    out = Path.cwd() / f"resultados_respaldo_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    with open(out, "w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        writer.writerow([
+            "CASO ID=SCRIPT", "CASO CIVIL OCR", "TRIBUNAL OCR", "DEMANDADO OCR",
+            "OPERATING O MIDLAND OCR", "RECIBIDO", "nombre del archivo",
+            "file path", "FISICAS O SUMAC OCR",
+        ])
+        for r in results:
+            writer.writerow([
+                r["caso_id_script"], r["caso_civil_ocr"], r["tribunal_ocr"],
+                r["demandado_ocr"], r["operating_or_midland"], r["received"],
+                r["filename"], r["file_path"], r["fisicas_or_sumac"],
+            ])
+    return out
+
+
+# ============================================================
+# MAIN
+# ============================================================
+
+def main():
+    # 1. Excel PRIMERO
+    excel_path = select_excel()
+    folder = Path.cwd()
+
+    print()
+    print("╔════════════════════════════════════════════════════════════╗")
+    print("║        OCR INPUT MANUAL - SCRIPT | APPEND ONLY            ║")
+    print("╚════════════════════════════════════════════════════════════╝")
+    print()
+    print(f"EXCEL DESTINO: {excel_path}")
+    print(f"PDF FOLDER:    {folder}")
+    print(f"TARGET SHEET:  {TARGET_SHEET}")
+
+    # 2. DESPUÉS Tesseract
+    configure_tesseract()
+
+    pdfs = sorted(
+        (p for p in folder.iterdir() if p.is_file() and p.suffix.lower() == ".pdf"),
+        key=lambda p: p.name.lower(),
+    )
+    total = len(pdfs)
+    print(f"PDFs: {total}")
+
+    if not pdfs:
+        print("\nNo se encontraron PDFs en Path.cwd().")
+        return
+
+    # 3. Lookup (opcional, exacto)
+    lookup = load_data_case_filings(excel_path)
+
+    # 4. OCR
+    print("\nOCR: starting...")
+    results = [None] * total
+    completed = 0
+    print(f"OCR_PROGRESS: 0.00% (0/{total})", flush=True)
+
+    with ThreadPoolExecutor(max_workers=OCR_WORKERS) as executor:
+        future_map = {
+            executor.submit(process_pdf_manual_script, pdf, lookup): index
+            for index, pdf in enumerate(pdfs)
+        }
+        for future in as_completed(future_map):
+            index = future_map[future]
+            try:
+                results[index] = future.result()
+            except Exception as exc:  # red de seguridad
+                pdf = pdfs[index]
+                results[index] = {
+                    "caso_id_script": "", "caso_civil_ocr": "", "tribunal_ocr": "",
+                    "demandado_ocr": "", "operating_or_midland": "",
+                    "received": datetime.now(), "filename": pdf.name,
+                    "file_path": build_three_folder_path(pdf),
+                    "fisicas_or_sumac": "",
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+            completed += 1
+            print(f"OCR_PROGRESS: {completed / total * 100:.2f}% ({completed}/{total})", flush=True)
+
+    errors = [r for r in results if r["error"]]
+
+    # 5. EXCEL (una sola apertura / un solo guardado)
+    print()
+    print("EXCEL: Writing append-only rows...", flush=True)
+
+    try:
+        appended = append_results_to_excel(excel_path, results)
+        print("EXCEL: Complete", flush=True)
+    except PermissionError:
+        appended = 0
+        out = dump_csv_fallback(results)
+        print("ERROR: no se pudo guardar el Excel (¿está abierto?). Ciérrelo y vuelva a correr.")
+        print(f"Respaldo de resultados: {out}")
+    except Exception as exc:
+        appended = 0
+        out = dump_csv_fallback(results)
+        print(f"ERROR escribiendo Excel: {type(exc).__name__}: {exc}")
+        print(f"Respaldo de resultados: {out}")
+
+    print()
+    print(f"APPENDED ROWS: {appended:,}")
+    print(f"EXCEL: {excel_path}")
+    print(f"SHEET: {TARGET_SHEET}")
+    print("APPEND ONLY: ON | PDF RENAME: OFF | FUZZY: OFF")
+    print("COLUMNS A-D: untouched | E-N: written | O: untouched")
+
+    if errors:
+        print(f"\nPDFs con problemas ({len(errors)}):")
+        for r in errors:
+            print(f"  - {r['filename']}: {r['error']}")
+
+    gc.collect()
+
+
+if __name__ == "__main__":
+    main()

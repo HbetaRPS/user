@@ -1,0 +1,1 @@
+{if{mergefield firmadas}="VS"{includetext"ruta"}}

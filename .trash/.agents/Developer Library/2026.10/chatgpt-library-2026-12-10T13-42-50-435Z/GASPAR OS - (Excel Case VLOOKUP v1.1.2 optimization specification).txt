@@ -1,0 +1,322 @@
+# PROMPT — GASPAR OS EXCEL CASE ID VLOOKUP v1.1.2
+## OPTIMIZACIÓN DEL MOTOR DE BÚSQUEDA PARCIAL
+
+### 1. OBJETIVO GENERAL
+
+Actualizar `excel-case-vlookup.py` de la versión **v1.1.1 a v1.1.2**, conservando íntegramente su funcionalidad, interfaz gráfica, comportamiento y todas las correcciones funcionales incorporadas en v1.1.1.
+
+El objetivo principal es optimizar nuevamente el motor de búsqueda parcial, recuperando la eficiencia de procesamiento de v1.1.0 sin sacrificar las mejoras funcionales de las versiones posteriores.
+
+La optimización debe enfocarse en:
+
+- Reducir el trabajo redundante ejecutado en Python.
+- Aprovechar el motor nativo C de Regex.
+- Mantener el recorrido de las longitudes de los identificadores.
+- Limitar la generación de substrings.
+- Eliminar consultas repetitivas a diccionarios.
+- Conservar todas las coincidencias superpuestas.
+- Mantener la normalización de cada celda una sola vez.
+- Mejorar el prefilter sin introducir falsos negativos.
+
+**PRINCIPIO FUNDAMENTAL: maximizar la velocidad de búsqueda manteniendo exactamente la misma precisión y funcionalidad de v1.1.1.**
+
+---
+
+### 2. COMPARACIÓN TÉCNICA — ARQUITECTURA DEL MOTOR
+
+| Característica | v1.1.0 | v1.1.1 | v1.1.2 (objetivo) |
+|---|---|---|---|
+| Regex compilado una vez | Sí | Sí | Sí |
+| Recorre longitudes de IDs | Sí | Sí | **SÍ** |
+| Búsqueda mediante motor C | Sí | Sí | Sí |
+| Bucles de búsqueda en Python | Sí | Sí | **SÍ** |
+| Búsqueda con `finditer()` | No | Sí | **NO** |
+| Generación de substrings | Limitada | Limitada | **LIMITADA** |
+| Consultas repetitivas a diccionarios | No | No | **NO** |
+| Coincidencias superpuestas | Conservar | Conservar | Conservar |
+| IDs numéricos con ceros iniciales | Conservar | Conservar | Conservar |
+| Normalización por celda | Una vez | Una vez | Una vez |
+
+### DIRECTIVAS TÉCNICAS OBLIGATORIAS
+
+1. Compilar Regex una sola vez.
+2. Mantener el recorrido de las longitudes de los IDs.
+3. No utilizar `finditer()` en v1.1.2.
+4. Mantener los bucles de Python necesarios, pero minimizar su costo.
+5. Evitar generar substrings innecesarios.
+6. No realizar consultas repetitivas a diccionarios.
+7. Ejecutar la mayor cantidad posible del trabajo de búsqueda dentro del motor C de Regex.
+8. Conservar todas las coincidencias superpuestas.
+9. Conservar los ceros iniciales de identificadores numéricos.
+10. Normalizar cada celda una sola vez.
+11. Mantener un prefilter seguro que no descarte coincidencias potenciales.
+12. No sacrificar precisión para conseguir velocidad.
+
+**OBJETIVO ARQUITECTÓNICO:** conservar el enfoque de recorrido de longitudes de IDs, pero optimizar su implementación para reducir el trabajo redundante en Python y aprovechar el motor C de Regex, sin utilizar `finditer()`.
+
+Evaluar `re.search()` y otras estrategias compatibles con estos requisitos. El uso de `positive lookahead` puede investigarse cuando resulte técnicamente apropiado.
+
+La implementación definitiva debe seleccionarse mediante benchmarks comparables, verificando que no se pierda ninguna coincidencia válida.
+
+---
+
+### 3. OPTIMIZACIÓN DEL MOTOR DE BÚSQUEDA PARCIAL
+
+Investigar e implementar una estrategia que mantenga el recorrido de longitudes de IDs, optimizando las operaciones realizadas en cada iteración.
+
+Requisitos:
+
+- Evitar recompilar patrones durante el procesamiento de las celdas.
+- Reutilizar los patrones Regex previamente compilados.
+- Evitar operaciones de slicing innecesarias.
+- Reducir la creación de objetos temporales.
+- Evitar reconstruir estructuras de datos durante cada búsqueda.
+- Evitar consultas repetitivas al diccionario de identificadores.
+- Reducir las operaciones de comparación ejecutadas en Python.
+- Aprovechar las funciones nativas del motor Regex.
+
+La implementación debe conservar la lógica de búsqueda parcial existente.
+
+No cambiar el algoritmo por otro que produzca resultados diferentes.
+
+### 4. COINCIDENCIAS SUPERPUESTAS
+
+Es obligatorio conservar todas las coincidencias válidas, incluso cuando un identificador esté contenido dentro de otro.
+
+Ejemplo:
+
+Texto:
+
+`123456789`
+
+IDs disponibles:
+
+- `12345`
+- `123456`
+
+Resultados esperados:
+
+- `12345`
+- `123456`
+
+Ambos deben identificarse.
+
+No descartar coincidencias por prioridad de longitud, orden de búsqueda o coincidencias anteriores.
+
+La optimización debe mantener la capacidad de encontrar identificadores superpuestos.
+
+### 5. IDENTIFICADORES NUMÉRICOS CON CEROS INICIALES
+
+Mantener los identificadores como cadenas de texto.
+
+Nunca convertirlos a enteros para realizar la búsqueda.
+
+Ejemplos:
+
+| ID | Texto | Resultado |
+|---|---|---|
+| `001234` | `001234567` | Coincidencia |
+| `01234` | `001234567` | Coincidencia |
+| `1234` | `001234567` | Coincidencia |
+| `000123` | `000123456` | Coincidencia |
+
+Los ceros iniciales forman parte de la identidad del identificador.
+
+No eliminarlos durante la normalización, preparación de patrones o comparación.
+
+### 6. NORMALIZACIÓN DE CELDAS
+
+Mantener la optimización de normalización introducida en las versiones anteriores.
+
+**Cada celda debe normalizarse exactamente una vez.**
+
+El contenido normalizado debe reutilizarse durante todas las búsquedas correspondientes a esa celda.
+
+Evitar repetir:
+
+- Conversión a string.
+- Eliminación de espacios.
+- Limpieza de caracteres.
+- Normalización de texto.
+- Preparación de contenido para Regex.
+
+No introducir una segunda normalización dentro de los ciclos de búsqueda.
+
+Mantener las reglas de normalización originales de v1.1.1.
+
+### 7. PREFILTER SEGURO
+
+Optimizar el prefilter para reducir las búsquedas innecesarias sin descartar ninguna coincidencia potencial.
+
+Requisitos:
+
+1. Descartar únicamente celdas que definitivamente no puedan contener identificadores válidos.
+2. Mantener compatibilidad con IDs numéricos y alfanuméricos.
+3. Conservar los ceros iniciales.
+4. Respetar las reglas de normalización.
+5. Evitar búsquedas Python innecesariamente costosas.
+6. No introducir falsos negativos.
+7. Permitir que cualquier caso dudoso continúe al motor principal.
+
+**Regla crítica:** ante cualquier incertidumbre, procesar la celda mediante el motor principal.
+
+El prefilter debe mejorar el rendimiento, no convertirse en un cuello de botella.
+
+### 8. CONSERVACIÓN FUNCIONAL DE v1.1.1
+
+Utilizar v1.1.1 como base funcional.
+
+Antes de modificar el código:
+
+- Revisar la implementación completa.
+- Identificar todas las correcciones incorporadas.
+- Identificar las dependencias entre funciones.
+- Determinar qué componentes pueden optimizarse sin alterar su comportamiento.
+- Identificar posibles regresiones introducidas por modificaciones anteriores.
+
+Conservar íntegramente:
+
+- Interfaz gráfica.
+- Funcionalidades existentes.
+- Configuraciones.
+- Reglas de búsqueda.
+- Procesamiento de Excel.
+- Tratamiento de datos.
+- Exportaciones.
+- Reportes.
+- Validaciones.
+- Manejo de errores.
+- Comportamiento de los resultados.
+
+No realizar un rediseño de la aplicación.
+
+No eliminar funcionalidades para simplificar el motor.
+
+### 9. BENCHMARK COMPARATIVO
+
+Comparar las versiones v1.1.0, v1.1.1 y v1.1.2 bajo condiciones equivalentes.
+
+Utilizar los mismos:
+
+- Archivos Excel.
+- Identificadores.
+- Configuraciones.
+- Volúmenes de datos.
+- Condiciones de ejecución.
+
+Medir:
+
+| Métrica | Objetivo |
+|---|---|
+| Tiempo total de procesamiento | Reducir |
+| Tiempo del motor de búsqueda | Reducir |
+| Tiempo por celda | Reducir |
+| Normalizaciones por celda | Una |
+| Generación de substrings | Limitada |
+| Consultas repetitivas a diccionarios | Ninguna |
+| Consumo de memoria | Controlado |
+| Coincidencias encontradas | Sin pérdidas |
+| Coincidencias superpuestas | Todas |
+| IDs con ceros iniciales | Todas |
+
+No declarar mejoras de rendimiento sin mediciones reales.
+
+Cuando sea posible, ejecutar varias repeticiones y comparar medianas para reducir la influencia de variaciones externas.
+
+### 10. PRUEBAS FUNCIONALES OBLIGATORIAS
+
+Validar los siguientes escenarios:
+
+1. Identificadores cortos.
+2. Identificadores largos.
+3. Identificadores de distintas longitudes.
+4. Identificadores superpuestos.
+5. Identificadores contenidos dentro de otros.
+6. IDs numéricos con ceros iniciales.
+7. Identificadores alfanuméricos.
+8. Celdas con textos extensos.
+9. Celdas sin coincidencias.
+10. Celdas con múltiples coincidencias.
+11. Identificadores repetidos.
+12. Grandes volúmenes de identificadores.
+13. Celdas vacías o valores nulos.
+14. Diferencias de formato y normalización.
+
+Los resultados de v1.1.2 deben ser funcionalmente equivalentes a los resultados correctos de v1.1.1.
+
+### 11. CRITERIOS DE ACEPTACIÓN
+
+La versión 1.1.2 solamente se considerará satisfactoria cuando:
+
+- [ ] Regex compilado una sola vez.
+- [ ] Se conserva el recorrido de longitudes de IDs.
+- [ ] No se utiliza `finditer()`.
+- [ ] Se mantienen los bucles Python necesarios.
+- [ ] Se minimiza el trabajo ejecutado en Python.
+- [ ] La generación de substrings permanece limitada.
+- [ ] No existen consultas repetitivas innecesarias a diccionarios.
+- [ ] Se aprovecha el motor C de Regex.
+- [ ] Se conservan todas las coincidencias superpuestas.
+- [ ] Se conservan los ceros iniciales.
+- [ ] Cada celda se normaliza una sola vez.
+- [ ] El prefilter no genera falsos negativos.
+- [ ] Se mantienen todas las correcciones funcionales de v1.1.1.
+- [ ] No existen regresiones funcionales.
+- [ ] Se presentan benchmarks verificables.
+
+### 12. REGLAS DE DESARROLLO
+
+1. Utilizar v1.1.1 como base.
+2. No reconstruir el programa desde cero.
+3. No eliminar funcionalidades existentes.
+4. No modificar la interfaz gráfica sin necesidad.
+5. No incorporar dependencias adicionales sin justificación.
+6. No introducir optimizaciones teóricas sin medir su impacto.
+7. Mantener la organización y consistencia del código.
+8. Priorizar la velocidad real de procesamiento.
+9. Mantener compatibilidad con el entorno de ejecución original.
+10. Evitar modificaciones fuera del alcance de esta actualización.
+
+### 13. ENTREGABLE
+
+Generar el script completo y ejecutable:
+
+`excel-case-vlookup.py`
+
+Versión interna: `1.1.2`
+
+Metadatos obligatorios:
+
+- AUTHOR: Hamilton R. Betancourt
+- AGENT: ChatGPT OpenAI
+
+Entregar:
+
+1. Script completo actualizado.
+2. Resumen técnico de las optimizaciones.
+3. Comparación de rendimiento con v1.1.0 y v1.1.1, cuando estén disponibles.
+4. Resultados de pruebas funcionales.
+5. Lista de validaciones completadas.
+6. Lista de validaciones pendientes.
+7. Limitaciones identificadas.
+
+No entregar fragmentos, parches ni bloques de reemplazo separados.
+
+El resultado debe ser una única versión integral, coherente y ejecutable.
+
+---
+
+### 14. DIRECTIVA FINAL
+
+La versión v1.1.2 debe conservar la arquitectura de recorrido de longitudes de identificadores, optimizando su ejecución sin utilizar `finditer()`.
+
+No se busca eliminar todos los bucles Python ni todos los substrings, sino reducir el trabajo innecesario y aprovechar mejor el motor nativo C de Regex.
+
+La prioridad es:
+
+1. **PRECISIÓN:** ninguna coincidencia válida puede perderse.
+2. **COMPATIBILIDAD:** conservar todas las correcciones de v1.1.1.
+3. **RENDIMIENTO:** minimizar el trabajo redundante y mejorar el tiempo de procesamiento.
+4. **ESTABILIDAD:** evitar regresiones funcionales.
+
+**RESULTADO ESPERADO: GASPAR OS EXCEL CASE ID VLOOKUP v1.1.2 — mismo comportamiento, mismas coincidencias, menor costo de procesamiento y mayor velocidad real.**

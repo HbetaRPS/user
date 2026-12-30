@@ -1,0 +1,82 @@
+# TASK: CREATE THE EMPTY GASPAR WORKER TEMPLATE AND COMPANION
+
+## Objective
+
+Produce two reusable Python files:
+
+1. `GASPAR_WORKER_TEMPLATE.py`
+2. `GASPAR_WORKER_TEMPLATE_little_brother.py`
+
+Use the supplied GASPAR WORKER TEMPLATE v0.1.1 as the structural reference, not as an implementation to copy wholesale.
+
+## 1. Main template
+
+Create a genuinely empty, reusable worker template.
+
+Preserve:
+- GASPAR metadata header and versioning.
+- CHANGE HISTORY and BEHAVIOUR sections.
+- Dependencies-first organization.
+- Configuration source and direct dependency sections.
+- Clearly labeled INPUT / SOURCE, OUTPUT, PROCESSING and RUNTIME sections.
+- Warning boundaries separating editable dependencies from protected implementation.
+- CORE CONTRACTS, CORE/PURE LOGIC, ADAPTERS and COMPOSITION ROOT.
+- Explicit dependency injection.
+- A conventional `main()` entry point.
+
+Remove the sample directory-tree behavior entirely. Do not retain its scanning, TXT generation, Notepad integration or other task-specific functionality.
+
+The empty template must remain valid Python and provide clear extension points without inventing a default business task.
+
+## 2. Companion file
+
+Create `GASPAR_WORKER_TEMPLATE_little_brother.py`.
+
+Its purpose is to hold user-editable direct dependencies and configuration separately from the protected core.
+
+Include:
+- A reduced metadata header.
+- Configuration-source selection.
+- INPUT / SOURCE controls.
+- OUTPUT controls.
+- Any task-specific direct dependency settings.
+- A clear contract for exchanging configuration with the main worker.
+
+Use valid Python defaults or explicit `None` values. Never leave placeholders such as `[defined by script objective]` that prevent the file from importing.
+
+## 3. Dependencies Hub integration
+
+Define an explicit resolution contract for `GASPAR_DEPENDENCIES_HUB.MAGI`.
+
+The intended policy is:
+1. Check whether the Hub exists and is accessible.
+2. If it exists, validate that its configuration satisfies the worker's declared dependency contract.
+3. Reuse compatible settings and dependencies.
+4. If required dependencies are missing, identify them and apply the documented fallback policy.
+5. If the Hub is unavailable, allow local companion configuration where permitted.
+6. Report configuration failures clearly instead of silently inventing values.
+
+Do not assume that `GASPAR_DEPENDENCIES_HUB.MAGI` is an importable Python module or invent its API. Isolate Hub discovery behind a clearly defined adapter or resolver.
+
+## 4. Architecture rules
+
+- Configuration and direct dependencies must be editable without modifying the core.
+- The core must receive settings and services explicitly.
+- The core must not read configuration files or discover external dependencies itself.
+- Adapters and the composition root own I/O and service construction.
+- Keep the implementation simple; do not introduce a framework or unnecessary abstraction.
+- Do not implement a sample business task.
+
+## 5. Validation
+
+Both files must:
+- Parse and import successfully.
+- Work with the Hub absent when local configuration is sufficient.
+- Handle missing or incompatible Hub contracts explicitly.
+- Demonstrate how a future worker can add its own task without rewriting the template architecture.
+
+## Deliverables
+
+Provide both complete files, their intended sibling relationship, concise instructions for creating a new worker from the template, and the results of syntax and behavior tests.
+
+Do not claim that tests passed unless they were actually executed.

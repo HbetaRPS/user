@@ -1,0 +1,914 @@
+Notas para siguiente update
+
+El launcher debe abrir los programas y correrlos como si fueran nativos, por lo que los programas muestran, solicitan, e identifican comandos del programa sin intervencion de master mientras el programa este corriendo, si el programa esta corriendo cualquier comando input debe ser al programa, no ha master, si el el programa se detiene con ctr+C, ENTONCES SE VUELVE A LOS COMANDOS DE MASTER
+
+
+
+
+
+
+
+
+
+
+
+# C-ROOT MASTER
+# Central launcher for ACTIVE / EXPERIMENTAL / LEGACY programs.
+# MODE controls the code browser.
+# WORKING PATH controls where launched programs run.
+#
+# Requirements:
+# - Starts in ACTIVE mode.
+# - MODE and WORKING PATH are independent.
+# - L is the only official command for changing WORKING PATH.
+# - Programs are launched with cwd=WORKING PATH.
+# - master.py is never shown as a selectable program.
+# - undo.py is fixed in ACTIVE code.
+# - Ctrl+C stops the selected child process/tree only.
+# - D launches the selected program with --dry-run.
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+
+# ---------------------------------------------------------------------------
+# PATHS
+# ---------------------------------------------------------------------------
+
+MASTER_FILE = Path(__file__).resolve()
+CODER_ROOT = MASTER_FILE.parent.parent
+
+ACTIVE_CODE_FOLDER = CODER_ROOT / "_active_code"
+EXPERIMENTAL_CODE_FOLDER = CODER_ROOT / "_experimental_code"
+LEGACY_CODE_FOLDER = CODER_ROOT / "_legacy_code"
+
+UNDO_PROGRAM = ACTIVE_CODE_FOLDER / "undo.py"
+
+MODES = {
+    "ACTIVE": ACTIVE_CODE_FOLDER,
+    "EXP": EXPERIMENTAL_CODE_FOLDER,
+    "LEGACY": LEGACY_CODE_FOLDER,
+}
+
+INITIAL_WORKING_PATH = Path.cwd().resolve()
+working_path = INITIAL_WORKING_PATH
+
+current_mode = "ACTIVE"
+shortcuts_visible = False
+
+# A selected Python program is preloaded and does not execute until R / RUN / EXECUTE.
+preloaded_program: Path | None = None
+
+
+# ---------------------------------------------------------------------------
+# DISPLAY
+# ---------------------------------------------------------------------------
+
+def parse_progress(line: str):
+    """
+    Flexible progress detector.
+
+    Programs may report progress in many common formats, including:
+        MASTER_PROGRESS: 42
+        42%
+        Progress: 42%
+        Processing: 42%
+        42 / 100
+        42 of 100
+        Processed 420 of 1000
+        Processing file 420 of 1000
+        [##########----------] 50%
+
+    Returns a percentage from 0.0 to 100.0, or None when the line
+    does not contain recognizable progress information.
+    """
+    import re
+
+    s = line.strip()
+    if not s:
+        return None
+
+    # Explicit MASTER protocol: highest priority.
+    m = re.search(
+        r"MASTER_PROGRESS\s*[:=]\s*(\d+(?:\.\d+)?)\s*%?",
+        s,
+        re.IGNORECASE,
+    )
+    if m:
+        value = float(m.group(1))
+        return max(0.0, min(100.0, value))
+
+    # Bracket/progress-bar formats such as:
+    # [##########----------] 50%
+    m = re.search(r"\]\s*(\d+(?:\.\d+)?)\s*%", s)
+    if m:
+        value = float(m.group(1))
+        return max(0.0, min(100.0, value))
+
+    # A normal percentage. Require % so ordinary numbers such as case IDs
+    # are not accidentally interpreted as progress.
+    m = re.search(r"(?<![\d.])(\d+(?:\.\d+)?)\s*%", s)
+    if m:
+        value = float(m.group(1))
+        return max(0.0, min(100.0, value))
+
+    # Count formats:
+    # 42 / 100
+    # 42 of 100
+    # 420/1000 files
+    # Processed 420 of 1000
+    m = re.search(
+        r"(?<![\d.])(\d+(?:\.\d+)?)\s*(?:/|of)\s*(\d+(?:\.\d+)?)"
+        r"(?![\d.])",
+        s,
+        re.IGNORECASE,
+    )
+    if m:
+        current = float(m.group(1))
+        total = float(m.group(2))
+        if total > 0 and current >= 0:
+            return max(0.0, min(100.0, (current / total) * 100.0))
+
+    return None
+
+
+def is_completion_message(line: str) -> bool:
+    """
+    Detect common messages that mean the program has finished its work.
+
+    This is intentionally based on explicit completion language, not on
+    arbitrary numbers, so normal output such as case IDs or file counts
+    will not prematurely mark the activity bar as complete.
+    """
+    import re
+
+    s = line.strip().lower()
+    if not s:
+        return False
+
+    completion_patterns = [
+        r"\bfinished\b",
+        r"\bcompleted\b",
+        r"\bcomplete\b",
+        r"\bsuccessfully completed\b",
+        r"\bprocess completed\b",
+        r"\bprocessing completed\b",
+        r"\bscan completed\b",
+        r"\bscan complete\b",
+        r"\btask completed\b",
+        r"\bjob completed\b",
+        r"\bdone\b",
+        r"\bterminado\b",
+        r"\bterminada\b",
+        r"\bcompletado\b",
+        r"\bcompletada\b",
+        r"\bproceso completado\b",
+        r"\bproceso terminado\b",
+        r"\bproceso finalizado\b",
+        r"\bescaneo completado\b",
+        r"\bescan completado\b",
+        r"\bfinalizado\b",
+        r"\bfinalizada\b",
+        r"\blisto\b",
+        r"\blista\b",
+        r"\bcompleted successfully\b",
+        r"\bfinished successfully\b",
+        r"\bexit(?:ing|ed)\s+successfully\b",
+    ]
+
+    return any(re.search(pattern, s, re.IGNORECASE) for pattern in completion_patterns)
+
+
+def clear_screen() -> None:
+    os.system("cls" if os.name == "nt" else "clear")
+
+
+def print_header() -> None:
+    print("╔════════════════════════════════════════════════════════════╗")
+    print("║                       C-ROOT MASTER                        ║")
+    print("╚════════════════════════════════════════════════════════════╝")
+    print()
+    print(f"MODE: {current_mode}")
+    print()
+    print("WORKING PATH:")
+    print(f"  {working_path}")
+    print()
+
+    if preloaded_program is not None:
+        print("PRELOADED PROGRAM:")
+        print(f"  {preloaded_program.name}")
+        print("STATUS: READY — Press [R] to RUN")
+        print()
+
+
+def print_fixed_shortcuts() -> None:
+    print("SHORTCUTS")
+    print("────────────────────────────────────────────────────────────")
+    print("  [S]            Show / Hide shortcuts")
+    print("  [L]            Set working path")
+    print("  [LS] / [LIST]  Show working path contents")
+    print("  [R]            Run preloaded program")
+    print("  [U]            Launch UNDO")
+    print("  [D]            Dry Run")
+    print("  [B]            Back")
+    print("  [Q] / [EXIT]   Quit MASTER")
+    print()
+
+
+def print_full_shortcuts() -> None:
+    print("FULL SHORTCUTS")
+    print("────────────────────────────────────────────────────────────")
+
+    print("  WORKING PATH")
+    print("    L <path>          Set working path")
+    print("    PWD               Show current working path")
+    print("    LS / LIST         Show working path contents")
+    print("    HOME              Return to initial working path")
+    print()
+
+    print("  MODES")
+    print("    ACTIVE            Browse ACTIVE programs")
+    print("    LEGACY            Browse LEGACY programs")
+    print("    EXP               Browse EXPERIMENTAL programs")
+    print()
+
+    print("  EXECUTION")
+    print("    R / RUN / EXECUTE Run preloaded program")
+    print("    Progress bar       Shows activity while programs run")
+    print("    D / DRY           Dry Run preloaded program")
+    print()
+
+    print("  NAVIGATION")
+    print("    0                 Back")
+    print("    B / BACK          Back")
+    print()
+
+    print("  PROGRAMS")
+    print("    [number]          Select folder / preload program")
+    print("    U / UNDO          Launch UNDO")
+    print()
+
+    print("  DISPLAY")
+    print("    S                 Show / Hide shortcuts")
+    print("    SHOW SHORTCUTS    Show full shortcuts")
+    print("    HIDE SHORTCUTS    Hide full shortcuts")
+    print("    HELP              Show full help")
+    print()
+
+    print("  SYSTEM")
+    print("    Q / QUIT / EXIT   Quit MASTER")
+    print("    CTRL+C            Stop running process")
+    print()
+
+
+def print_help() -> None:
+    clear_screen()
+    print_header()
+    print_fixed_shortcuts()
+    print_full_shortcuts()
+    input("Press ENTER to return...")
+
+
+def print_main_menu() -> None:
+    clear_screen()
+    print_header()
+    print_fixed_shortcuts()
+
+    if shortcuts_visible:
+        print_full_shortcuts()
+
+    print("────────────────────────────────────────────────────────────")
+    print()
+    print("  active")
+    print("      Browse ACTIVE programs")
+    print()
+    print("  legacy")
+    print("      Browse LEGACY programs")
+    print()
+    print("  exp")
+    print("      Browse EXPERIMENTAL programs")
+    print()
+    print("────────────────────────────────────────────────────────────")
+    print()
+    print("master> ", end="")
+
+
+# ---------------------------------------------------------------------------
+# WORKING PATH
+# ---------------------------------------------------------------------------
+
+def set_working_path(raw_path: str) -> None:
+    path_text = raw_path.strip()
+
+    if not path_text:
+        print()
+        print("ERROR: Enter a path after L.")
+        print()
+        input("Press ENTER to continue...")
+        return
+
+    # L is intentionally designed to accept paths without quotation marks.
+    # Everything after L is treated as the path, so spaces are allowed.
+    candidate = Path(path_text).expanduser()
+
+    try:
+        candidate = candidate.resolve()
+    except OSError:
+        candidate = Path(os.path.abspath(str(candidate)))
+
+    if not candidate.exists():
+        print()
+        print("ERROR: Path does not exist.")
+        print(f"  {candidate}")
+        print()
+        input("Press ENTER to continue...")
+        return
+
+    if not candidate.is_dir():
+        print()
+        print("ERROR: The working path is not a folder.")
+        print(f"  {candidate}")
+        print()
+        input("Press ENTER to continue...")
+        return
+
+    global working_path
+    working_path = candidate
+
+    print()
+    print("WORKING PATH UPDATED:")
+    print(f"  {working_path}")
+    print()
+    input("Press ENTER to continue...")
+
+
+def show_working_path() -> None:
+    clear_screen()
+    print_header()
+    print(f"Current WORKING PATH:")
+    print(f"  {working_path}")
+    print()
+    input("Press ENTER to return...")
+
+
+def list_working_path() -> None:
+    clear_screen()
+    print_header()
+    print("WORKING PATH CONTENTS")
+    print("────────────────────────────────────────────────────────────")
+    print()
+
+    try:
+        entries = sorted(
+            working_path.iterdir(),
+            key=lambda p: (not p.is_dir(), p.name.lower())
+        )
+    except OSError as exc:
+        print(f"ERROR: Cannot read working path.")
+        print(f"  {exc}")
+        print()
+        input("Press ENTER to return...")
+        return
+
+    if not entries:
+        print("(empty)")
+    else:
+        for entry in entries:
+            if entry.is_dir():
+                print(f"  [DIR]  {entry.name}")
+            else:
+                print(f"  [FILE] {entry.name}")
+
+    print()
+    input("Press ENTER to return...")
+
+
+def home_working_path() -> None:
+    global working_path
+    working_path = INITIAL_WORKING_PATH
+
+
+# ---------------------------------------------------------------------------
+# PRELOADED PROGRAM
+# ---------------------------------------------------------------------------
+
+def preload_program(script_path: Path) -> None:
+    global preloaded_program
+    preloaded_program = script_path
+
+    print()
+    print("PROGRAM PRELOADED")
+    print("────────────────────────────────────────────────────────────")
+    print(f"  {script_path.name}")
+    print()
+    print("STATUS: READY")
+    print("Press [R], [RUN], or [EXECUTE] to run.")
+    print()
+    input("Press ENTER to continue...")
+
+
+def run_preloaded_program(dry_run: bool = False) -> None:
+    if preloaded_program is None:
+        print()
+        print("No program is preloaded.")
+        print("Select a Python program first.")
+        print()
+        input("Press ENTER to continue...")
+        return
+
+    launch_program(preloaded_program, dry_run=dry_run)
+
+
+# ---------------------------------------------------------------------------
+# PROCESS CONTROL
+# ---------------------------------------------------------------------------
+
+def stop_process_tree(pid: int) -> None:
+    if os.name == "nt":
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            return
+        except Exception:
+            pass
+
+    try:
+        os.kill(pid, 9)
+    except Exception:
+        pass
+
+
+def _progress_bar(percent: int, width: int = 40) -> str:
+    percent = max(0, min(100, int(percent)))
+    filled = int(width * percent / 100)
+    return "[" + "#" * filled + "-" * (width - filled) + "]"
+
+
+def _activity_display(stop_event: threading.Event, progress_state: dict) -> None:
+    # Generic fallback: this is an ACTIVITY bar, not a claimed completion
+    # percentage. It continuously sweeps 0-100 while the child is running.
+    # If the child reports MASTER_PROGRESS: 0-100, that real value is shown.
+    sweep = 0
+    direction = 1
+
+    while not stop_event.is_set():
+        reported = progress_state.get("reported")
+        completed = progress_state.get("completed", False)
+
+        if completed:
+            percent = 100
+            label = "COMPLETE"
+        elif reported is None:
+            percent = sweep
+            label = "ACTIVITY"
+            sweep += direction * 2
+            if sweep >= 100:
+                sweep = 100
+                direction = -1
+            elif sweep <= 0:
+                sweep = 0
+                direction = 1
+        else:
+            percent = reported
+            label = "PROGRESS"
+
+        elapsed = int(time.time() - progress_state["started"])
+        mins, secs = divmod(elapsed, 60)
+        elapsed_text = f"{mins:02d}:{secs:02d}"
+
+        line = (
+            f"\r{label:<8} {_progress_bar(percent)} "
+            f"{percent:3d}%   ELAPSED {elapsed_text}"
+        )
+        print(line, end="", flush=True)
+        stop_event.wait(0.08)
+
+
+def launch_program(script_path: Path, dry_run: bool = False) -> None:
+    if not script_path.exists():
+        print()
+        print("ERROR: Program not found.")
+        print(f"  {script_path}")
+        print()
+        input("Press ENTER to continue...")
+        return
+
+    if script_path.suffix.lower() != ".py":
+        print()
+        print("ERROR: Selected file is not a Python program.")
+        print()
+        input("Press ENTER to continue...")
+        return
+
+    command = [sys.executable, str(script_path)]
+
+    if dry_run:
+        command.append("--dry-run")
+
+    clear_screen()
+    print("╔════════════════════════════════════════════════════════════╗")
+    print("║                    C-ROOT MASTER                          ║")
+    print("╚════════════════════════════════════════════════════════════╝")
+    print()
+    print(f"PROGRAM: {script_path.name}")
+    print(f"MODE: {current_mode}")
+    print(f"WORKING PATH: {working_path}")
+    print()
+
+    if dry_run:
+        print("DRY RUN: --dry-run")
+        print()
+
+    print("────────────────────────────────────────────────────────────")
+    print("Running...")
+    print("Press CTRL+C to stop this program.")
+    print()
+    print("Progress: MASTER accepts flexible progress formats and detects")
+    print("common completion messages. Programs without progress reporting")
+    print("use ACTIVITY, then automatically reach 100% when they finish.")
+    print("────────────────────────────────────────────────────────────")
+    print()
+
+    child = None
+    stop_event = threading.Event()
+    progress_state = {"reported": None, "completed": False, "started": time.time()}
+    progress_thread = None
+
+    try:
+        child = subprocess.Popen(
+            command,
+            cwd=str(working_path),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+        )
+
+        progress_thread = threading.Thread(
+            target=_activity_display,
+            args=(stop_event, progress_state),
+            daemon=True,
+        )
+        progress_thread.start()
+
+        # Forward the child program's output live while looking for an
+        # optional real progress signal. Example:
+        # print("MASTER_PROGRESS: 42")
+        if child.stdout is not None:
+            for line in child.stdout:
+                stripped = line.rstrip("\r\n")
+                marker = "MASTER_PROGRESS:"
+
+                # First check for flexible real-progress formats.
+                detected_progress = parse_progress(stripped)
+                if detected_progress is not None:
+                    progress_state["reported"] = int(round(detected_progress))
+
+                # Then check for an explicit completion/result message.
+                # This works even for programs that never report percentage
+                # progress. Their final result message can stop the activity
+                # animation and mark the bar at 100%.
+                if is_completion_message(stripped):
+                    progress_state["completed"] = True
+                    progress_state["reported"] = 100
+
+                # Always show the program's normal output.
+                print()
+                print(stripped)
+
+        child.wait()
+
+        # Process termination itself is also definitive completion.
+        # This covers programs whose final output does not contain a
+        # recognizable completion phrase.
+        if child.returncode == 0:
+            progress_state["completed"] = True
+            progress_state["reported"] = 100
+
+    except KeyboardInterrupt:
+        print()
+        print()
+        print("Stopping selected program...")
+
+        if child is not None and child.poll() is None:
+            stop_process_tree(child.pid)
+
+        print("Program stopped.")
+        print()
+
+    except Exception as exc:
+        print()
+        print(f"ERROR launching program:")
+        print(f"  {exc}")
+        print()
+
+    finally:
+        stop_event.set()
+        if progress_thread is not None:
+            progress_thread.join(timeout=0.5)
+        print("\r" + " " * 100 + "\r", end="", flush=True)
+
+        if child is not None and child.poll() is None:
+            stop_process_tree(child.pid)
+
+    if child is not None and child.returncode == 0:
+        print("PROGRAM FINISHED SUCCESSFULLY.")
+    elif child is not None and child.returncode is not None:
+        print(f"PROGRAM FINISHED WITH EXIT CODE: {child.returncode}")
+
+    input("Press ENTER to return to MASTER...")
+
+
+def launch_undo() -> None:
+    # UNDO is always taken from ACTIVE code, regardless of current MODE.
+    if not UNDO_PROGRAM.exists():
+        clear_screen()
+        print_header()
+        print("ERROR: UNDO program not found.")
+        print(f"  {UNDO_PROGRAM}")
+        print()
+        input("Press ENTER to continue...")
+        return
+
+    launch_program(UNDO_PROGRAM, dry_run=False)
+
+
+# ---------------------------------------------------------------------------
+# BROWSER
+# ---------------------------------------------------------------------------
+
+def get_browser_entries(folder: Path) -> list[Path]:
+    try:
+        entries = list(folder.iterdir())
+    except OSError:
+        return []
+
+    folders = sorted(
+        [p for p in entries if p.is_dir()],
+        key=lambda p: p.name.lower()
+    )
+
+    scripts = sorted(
+        [
+            p for p in entries
+            if p.is_file()
+            and p.suffix.lower() == ".py"
+            and p.name.lower() != "master.py"
+        ],
+        key=lambda p: p.name.lower()
+    )
+
+    return folders + scripts
+
+
+def print_browser(folder: Path) -> list[Path]:
+    clear_screen()
+    print_header()
+
+    print(f"BROWSING: {current_mode}")
+    print(f"CODE PATH:")
+    print(f"  {folder}")
+    print()
+    print("────────────────────────────────────────────────────────────")
+
+    entries = get_browser_entries(folder)
+
+    if not entries:
+        print()
+        print("  (empty)")
+        print()
+    else:
+        print()
+        for number, entry in enumerate(entries, start=1):
+            if entry.is_dir():
+                print(f"  [{number}]  [DIR]  {entry.name}")
+            else:
+                print(f"  [{number}]  [PY]   {entry.name}")
+        print()
+
+    print("────────────────────────────────────────────────────────────")
+    print_fixed_shortcuts()
+
+    if shortcuts_visible:
+        print_full_shortcuts()
+
+    print("master> ", end="")
+    return entries
+
+
+def browse_mode(start_folder: Path) -> None:
+    folder_stack = [start_folder]
+
+    while True:
+        current_folder = folder_stack[-1]
+        entries = print_browser(current_folder)
+
+        try:
+            command = input().strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+
+        if not command:
+            continue
+
+        lower = command.lower()
+
+        # Universal commands.
+        if handle_common_command(command):
+            continue
+
+        # Back.
+        if lower in {"0", "b", "back"}:
+            if len(folder_stack) > 1:
+                folder_stack.pop()
+            else:
+                return
+            continue
+
+        # MODE switching never changes WORKING PATH.
+        if lower in {"active", "exp", "legacy"}:
+            current_mode = {
+                "active": "ACTIVE",
+                "exp": "EXP",
+                "legacy": "LEGACY",
+            }[lower]
+            browse_mode(MODES[current_mode])
+            return
+
+        # Dry run the currently preloaded program.
+        if lower in {"d", "dry"}:
+            if preloaded_program is not None:
+                run_preloaded_program(dry_run=True)
+            else:
+                dry_run_browser(entries)
+            continue
+
+        # Numeric selection.
+        if command.isdigit():
+            number = int(command)
+
+            if number < 1 or number > len(entries):
+                print()
+                print("Invalid selection.")
+                input("Press ENTER to continue...")
+                continue
+
+            selected = entries[number - 1]
+
+            if selected.is_dir():
+                folder_stack.append(selected)
+            else:
+                preload_program(selected)
+
+            continue
+
+        print()
+        print(f"Unknown command: {command}")
+        input("Press ENTER to continue...")
+
+
+def dry_run_browser(entries: list[Path]) -> None:
+    scripts = [p for p in entries if p.is_file() and p.suffix.lower() == ".py"]
+
+    clear_screen()
+    print_header()
+    print("DRY RUN")
+    print("────────────────────────────────────────────────────────────")
+    print()
+
+    if not scripts:
+        print("No Python scripts are available in this folder.")
+        print()
+        input("Press ENTER to return...")
+        return
+
+    for number, script in enumerate(scripts, start=1):
+        print(f"  [{number}]  {script.name}")
+
+    print()
+    print("Enter the Python script number to dry-run.")
+    print("0 = Cancel")
+    print()
+
+    try:
+        choice = input("dry> ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return
+
+    if choice == "0":
+        return
+
+    if not choice.isdigit():
+        print()
+        print("Invalid selection.")
+        input("Press ENTER to return...")
+        return
+
+    number = int(choice)
+
+    if number < 1 or number > len(scripts):
+        print()
+        print("Invalid selection.")
+        input("Press ENTER to return...")
+        return
+
+    launch_program(scripts[number - 1], dry_run=True)
+
+
+# ---------------------------------------------------------------------------
+# COMMON COMMANDS
+# ---------------------------------------------------------------------------
+
+def handle_common_command(command: str) -> bool:
+    global shortcuts_visible
+    global current_mode
+
+    lower = command.lower().strip()
+
+    # L <path> is the ONLY command for changing WORKING PATH.
+    if lower == "l":
+        set_working_path("")
+        return True
+
+    if lower.startswith("l "):
+        set_working_path(command[2:])
+        return True
+
+    if lower in {"pwd"}:
+        show_working_path()
+        return True
+
+    if lower in {"ls", "list"}:
+        list_working_path()
+        return True
+
+    if lower == "home":
+        home_working_path()
+        return True
+
+    if lower in {"r", "run", "execute"}:
+        run_preloaded_program()
+        return True
+
+    if lower in {"u", "undo"}:
+        launch_undo()
+        return True
+
+    if lower in {"s"}:
+        shortcuts_visible = not shortcuts_visible
+        return True
+
+    if lower == "show shortcuts":
+        shortcuts_visible = True
+        return True
+
+    if lower == "hide shortcuts":
+        shortcuts_visible = False
+        return True
+
+    if lower in {"help", "?"}:
+        print_help()
+        return True
+
+    if lower in {"q", "quit", "exit"}:
+        raise SystemExit
+
+    return False
+
+
+# ---------------------------------------------------------------------------
+# MAIN LOOP
+# ---------------------------------------------------------------------------
+
+def main() -> None:
+    global current_mode
+
+    # ACTIVE is the default launch screen.
+    # MASTER opens directly into the ACTIVE code browser.
+    while True:
+        try:
+            browse_mode(MODES[current_mode])
+        except SystemExit:
+            return
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print()
+        print("MASTER closed.")

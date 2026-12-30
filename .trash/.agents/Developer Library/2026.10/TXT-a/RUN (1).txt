@@ -1,0 +1,3 @@
+powershell -ExecutionPolicy Bypass -File "C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Dev tools\Root Ping\CWD_Scanner.ps1"
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\Hamilton Betancourt\Documents\RPL_Rush_Programming_Language\Dev tools\Folder to TXT\folder_reader_splits.ps1"

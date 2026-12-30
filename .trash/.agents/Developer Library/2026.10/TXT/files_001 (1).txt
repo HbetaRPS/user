@@ -1,0 +1,810 @@
+COMBINED TEXT FILES
+Source folder: C:\Users\Hamilton Betancourt\Documents\hbetancourt@rushparalegals.com\Database\Obsidian-chat\.obsidian\plugins\Gaspar-panel
+Files found: 4
+
+================================================================================
+
+FILE: data.json
+
+================================================================================
+{
+  "scripts": [
+    "software/python/obsidian-scripts/copy-focus-to-weekly.py",
+    "software/python/obsidian-scripts/99clean.py",
+    "software/python/obsidian-scripts/remove-empty-sections.py",
+    "software/python/obsidian-scripts/remove-due-block.py",
+    "software/python/obsidian-scripts/cleanup-latest-weekly.py",
+    ""
+  ]
+}
+
+================================================================================
+
+FILE: main.js
+
+================================================================================
+
+/*
+GASPAR OS
+Customized Python Panel with integrated script editor.
+*/
+
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+
+var __copyProps = (to, from, except, desc) => {
+  if (from && (typeof from === "object" || typeof from === "function")) {
+    for (let key of __getOwnPropNames(from)) {
+      if (!__hasOwnProp.call(to, key) && key !== except) {
+        __defProp(to, key, {
+          get: () => from[key],
+          enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable
+        });
+      }
+    }
+  }
+  return to;
+};
+
+var __toCommonJS = (mod) =>
+  __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+var main_exports = {};
+__export(main_exports, {
+  default: () => PythonPanelPlugin
+});
+module.exports = __toCommonJS(main_exports);
+
+var import_obsidian3 = require("obsidian");
+var import_obsidian = require("obsidian");
+var import_child_process = require("child_process");
+var process = require("process");
+
+// === SEPARATORS ===
+var SEPARATOR_PREFIX = "---";
+
+function isSeparator(entry) {
+  return entry.startsWith(SEPARATOR_PREFIX);
+}
+
+function parseSeparator(entry) {
+  const label = entry.slice(SEPARATOR_PREFIX.length).trim();
+  return { label: label || null };
+}
+
+// === PROCESS HELPERS ===
+function exec(command, options) {
+  return new Promise((resolve, reject) => {
+    const child = import_child_process.exec(
+      command,
+      options != null ? options : {},
+      (error, stdout, stderr) => {
+        if (error) {
+          const err = error instanceof Error ? error : new Error(String(error));
+          Object.assign(err, { stdout, stderr });
+          reject(err);
+        } else {
+          resolve({
+            stdout: String(stdout),
+            stderr: String(stderr)
+          });
+        }
+      }
+    );
+    void child;
+  });
+}
+
+function processEnv() {
+  return { ...process.env };
+}
+
+// === SCRIPT HELPERS ===
+var SELECTION_SCRIPT_NAMES = new Set([
+  "reflow_prose_selection.py",
+  "reflow-prose-selection.py"
+]);
+
+function scriptTimeoutMs(scriptPath) {
+  const name = scriptPath.replace(/\\/g, "/").split("/").pop() || "";
+
+  if (/^outlook_(export|unread_list|mark_unread)/i.test(name)) {
+    return 45 * 60 * 1000;
+  }
+
+  return 60 * 1000;
+}
+
+function doneSummaryLine(stdout) {
+  if (!stdout) return null;
+
+  const lines = stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i].startsWith("Done.")) {
+      return lines[i].replace(/^Done\.\s*/, "");
+    }
+  }
+
+  return null;
+}
+
+// === SIDEBAR VIEW ===
+var VIEW_TYPE = "python-panel-view";
+
+var PythonPanelView = class extends import_obsidian.ItemView {
+  constructor(leaf, plugin) {
+    super(leaf);
+    this.runningScripts = new Set();
+    this.plugin = plugin;
+  }
+
+  getViewType() {
+    return VIEW_TYPE;
+  }
+
+  getDisplayText() {
+    return "Gaspar OS";
+  }
+
+  getIcon() {
+    return "settings";
+  }
+
+  async refresh() {
+    await this.onOpen();
+  }
+
+  async onOpen() {
+    const container = this.containerEl.children[1];
+
+    container.empty();
+    container.addClass("python-panel-container");
+
+    container.createEl("h2", {
+      text: "Gaspar OS"
+    });
+
+    // === SCRIPT BUTTONS ===
+    const buttonContainer = container.createDiv("gaspar-script-list");
+
+    for (const scriptPath of this.plugin.settings.scripts) {
+      if (!scriptPath.trim()) continue;
+
+      if (isSeparator(scriptPath)) {
+        this.createSeparator(buttonContainer, scriptPath);
+      } else {
+        this.createScriptButton(buttonContainer, scriptPath);
+      }
+    }
+
+    this.statusEl = container.createDiv("python-panel-status");
+
+    // === SETTINGS GEAR AND EDITOR ===
+    const settingsContainer = container.createDiv("gaspar-settings");
+
+    const settingsButton = settingsContainer.createEl("button", {
+      cls: "gaspar-settings-toggle",
+      attr: {
+        "aria-label": "Open script settings",
+        "aria-expanded": "false",
+        title: "Script settings"
+      }
+    });
+
+    const gearIcon = settingsButton.createSpan({
+      cls: "gaspar-settings-icon"
+    });
+
+    // Use Obsidian's built-in icon renderer.
+    import_obsidian.setIcon(gearIcon, "settings");
+
+    settingsButton.createSpan({
+      text: "Settings",
+      cls: "gaspar-settings-label"
+    });
+
+    const editor = settingsContainer.createDiv("gaspar-settings-editor");
+    editor.style.display = "none";
+
+    settingsButton.addEventListener("click", () => {
+      const isHidden = editor.style.display === "none";
+
+      editor.style.display = isHidden ? "block" : "none";
+      settingsButton.setAttribute("aria-expanded", String(isHidden));
+      settingsButton.setAttribute(
+        "aria-label",
+        isHidden ? "Close script settings" : "Open script settings"
+      );
+    });
+
+    editor.createEl("hr");
+
+    editor.createEl("h3", {
+      text: "Script Settings"
+    });
+
+    editor.createEl("p", {
+      text: "Edit, add, or remove script paths. Changes are saved automatically.",
+      cls: "gaspar-settings-description"
+    });
+
+    const entries = editor.createDiv("gaspar-settings-entries");
+
+    this.plugin.settings.scripts.forEach((scriptPath, index) => {
+      const row = entries.createDiv("gaspar-settings-row");
+
+      const input = row.createEl("input", {
+        cls: "gaspar-script-input",
+        attr: {
+          type: "text",
+          placeholder: "Path to .py script or --- Group name",
+          "aria-label": `Script path ${index + 1}`
+        }
+      });
+
+      input.value = scriptPath;
+
+      input.addEventListener("change", async () => {
+        this.plugin.settings.scripts[index] = input.value.trim();
+        await this.plugin.saveSettings();
+        await this.refresh();
+      });
+
+      const removeButton = row.createEl("button", {
+        text: "×",
+        cls: "gaspar-remove-button",
+        attr: {
+          "aria-label": "Remove script",
+          title: "Remove script"
+        }
+      });
+
+      removeButton.addEventListener("click", async () => {
+        this.plugin.settings.scripts.splice(index, 1);
+        await this.plugin.saveSettings();
+        await this.refresh();
+      });
+    });
+
+    const addButton = editor.createEl("button", {
+      text: "+ Add script",
+      cls: "gaspar-add-button"
+    });
+
+    addButton.addEventListener("click", async () => {
+      this.plugin.settings.scripts.push("");
+      await this.plugin.saveSettings();
+      await this.refresh();
+    });
+  }
+
+  createScriptButton(container, scriptPath) {
+    const button = container.createEl("button", {
+      cls: "python-panel-button",
+      text: this.getScriptName(scriptPath)
+    });
+
+    button.addEventListener("click", () => {
+      void this.runScript(scriptPath, button);
+    });
+  }
+
+  createSeparator(container, entry) {
+    const { label } = parseSeparator(entry);
+
+    if (label) {
+      container.createEl("h4", {
+        cls: "python-panel-separator-label",
+        text: label
+      });
+    } else {
+      container.createEl("hr", {
+        cls: "python-panel-separator"
+      });
+    }
+  }
+
+  getScriptName(scriptPath) {
+    const parts = scriptPath.split(/[/\\]/);
+    return parts[parts.length - 1];
+  }
+
+  isSelectionScript(scriptPath) {
+    return SELECTION_SCRIPT_NAMES.has(this.getScriptName(scriptPath));
+  }
+
+  async runSelectionScript(
+    scriptPath,
+    fullScriptPath,
+    pythonCmd,
+    vaultPath,
+    activeFilePath
+  ) {
+    const view = this.app.workspace.getActiveViewOfType(
+      import_obsidian.MarkdownView
+    );
+
+    if (!view) {
+      throw new Error("Open a markdown note first.");
+    }
+
+    const editor = view.editor;
+    const selected = editor.getSelection();
+
+    if (!selected.trim()) {
+      throw new Error("Select text in the note, then click the button.");
+    }
+
+    const pluginDir = `${this.app.vault.configDir}/plugins/python-panel`;
+
+    await this.app.vault.adapter.mkdir(pluginDir);
+
+    const selectionIn = `${pluginDir}/selection-in.txt`;
+    const selectionOut = `${pluginDir}/selection-out.txt`;
+
+    await this.app.vault.adapter.write(selectionIn, selected);
+
+    const env = {
+      ...processEnv(),
+      PYTHONIOENCODING: "utf-8",
+      OBSIDIAN_SELECTION_IN: `${vaultPath}/${selectionIn}`,
+      OBSIDIAN_SELECTION_OUT: `${vaultPath}/${selectionOut}`,
+      ...(activeFilePath && {
+        OBSIDIAN_ACTIVE_FILE: activeFilePath
+      })
+    };
+
+    const { stdout, stderr } = await exec(
+      `"${pythonCmd}" "${fullScriptPath}"`,
+      {
+        cwd: vaultPath,
+        timeout: scriptTimeoutMs(scriptPath),
+        maxBuffer: 10 * 1024 * 1024,
+        env
+      }
+    );
+
+    if (stderr.trim()) {
+      console.warn(
+        `[GASPAR] ${this.getScriptName(scriptPath)} warnings:`,
+        stderr
+      );
+    }
+
+    let result = "";
+
+    try {
+      result = await this.app.vault.adapter.read(selectionOut);
+    } catch (e) {
+      // Use stdout if the script did not write the output file.
+    }
+
+    if (!result.trim()) {
+      result = stdout;
+    }
+
+    if (!result.trim()) {
+      throw new Error(
+        "Reflow produced no output. Check the console or run the script from a terminal."
+      );
+    }
+
+    editor.replaceSelection(result);
+  }
+
+  async runScript(scriptPath, button) {
+    if (this.runningScripts.has(scriptPath)) return;
+
+    this.runningScripts.add(scriptPath);
+    button.addClass("running");
+    button.setAttribute("disabled", "true");
+    this.hideStatus();
+
+    try {
+      const pythonCmd = await this.findPython();
+      const vaultPath = this.app.vault.adapter.basePath;
+
+      const fullScriptPath =
+        `${vaultPath}/${scriptPath}`.replace(/\\/g, "/");
+
+      const activeFile = this.app.workspace.getActiveFile();
+
+      const activeFilePath = activeFile
+        ? `${vaultPath}/${activeFile.path}`.replace(/\\/g, "/")
+        : null;
+
+      if (this.isSelectionScript(scriptPath)) {
+        await this.runSelectionScript(
+          scriptPath,
+          fullScriptPath,
+          pythonCmd,
+          vaultPath,
+          activeFilePath
+        );
+      } else {
+        const env = {
+          ...processEnv(),
+          PYTHONIOENCODING: "utf-8",
+          ...(activeFilePath && {
+            OBSIDIAN_ACTIVE_FILE: activeFilePath
+          })
+        };
+
+        const { stdout, stderr } = await exec(
+          `"${pythonCmd}" "${fullScriptPath}"`,
+          {
+            cwd: vaultPath,
+            timeout: scriptTimeoutMs(scriptPath),
+            maxBuffer: 10 * 1024 * 1024,
+            env
+          }
+        );
+
+        if (stderr) {
+          console.warn(
+            `[GASPAR] ${this.getScriptName(scriptPath)} warnings:`,
+            stderr
+          );
+        }
+
+        const done = doneSummaryLine(stdout);
+
+        new import_obsidian3.Notice(
+          done
+            ? `${this.getScriptName(scriptPath)} — ${done}`
+            : `Script completed: ${this.getScriptName(scriptPath)}`,
+          15000
+        );
+      }
+
+      this.showStatus(
+        "success",
+        `Script completed: ${this.getScriptName(scriptPath)}`
+      );
+    } catch (error) {
+      const ex = error;
+      const stdout = typeof ex.stdout === "string" ? ex.stdout : "";
+      const stderr = typeof ex.stderr === "string" ? ex.stderr : "";
+
+      if (stderr) {
+        console.warn(
+          `[GASPAR] ${this.getScriptName(scriptPath)} warnings:`,
+          stderr
+        );
+      }
+
+      let errorMsg = "Script failed";
+
+      if (error instanceof Error && !stderr) {
+        errorMsg = error.message;
+      } else if (ex.code === "ENOENT") {
+        errorMsg = "Python not found. Please install Python.";
+      } else if (ex.code === "ETIMEDOUT") {
+        errorMsg = "Script timed out";
+      } else if (stderr) {
+        const stderrLines = stderr
+          .split("\n")
+          .filter((line) => line.trim());
+
+        if (stderrLines.length > 0) {
+          const lastLine = stderrLines[stderrLines.length - 1];
+
+          if (
+            lastLine.includes("Error") ||
+            lastLine.includes("error")
+          ) {
+            errorMsg = lastLine.substring(0, 100);
+          }
+        }
+      }
+
+      const done = doneSummaryLine(stdout);
+      const exit = ex.code != null ? ` (exit ${String(ex.code)})` : "";
+
+      new import_obsidian3.Notice(
+        `${this.getScriptName(scriptPath)} failed${exit}` +
+          (done ? ` — ${done}` : "") +
+          " — see console for details",
+        20000
+      );
+
+      this.showStatus(
+        "error",
+        `${this.getScriptName(scriptPath)}: ${errorMsg}`
+      );
+
+      console.error(`[GASPAR] Error running ${scriptPath}:`, error);
+    } finally {
+      this.runningScripts.delete(scriptPath);
+      button.removeClass("running");
+      button.removeAttribute("disabled");
+    }
+  }
+
+  async findPython() {
+    const commands = ["python3", "python", "py"];
+
+    for (const cmd of commands) {
+      try {
+        await exec(`"${cmd}" --version`, {
+          env: {
+            ...processEnv(),
+            PYTHONIOENCODING: "utf-8"
+          }
+        });
+
+        return cmd;
+      } catch (e) {
+        // Try the next command.
+      }
+    }
+
+    throw new Error("Python not found. Please install Python.");
+  }
+
+  showStatus(type, message) {
+    this.statusEl.textContent = message;
+    this.statusEl.className = `python-panel-status ${type} visible`;
+
+    window.setTimeout(() => {
+      this.hideStatus();
+    }, 5000);
+  }
+
+  hideStatus() {
+    this.statusEl.className = "python-panel-status";
+  }
+};
+
+// === DEFAULT SETTINGS ===
+var DEFAULT_SETTINGS = {
+  scripts: [
+    "software/python/obsidian-scripts/copy-focus-to-weekly.py",
+    "software/python/obsidian-scripts/99clean.py",
+    "software/python/obsidian-scripts/remove-empty-sections.py",
+    "software/python/obsidian-scripts/remove-due-block.py",
+    "software/python/obsidian-scripts/cleanup-latest-weekly.py"
+  ]
+};
+
+// === DATE HELPERS ===
+function isoWeekNumber(date) {
+  const d = new Date(
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+  );
+
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+
+  return Math.ceil(
+    ((d.getTime() - yearStart.getTime()) / 864e5 + 1) / 7
+  );
+}
+
+// === PLUGIN ===
+var PythonPanelPlugin = class extends import_obsidian3.Plugin {
+  async onload() {
+    await this.loadSettings();
+
+    this.registerView(
+      VIEW_TYPE,
+      (leaf) => new PythonPanelView(leaf, this)
+    );
+
+    this.addRibbonIcon("calendar-clock", "Gaspar OS", () => {
+      void this.activateView();
+    });
+
+    this.addCommand({
+      id: "open-panel",
+      name: "Open Gaspar OS sidebar",
+      callback: () => {
+        void this.activateView();
+      }
+    });
+
+    this.addCommand({
+      id: "open-latest-weekly-note",
+      name: "Open latest weekly note",
+      callback: () => {
+        void this.openLatestWeeklyNote();
+      }
+    });
+
+    this.app.workspace.onLayoutReady(() => {
+      void this.activateView();
+    });
+  }
+
+  async activateView() {
+    this.app.workspace.detachLeavesOfType(VIEW_TYPE);
+
+    const rightLeaf = this.app.workspace.getRightLeaf(false);
+
+    if (!rightLeaf) return;
+
+    await rightLeaf.setViewState({
+      type: VIEW_TYPE,
+      active: true
+    });
+  }
+
+  refreshView() {
+    const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
+
+    if (leaf && leaf.view instanceof PythonPanelView) {
+      void leaf.view.refresh();
+    }
+  }
+
+  async openLatestWeeklyNote() {
+    const MAX_DAYS_BACK = 10 * 366;
+    const today = new Date();
+
+    for (let i = 0; i < MAX_DAYS_BACK; i++) {
+      const d = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate() - i
+      );
+
+      const iso = d.toLocaleDateString("en-CA");
+      const weekNum = isoWeekNumber(d);
+      const week = weekNum < 10 ? `0${weekNum}` : String(weekNum);
+
+      const file = this.app.vault.getAbstractFileByPath(
+        `daily/${iso}-week-${week}.md`
+      );
+
+      if (file instanceof import_obsidian3.TFile) {
+        const leaf = this.app.workspace.getLeaf(false);
+        await leaf.openFile(file);
+        return;
+      }
+    }
+  }
+
+  async loadSettings() {
+    const data = await this.loadData();
+
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
+
+    if (!Array.isArray(this.settings.scripts)) {
+      this.settings.scripts = [...DEFAULT_SETTINGS.scripts];
+    }
+  }
+
+  async saveSettings() {
+    await this.saveData(this.settings);
+  }
+};
+
+================================================================================
+
+FILE: manifest.json
+
+================================================================================
+{
+	"id": "Gaspar OS",
+	"name": "Gaspar OS",
+	"version": "1.0.0",
+	"minAppVersion": "1.2.0",
+	"description": "Run Python scripts from a sidebar.",
+	"author": "Hamilton R. Betancourt",
+	"authorUrl": "hbetancourt@rushparalegals.com",
+	"fundingUrl": "",
+	"isDesktopOnly": true
+}
+
+================================================================================
+
+FILE: styles.css
+
+================================================================================
+
+/* === GASPAR OS SIDEBAR === */
+.python-panel-container {
+  padding: 6px;
+}
+
+.python-panel-container h2 {
+  margin-top: 0;
+}
+
+.gaspar-script-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* === SCRIPT BUTTONS === */
+.python-panel-button {
+  width: 100%;
+  margin-bottom: 2px;
+  padding: 4px 8px;
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background-color: var(--background-secondary);
+  transition: background-color 0.2s;
+}
+
+.python-panel-button:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.python-panel-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.python-panel-button.running {
+  background-color: var(--interactive-success);
+  color: var(--text-on-accent);
+}
+
+/* === STATUS === */
+.python-panel-status {
+  display: none;
+  margin-top: 6px;
+  padding: 4px;
+  font-size: 0.9em;
+  border-radius: 4px;
+}
+
+.python-panel-status.visible {
+  display: block;
+}
+
+.python-panel-status.success {
+  background-color: var(--background-modifier-success);
+  color: var(--text-success);
+}
+
+.python-panel-status.error {
+  background-color: var(--background-modifier-error);
+  color: var(--text-error);
+}
+
+/* === SCRIPT SEPARATORS === */
+.python-panel-separator {
+  border: none;
+  border-top: 1px solid var(--background-modifier-border);
+  margin: 2px 0 6px;
+}
+
+.python-panel-separator-label {
+  margin: 4px 0 0;
+  font-size: 0.85em;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+}
+
+/* === SETTINGS GEAR === */
+.gaspar-settings {
+  margin-top: 12px;
+}
+
+.gaspar-settings-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width
